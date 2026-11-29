@@ -51,3 +51,7 @@ e gravar num `dataset` do DOM — prova que o jogo fala/toca, mas o Telmo é que
 2026-11-26: o workspace do VS Code tem vários projetos (ex.: Bolsex); o Telmo colou um token no `.env` do Bolsex e disse
 "gravei". Verificar no disco (`grep -c VAR .env`, tamanho) e, se estiver noutro projeto, pedir-lhe para mover a linha —
 não mexer no `.env` de outro projeto. Comandos para ele correr devem mostrar o resultado no ecrã (ele não abre o ficheiro).
+
+Sessão 2026-11-28/29: no prompt de cada agente, exigir scripts/capturas de QA em `C:/tmp/<nome>/` (três agentes deixaram
+pastas `.qa-*` dentro do repo) e confirmar o `git status` antes do commit. Se os agentes falham com HTTP 429 (limite de
+gastos da organização), o trabalho parcial fica no disco: retomar cada um com SendMessage, sem relançar do zero.

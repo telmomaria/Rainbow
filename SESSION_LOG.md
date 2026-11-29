@@ -198,3 +198,13 @@
 
 - **Feito e testado:** `name` da `cantora-nina` passa a Valentina (`id` igual, saves válidos); CLAUDE.md e ROADMAP atualizados. Ecrã de escolha visto no browser a 1100 px: o nome cabe no cartão; 0 erros.
 - **Não verificado:** cartão num tablet ao alto (Valentina é o nome mais comprido); pronúncia na voz pt-PT.
+
+## 2026-11-28/29 — grande lote de cidades e interações (#SS → #SEP)
+
+- **Commits (todos pushed):** `a5a0504` México + Trevi + pista + carro + aurora + massagem · `dd27875` padaria · `18a5ba6` praia do Rio + ponte EUA · `82e86db` rodeo, EUA sem baliza · `db5942c` mais bandeirinhas · `69f6004` ex-líbris Madrid/Vilnius/Nuuk/Reiquiavique, animais, pássaros, correios, parede de pintar, London Eye, SPA, hospital, joias ×3, línguas nas respostas.
+- **Decisões do Telmo:** Frida Kahlo pode ser nomeada; aurora sempre à noite em Reiquiavique; só a padaria passa a loja; Moscovo sem concerto, Tóquio sem bar, Nuuk sem estádio; joia em cada atração e cada uma vale 3; "dois vezes nove" (não "duas"); palavras estrangeiras ditas na própria língua; animais de rua em todas as cidades (lista aprovada: "todos").
+- **Testado no browser (headless):** cada funcionalidade por agente ou por mim, 0 erros na consola; joias contadas (Cristo 0→3). **Não verificado:** som real, fps em tablet, validação do Telmo.
+- **Tentado e não reproduzido:** "o ícone do pão come o pão"; "pernas para trás sentada" (pose certa nas 12 personagens; o Telmo disse "esquece").
+- **Causas encontradas:** hospital — 3 caminhos por frame repunham y = 0; massagem — cabina colocada dentro do interior de uma loja (agora `reserveGround` nas lojas); moeda no morro — o `round()` de 3 caixas deixava cantos ocos (agora caixas a cada 6°); London Eye — a caixa de colocação (12×7, virada ao contrário) ficava como obstáculo; SPA — fato de banho/roupão reconstruíam a cabeça de maneiras diferentes.
+- **Lições:** (1) o limite de gastos da organização (HTTP 429) para todos os agentes ao mesmo tempo — o trabalho fica no disco e retoma-se com SendMessage; (2) agentes deixaram pastas de QA no repo (`.qa-paint`, `.qa-post`, `.qa-lm`) — pedir sempre `C:/tmp/...` e verificar o `git status` antes do commit; (3) com 4 agentes a editar `main.ts` em paralelo não houve conflitos porque cada um só acrescentou linhas num ponto; (4) a cobertura de uma elipse com caixas cujos cantos estão sobre ela deixa um entalhe ≈ cos(Δ/2) — calcular antes de confiar.
+- `.tmp/`: sem `.md` a promover. Passos LINEAGE/bootstrap N/A.

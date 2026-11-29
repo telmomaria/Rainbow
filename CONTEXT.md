@@ -1,7 +1,7 @@
 # CONTEXT — Rainbow
 
-> Substituído a 2026-11-27 (#SEP). Uma só janela: sem LINEAGE.
-> Ler com [ROADMAP.md](ROADMAP.md) · [CLAUDE.md](CLAUDE.md) · [memory/MEMORY.md](memory/MEMORY.md).
+> Substituído a 2026-11-29 (#SEP). Uma só janela: sem LINEAGE.
+> Ler com [ROADMAP.md](ROADMAP.md) · [CLAUDE.md](CLAUDE.md) · [docs/matriz-cidades.md](docs/matriz-cidades.md) · [memory/MEMORY.md](memory/MEMORY.md).
 
 ## O que é
 
@@ -12,49 +12,49 @@ Porto → … → Nuuk → Estados Unidos → Lua. Fim: máquina do tempo na Lua
 
 ## Publicado
 
-- **https://rainbow-alpha-liard.vercel.app/** (Vercel, plano Hobby, deploy automático a cada push para `main`; também
-  `rainbow-git-main-telmosilva-6923s-projects.vercel.app`). Partilhado com 2 pais; ainda não divulgado.
-- **Registo de visitas (2026-11-26, testado em produção):** o jogo chama `api/visit.js` → um blob privado por visita em
-  `visitas/` (Vercel Blob store ligado ao projeto, token `BLOB_READ_WRITE_TOKEN` na Vercel e no `.env` local).
-  `npm run ips` traz tudo para `ip.txt` (no .gitignore) e mostra no terminal (hora de Lisboa · IP · cidade · aparelho).
-  Em dev, `vite.config.js` escreve no mesmo `ip.txt`. As linhas "robô" de San Jose são a Vercel a abrir o site após deploy.
+- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy automático a cada push para `main`). Partilhado com 2 pais; não divulgado.
+- Registo de visitas: `api/visit.js` → Vercel Blob `visitas/`; `npm run ips` → `ip.txt` (gitignored). Dev escreve no mesmo `ip.txt`.
 
-## What works (HEAD = `origin/main`, commit de 2026-11-27)
+## What works (HEAD = `origin/main` = `69f6004`, 2026-11-29)
 
-- **2026-11-27:** personagens renomeadas — Lia → **Emma**, Leonor → **Íris**, Rita → **Maria**, Nina → **Valentina** (só `name` em `src/characters.ts`; os `id` e os saves ficam iguais). Visto no ecrã de escolha; a pronúncia de "Emma" na voz pt-PT não foi ouvida.
-- **2026-11-26:** registo de IPs (acima); `npm run dev` agora com `--host` (aberto à rede de casa, ex.: tablet).
-- **Lote de 2026-11-21/22 (commit `637812e`, testado no browser):** Clérigos (vista + descer), Rio (`src/landmarks-rio.ts`:
-  Urca, Pão de Açúcar, bondinho, Cristo), aviador, Nuuk com neve (`src/snowplay.ts`), tanque em Moscovo, Estátua +
-  Hotel das Fontes, Lua (fato, ±60 m, saltos), sem energia 4,7/2,7 m/s, bandeiras verificadas, matriz por cidade.
-- Antes: feira, parque, SPA, lojas com provador, concerto, piscina, casa, 227 perguntas, aurora, `CITY_WITHOUT`, etc. (ver CLAUDE.md).
-- Stack: Three.js + Vite + TS · porta **1234** · `localStorage` · Web Speech pt-PT · Open-Meteo · `@vercel/blob` (só registo).
+- **Todas as cidades têm ex-líbris**, cada atração com joia (agora **vale 3**, `LANDMARK_JEWELS` em main.ts):
+  México (Teotihuacán, Tula, Casa Azul, papel picado, crianças), Madrid, Vilnius, Nuuk, Reiquiavique (ficheiros
+  `src/landmarks-<cidade>.ts` + `landmarks-kit.ts`); joias novas no Cristo e no tanque de Moscovo.
+- **Novos sistemas (2026-11-28/29):** praia no Rio (`beach.ts`/`beachlife.ts`), ponte sobre o rio nos EUA, rodeo nos EUA
+  (`rodeo.ts`), padaria onde se entra, animais de rua por cidade (`animals.ts`), pássaros no céu (`birds.ts`), correios
+  (`postoffice.ts` + `letterpad.ts`; texto da carta só local, apagado ao enviar), parede para pintar (`paintwall.ts`).
+- **Correções:** hospital (deitada na cama), massagem (sai), Trevi, pista do aeroporto sem peões, carro no Porto,
+  London Eye (chega-se perto; cápsulas), SPA/piscina mantêm cabeça/roupa, morros do Rio sem moedas dentro,
+  "dois vezes" na tabuada, Bonjour/Hello/Hola ditos na própria língua (`wordLang` em audio.ts).
+- `CITY_WITHOUT`: Moscovo sem piscina/concerto · Tóquio sem feira/bar · Nuuk sem feira/estádio · ver src/cities.ts.
+- Stack: Three.js + Vite + TS · porta **1234** · `localStorage` · Web Speech · Open-Meteo · `@vercel/blob` (só registo).
 
-## What's broken / blocked
+## What's broken / not verified
 
-- Sem ex-líbris: Madrid · Vilnius · Cidade do México · Reiquiavique · Nuuk.
-- Nas cidades nada impede a personagem de sair do chão a andar (não há parede na borda).
-- Som real, animações em movimento, toque e fps em tablet nunca validados.
-- Por confirmar: Torre dos Clérigos "mais ao centro" (agente em curso no fecho de 2026-11-22; resultado nunca verificado).
+- **Nada do lote de 2026-11-28/29 foi validado pelo Telmo a jogar.** Sons (animais, vozes fr/en/es) nunca ouvidos; fps em tablet nunca medidos.
+- Pão: "tocar no ícone come o pão" não reproduzido — Telmo ia testar.
+- Madrid e Londres sem praça de pombos (pré-existente; correção oferecida, sem resposta).
+- Visual a rever: veados de Tóquio de frente parecem caixas; esquilos de Londres sobem pelo mesmo lado; Santa Catarina/granito de Madrid escuros; torre da catedral de Nuuk sem captura de frente.
+- Nas cidades nada impede a personagem de sair do chão a andar (sem parede na borda).
 
 ## Top pending
 
-1. Telmo joga o que mudou (⚙ → Cidade) e diz o que afinar; ouvir o som a sério. Possível duplicado massagem/médico (`services.ts` vs folk).
-2. Ver quem jogou: `npm run ips` (as visitas dos 2 pais só contam a partir de 2026-11-26 ~10:17).
-3. Medir fps num tablet médio (agora dá para abrir o dev pela rede: `npm run dev` → IP do portátil:1234).
-4. Ex-líbris das cidades vazias (Telmo: "depois") · alinhar o resto do ROADMAP com o código.
-5. Antes de divulgar o jogo: rever o registo de IPs (dados pessoais de crianças; regra "sem dados pessoais").
+1. Telmo joga o lote novo (⚙ → Cidade) e diz o que afinar; ouvir o som a sério.
+2. Decisão: Íris com a roupa original fica com capacete no roupão do SPA (agora) ou sai sempre (`stripGear` = true).
+3. Medir fps num tablet (muitos sistemas novos: animais, pássaros, ex-líbris).
+4. Praça de pombos em Madrid/Londres (se o Telmo quiser).
+5. Antes de divulgar: rever o registo de IPs (dados pessoais de crianças).
 
 ## Quick references
 
-- **Dev:** `npm run dev` → http://localhost:1234 (e pela rede) · QA: `?debug`, `?hour=12`, `?weather=clear`
-- **Visitas:** `npm run ips` · painel Vercel → Storage → Blob store → `visitas/`
-- QA events: `rainbow-level` (N), `rainbow-teleport`, `rainbow-aerial`, `rainbow-comet`, `rainbow-life`, `rainbow-jewels`, `rainbow-coins-stress`.
-- Estado em `document.body.dataset.debug` (o `page.evaluate` do patchright corre num mundo isolado).
-- No Git Bash, o node lê `/tmp/x` como `C:/tmp/x` — dar caminhos Windows absolutos aos scripts de QA.
-- `Rainbow.code-workspace` untracked — não commitar. O workspace tem outros projetos abertos (ex.: Bolsex): cuidado com o `.env` certo.
+- **Dev:** `npm run dev` → http://localhost:1234 · QA: `?debug`, `?hour=12`, `?weather=clear`, `?nobirds`, `?noanimals`
+- QA events: `rainbow-level` (0–15), `rainbow-teleport` {x,z,h}, `rainbow-rodeo-time`, `rainbow-paint`, `rainbow-post-reply`, `rainbow-animals-poke`, `rainbow-comet`, `rainbow-coins-stress`.
+- Estado em `document.body.dataset.debug` (landmarks → `spots`, `tankGem`, …); moedas mal colocadas em `dataset.coinsOutside`.
+- Browser QA: `node C:/Users/TelmoSilva/.claude/skills/browser-automation/browser.mjs "<url>" --script <file>`; helpers em `C:/tmp/rqa/common.mjs`.
+- O QA local escreve no `ip.txt` (HeadlessChrome em `::1`) — limpar no fim.
+- `Rainbow.code-workspace` untracked — não commitar.
 
 ## File pointers
 
-- [ROADMAP.md](ROADMAP.md) · [CLAUDE.md](CLAUDE.md) · [SESSION_LOG.md](SESSION_LOG.md)
-- `api/visit.js` · `scripts/ips.mjs` · `vite.config.js` (registo de visitas)
-- `src/cities.ts` (`CITY_WITHOUT`) · `src/landmarks.ts` (`towerClimb`) · `src/landmarks-rio.ts` · `src/snowplay.ts` · `src/folk/` · `src/trouble.ts`
+- [ROADMAP.md](ROADMAP.md) · [CLAUDE.md](CLAUDE.md) · [SESSION_LOG.md](SESSION_LOG.md) · [docs/matriz-cidades.md](docs/matriz-cidades.md)
+- `src/cities.ts` (`CITY_WITHOUT`) · `src/landmarks.ts` (`BY_CITY`, `towerClimb`, `diamondAt`) · `src/landmarks-kit.ts` · `src/places.ts` (`reserveGround`, `parkSite`, `openSpot`)

@@ -12,8 +12,8 @@ Aplicar no Session End Protocol.
 
 | # | Action | Owner | Blocker |
 |---|---|---|---|
-| 1 | Telmo joga o que mudou (⚙ → Cidade): Clérigos, Rio (bondinho, Cristo), aviador, Nuuk (neve), tanque, Estátua, Hotel das Fontes, Lua (fato + saltos); lista o que afinar | Telmo | none |
-| 2 | Ex-líbris para Madrid · Vilnius · Cidade do México · Reiquiavique · Nuuk | Telmo decide | "depois" |
+| 1 | Telmo joga o lote de 2026-11-29 (⚙ → Cidade): ex-líbris novos, animais, pássaros, correios, parede de pintar, praia, rodeo; ouvir o som; lista o que afinar | Telmo | none |
+| 2 | Decidir: capacete da Íris no roupão do SPA (fica / sai sempre) · praça de pombos em Madrid/Londres | Telmo | none |
 | 3 | Medir fps num tablet médio (espelhos, visitantes, parque, aurora) | Telmo + agent | tablet |
 | 4 | Alinhar o ROADMAP com o código (brief 2026-11-15 com ⬜ já feitos) | agent | none |
 | 5 | Rever o registo de IPs antes de divulgar o jogo | Telmo | divulgação |
@@ -30,10 +30,10 @@ Aplicar no Session End Protocol.
   - ⬜ Notas de 20 moedas (1 por cada 100 moedas) · joias com uso (banco e outros) · uma joia em cada ex-líbris
   - ⬜ Polícia que aparece raramente e faz uma pergunta simples (em inglês em Londres, 1.º ano) · perguntas do dia a dia
   - ⬜ Personagens com quem falar (elfo, fada, rei, feiticeiro, aviador, corredor, futebolista) e profissões — I04 heróis, I05 astronauta e I08 guardião removidos (pedido Telmo)
-  - ⬜ Interações: pintar parede, carta nos correios, escorrega, bola, beber na fonte, praia, animais com som, pássaros, duplo clique apanha flor, dar flor
+  - 🔄 Interações (✅ 2026-11-29: pintar parede, correios, animais com som, pássaros, praia): pintar parede, carta nos correios, escorrega, bola, beber na fonte, praia, animais com som, pássaros, duplo clique apanha flor, dar flor
   - ⬜ Serviços pagos: cabeleireiro (escolher penteado), sapatos, roupa, acessórios, massagem, SPA
   - ⬜ Escadas em edifícios onde os monstros não sobem · gatinho na árvore com escada (o unicórnio voa) · palco para cantar e ganhar moedas
-  - 🔄 Cidades com ex-líbris (2026-11-17): Porto Clérigos · Roma Trevi · Londres relógio+roda · Paris torre · Varsóvia×6 · Pequim muralha (~128 m, 7 torres) · Tóquio templo · Rio teleférico · Moscovo São Basílio · EUA×4. **Sem ex-líbris:** Madrid · Vilnius · Cidade do México · Reiquiavique · Nuuk. Área a dobrar: por confirmar (Lua / Nuuk / não). Traçados de rua ainda partilhados
+  - ✅ Cidades com ex-líbris (2026-11-17): Porto Clérigos · Roma Trevi · Londres relógio+roda · Paris torre · Varsóvia×6 · Pequim muralha (~128 m, 7 torres) · Tóquio templo · Rio teleférico · Moscovo São Basílio · EUA×4. **2026-11-28/29:** México, Madrid, Vilnius, Nuuk e Reiquiavique feitos — todas as cidades têm ex-líbris, joia em cada atração (vale 3). Área a dobrar: por confirmar (Lua / Nuuk / não). Traçados de rua ainda partilhados
   - 🔄 **Final do jogo (código existe):** Nuuk → EUA (Estátua, Ponte, Parque Arco-Íris, Hotel das Fontes; foguetão Cabo Canaveral) → Lua (altar + joias). Joias: as que tem + 10 (2026-11-19). Área a dobrar: ignorada. Morada/arranque: cancelada
   - ⬜ Casa mais alta e maior, vista também com a câmara normal (não só de cima)
 - ✅ Seleção de personagem: 12 originais (Emma · Estrela · Bia, Valentina, Inês · Zuca · Íris · Maria · Clara · Tomás · Vega · Alice)
@@ -81,6 +81,7 @@ Aplicar no Session End Protocol.
 - ✅ WIP de `cd46b39` terminado e testado (2026-11-21): carta/caixa de correio/caixotes, macaca + borboletas, avião de papel/ponte/penso/sopa, padaria + Muralha + gongo, Moscovo (São Basílio + baú), estádios nas cores da bandeira, moedas dentro do chão
 - ✅ Cidade (testes) nas Definições; Varsóvia (castelo, joias, escadaria do Palácio, `activeClimb`); parque 20×19 com escadas acessíveis; SPA 13×11; rei fora de Moscovo; `CITY_WITHOUT` (5 cidades); aurora boreal em Reiquiavique; joias sem spoiler da Lua (2026-11-21, `2dcf258`)
 - ✅ Escorregas do parque a sério (subir, sentar, deslizar, câmara de lado); rei só em Londres; Reiquiavique sem bar + pescador (2026-11-21, `705615f`)
+- ✅ Lote 2026-11-28/29 (`a5a0504` … `69f6004`): ex-líbris em todas as cidades, joias ×3, praia, ponte, rodeo, padaria, animais, pássaros, correios, parede de pintar, correções (hospital, massagem, Trevi, pista, London Eye, SPA)
 - ✅ Torres: rodar a vista e descer no topo; Rio (Pão de Açúcar, bondinho, Cristo Redentor); aviador (ela lança o avião); Nuuk sem feira + zona de neve; tanque em Moscovo; Estátua da Liberdade (escadas, subida, tocha); passeio do Hotel das Fontes; bandeiras verificadas; matriz por cidade  + Lua (fato, ±60 m, saltos, "Continuar" corrigido), sem energia 4,7 m/s (2026-11-22, sem commit)
 
 ---
@@ -98,6 +99,7 @@ Aplicar no Session End Protocol.
 | v1.6 | 2026-11-11 | Aeroporto e voo, ícone, Casa, 10 personagens, carro, pobre, 12 adereços |
 | v1.7 | 2026-11-11 | Cidade viva: lojas, pombos, adeptos, bar, trânsito, hospital, tempo real, gato na árvore; ecrã inicial e definições |
 | v1.8 | 2026-11-11 | Compra por clique, inventário, definições no início, dia/noite real com candeeiros |
+| v3.1 | 2026-11-29 | #SEP: todos os ex-líbris (México, Madrid, Vilnius, Nuuk, Reiquiavique) com joias ×3; praia do Rio, ponte e rodeo nos EUA, padaria, animais, pássaros, correios, parede de pintar; London Eye, SPA, hospital, massagem corrigidos |
 | v3.0 | 2026-11-27 | #SEP: personagens renomeadas (Emma, Íris, Maria, Valentina) |
 | v2.9 | 2026-11-26 | #SEP: registo de IPs (dev + Vercel Blob, `npm run ips`), dev com --host; deploy na Vercel registado |
 | v2.8 | 2026-11-22 | #SEP: Clérigos (vista + descer), Rio novo com Cristo, aviador, neve em Nuuk, tanque, Estátua + Hotel das Fontes, Lua (fato, ±60 m, saltos; "Continuar" corrigido), sem energia 4,7 m/s, bandeiras, matriz por cidade; Lua sem energia 2,7, Casa na Lua corrigida, Pão de Açúcar só desce com toque, Clérigos ao centro (em curso) |
