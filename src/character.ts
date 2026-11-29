@@ -95,11 +95,14 @@ export class Character {
 
   private rebuild(): void {
     this.root.remove(this.model.model);
+    const bodyKind = this.wearing.body;
+    // Shop clothes come with a "civilian" head (helmets stripped). The swimsuit / SPA robe keep the head exactly as
+    // it was in her clothes: no steel cap reappearing on the guerreira in the hot tub or the pool.
+    const civilianHead = !!bodyKind && isShopOutfit(bodyKind);
     if (this.spacesuit) this.model = buildSpacesuit(this.id);
-    else if (this.swimwear) this.model = buildSwimsuit(this.id);
-    else if (this.robe) this.model = buildRobe(this.id);
+    else if (this.swimwear) this.model = buildSwimsuit(this.id, civilianHead);
+    else if (this.robe) this.model = buildRobe(this.id, civilianHead);
     else {
-      const bodyKind = this.wearing.body;
       this.model =
         bodyKind && isShopOutfit(bodyKind) ? buildShopOutfit(this.id, bodyKind) : characterById(this.id).build();
     }
@@ -247,6 +250,11 @@ export class Character {
       leg.pivot.add(sh);
       this.wornObjs.push(sh);
     }
+  }
+
+  /** Her right arm (shoulder pivot; she faces −Z, so it is the +X one), null for characters without arms. */
+  get armR(): THREE.Object3D | null {
+    return this.model.arms?.[1] ?? null;
   }
 
   get position(): THREE.Vector3 {

@@ -1068,8 +1068,12 @@ function stripHeadGear(head: THREE.Object3D): void {
   for (const o of drop) o.removeFromParent();
 }
 
-/** The character in swimwear. Non-human shapes (the unicorn) keep their body and get a float ring. */
-export function buildSwimsuit(id: string): CharacterModel {
+/**
+ * The character in swimwear. Non-human shapes (the unicorn) keep their body and get a float ring.
+ * `stripGear`: drop helmets/visors from the head — set when she wore shop clothes (no helmet) before changing, so
+ * her head stays exactly as it was (the guerreira must not get her steel cap back in the water).
+ */
+export function buildSwimsuit(id: string, stripGear = false): CharacterModel {
   const orig = characterById(id).build() as CharacterModel & Partial<Biped>;
   if (!orig.head || orig.skin === undefined || !orig.headR) {
     const ringMat = new THREE.MeshStandardMaterial({ color: 0xff5a5a, roughness: 0.5 });
@@ -1104,6 +1108,7 @@ export function buildSwimsuit(id: string): CharacterModel {
   head.removeFromParent();
   head.position.copy(b.head.position);
   b.body.add(head);
+  if (stripGear) stripHeadGear(head);
   const trim = b.kit.mat(0xffffff, 0, 0.6);
   if (look.trunks) {
     b.kit.put(b.body, b.kit.cyl(0.25, 0.25, 0.05), trim, [0, 0.86, 0]); // drawstring
@@ -1122,8 +1127,12 @@ export function buildSwimsuit(id: string): CharacterModel {
 const ROBE = 0xfff0f6;
 const ROBE_BELT = 0xf783ac;
 
-/** The character in a fluffy SPA bathrobe (with slippers). Non-human shapes keep their body under a robe blanket. */
-export function buildRobe(id: string): CharacterModel {
+/**
+ * The character in a fluffy SPA bathrobe (with slippers). Non-human shapes keep their body under a robe blanket.
+ * The head stays as it was before changing: `stripGear` (she wore shop clothes = civilian head) drops helmets;
+ * otherwise her own head (the guerreira's cap included) is kept, like in the swimsuit.
+ */
+export function buildRobe(id: string, stripGear = false): CharacterModel {
   const orig = characterById(id).build() as CharacterModel & Partial<Biped>;
   if (!orig.head || orig.skin === undefined || !orig.headR) {
     // unicorn etc.: a robe blanket over the back + belt band, sized from the model itself
@@ -1165,7 +1174,7 @@ export function buildRobe(id: string): CharacterModel {
   head.position.copy(b.head.position);
   b.body.add(head);
   b.head = head;
-  stripHeadGear(head); // no space helmet / knight helmet with a bathrobe
+  if (stripGear) stripHeadGear(head);
   return b;
 }
 

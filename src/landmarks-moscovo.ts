@@ -769,6 +769,13 @@ export function buildMoscovo(
   root.add(gem);
   const things: Interactable[] = [kit.diamondAt(ctx, `gem:${ctx.city()}:basilica`, W(gemLocal.x, gemLocal.z), gem)];
 
+  // second jewel: beside the exhibit tank (outside its chain fence, on the cathedral side)
+  const tankGem = gemMesh(0x7cff6b, 1.1);
+  const tankGemLocal = { x: TANK.x + TANK.fw + 1.6, z: TANK.z };
+  tankGem.position.set(tankGemLocal.x, 1.1, tankGemLocal.z);
+  root.add(tankGem);
+  things.push(kit.diamondAt(ctx, `gem:${ctx.city()}:tanque`, W(tankGemLocal.x, tankGemLocal.z), tankGem));
+
   let ring = 0; // seconds of bell ringing left
   let t = 0;
   const RING_S = 3.2;
@@ -792,6 +799,8 @@ export function buildMoscovo(
       t += dt;
       gem.rotation.y += dt * 1.2;
       gem.position.y = 1.1 + Math.sin(t * 2) * 0.12;
+      tankGem.rotation.y += dt * 1.2;
+      tankGem.position.y = 1.1 + Math.sin(t * 2 + 1) * 0.12;
       const k = ring > 0 ? Math.min(1, ring / 1.2) : 0;
       if (ring > 0) ring = Math.max(0, ring - dt);
       for (const d of domes) {
@@ -819,6 +828,10 @@ export function buildMoscovo(
   });
 
   kit.setDebug({
+    tankGem: (() => {
+      const d = W(tankGemLocal.x, tankGemLocal.z);
+      return [+d.x.toFixed(1), +d.z.toFixed(1)];
+    })(),
     tank: (() => {
       const d = W(TANK.x, TANK.z);
       return [+d.x.toFixed(1), +d.z.toFixed(1)];

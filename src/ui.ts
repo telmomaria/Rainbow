@@ -1,5 +1,5 @@
 import { SUNGLASSES_KIND, itemDef, itemKinds } from './items';
-import { QUESTION_RATE, speak, sfx, stopSpeaking } from './audio';
+import { QUESTION_RATE, speak, sfx, stopSpeaking, wordLang, type SpokenLine } from './audio';
 import type { Question } from './questions';
 
 const style = document.createElement('style');
@@ -133,6 +133,10 @@ export function askQuestion(q: Pick<Question, 'text' | 'answers'>, reward: numbe
   // English questions (the police officer in London): question and answers are said in English, the rest in Portuguese
   const hello = lang === 'en' ? 'Hello!' : 'Olá!';
   const or = lang === 'en' ? 'Or' : 'Ou';
+  // the answers one by one, each in its own language (e.g. "Bonjour" in French, "Hello" in English)
+  const readAnswers = (): SpokenLine[] =>
+    options.map((o, i) => ({ text: i === 2 ? `${or} ${o}?` : `${o}?`, lang: wordLang(o, lang) })).map((l, i) =>
+      i === 2 && l.lang !== lang ? [{ text: or, lang }, { text: `${options[2]}?`, lang: l.lang }] : [l]).flat();
 
   const box = document.createElement('div');
   box.className = 'quiz';
@@ -145,7 +149,7 @@ export function askQuestion(q: Pick<Question, 'text' | 'answers'>, reward: numbe
     const b = document.createElement('button');
     b.className = 'quiz-opt';
     b.textContent = label;
-    b.addEventListener('mouseenter', () => void speak([label], QUESTION_RATE, lang)); // hovering an answer reads it out
+    b.addEventListener('mouseenter', () => void speak([{ text: label, lang: wordLang(label, lang) }], QUESTION_RATE, lang)); // hovering an answer reads it out
     opts.appendChild(b);
     return b;
   });
@@ -153,11 +157,11 @@ export function askQuestion(q: Pick<Question, 'text' | 'answers'>, reward: numbe
   again.className = 'quiz-repeat';
   again.setAttribute('aria-label', 'Repetir a pergunta');
   again.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  again.addEventListener('click', () => void speak([q.text, `${options[0]}? ${options[1]}? ${or} ${options[2]}?`], QUESTION_RATE, lang));
+  again.addEventListener('click', () => void speak([q.text, ...readAnswers()], QUESTION_RATE, lang));
   box.append(again, text, opts);
   document.body.appendChild(box);
 
-  speak([hello, q.text, `${options[0]}? ${options[1]}? ${or} ${options[2]}?`], QUESTION_RATE, lang);
+  speak([hello, q.text, ...readAnswers()], QUESTION_RATE, lang);
 
   return new Promise((resolve) => {
     let answered = false;

@@ -44,6 +44,7 @@ export interface GameCtx {
   /** Spend n street jewels. False (and nothing happens) if she doesn't have them. Updates the counter and the save. */
   spendJewels(n: number): boolean;
   /** A landmark diamond (never spent, kept for the Moon): counter + save. */
+  /** A landmark jewel was picked up: it counts as LANDMARK_JEWELS (3) jewels (Telmo, 2026-11-29). */
   addDiamond(): void;
   /** Persistent number for a module, e.g. flag('chest:Porto'). 0 when never set. "Novo jogo" clears them all. */
   flag(key: string): number;

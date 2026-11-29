@@ -3,7 +3,7 @@ import { entersRunway, onRunway } from './airport';
 import { tone } from './audio';
 import type { GameCtx } from './gamectx';
 import { registerItem } from './items';
-import { LETTER_KIND, newLetter } from './letters';
+import { LETTER_KIND, letterFromPhrase, newLetter, replyReady, takeReply } from './letters';
 import { inNoSpawn, isFree, randomFreeSpot } from './spawn';
 import { ball, box, buildFolk, mat, pick, HAIRS, SKINS, type Folk } from './venue';
 import { mulberry32, onRoad, PERSON_CLEAR, type Interactable, type Obstacle, type World } from './world';
@@ -208,6 +208,16 @@ export class Postman {
     this.target = null;
     this.waveT = 1.6;
 
+    if (replyReady(this.ctx)) {
+      // an answer to a letter she wrote at the post office (correios): any day, no coins
+      this.ctx.give(LETTER_KIND);
+      const reply = takeReply(this.ctx);
+      tone(880, 0, 0.08, 'square', 0.06);
+      tone(1175, 0.09, 0.12, 'triangle', 0.07);
+      if (reply) this.ctx.say(['Olá! Tenho uma resposta para ti!', `É ${letterFromPhrase(reply.from)}! Toca na carta para a leres.`]);
+      return;
+    }
+
     if (this.alreadyDelivered()) {
       this.ctx.say(['Hoje já não há mais cartas.', 'Até amanhã!']);
       tone(330, 0, 0.1, 'sine', 0.05);
@@ -221,7 +231,7 @@ export class Postman {
     tone(880, 0, 0.08, 'square', 0.06);
     tone(1175, 0.09, 0.12, 'triangle', 0.07);
     const letter = newLetter(this.ctx);
-    this.ctx.say(['Olá! Tenho uma carta para ti!', `É ${letter.from === 'Mãe' ? 'da tua mãe' : 'do teu pai'}! Toca na carta para a leres.`]);
+    this.ctx.say(['Olá! Tenho uma carta para ti!', `É ${letterFromPhrase(letter.from)}! Toca na carta para a leres.`]);
   }
 
   dispose(): void {

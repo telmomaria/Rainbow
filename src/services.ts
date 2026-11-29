@@ -37,6 +37,7 @@ import { createSalon, type Salon } from './salon';
 import { createClothesShop } from './clothes';
 import { createManicure, type Manicure } from './manicure';
 import { createPhotographer, type Photographer } from './photographer';
+import { createPostOffice, type PostOffice } from './postoffice';
 import { createSpa, type Spa } from './spa';
 import { buildFolk, pick, HAIRS, SKINS, type Folk } from './venue';
 import { mulberry32, type Interactable, type Obstacle } from './world';
@@ -313,6 +314,8 @@ export class ServiceTown {
   private spa: Spa | null = null;
   private salon: Salon | null = null;
   private clothes: TryOnShop | null = null;
+  /** Correios: write a letter at the desk, stamp it at the counter (postoffice.ts). */
+  private post: PostOffice | null = null;
   private readonly siteOpts: { apron?: number; clearLamps?: (area: Obstacle, obstacles: Obstacle[]) => void };
 
   constructor(
@@ -365,6 +368,9 @@ export class ServiceTown {
     // S10 — real photographer: asks permission → flash → maximised portrait
     this.photographer = createPhotographer(scene, obstacles, rng, ctx, hero, this.siteOpts);
     this.things.push(...this.photographer.things);
+    // S11 — correios: walk-in post office (writing desk, counter with stamps, big mailbox)
+    this.post = createPostOffice(scene, obstacles, rng, ctx, hero, this.siteOpts);
+    this.things.push(...this.post.things);
   }
 
   private hand = () => new THREE.Vector3(this.ctx.player.x, 1.2, this.ctx.player.z);
@@ -607,6 +613,7 @@ export class ServiceTown {
     this.shoeShop?.update(dt);
     this.clothes?.update(dt);
     this.hatShop?.update(dt);
+    this.post?.update(dt);
     const job = this.massage;
     if (!job) return;
     // as long as she wants: energy ticks; any key / tap ends it (endMassage via the session callback)
@@ -637,12 +644,19 @@ export class ServiceTown {
     this.spa = null;
     this.photographer?.dispose();
     this.photographer = null;
+    this.post?.dispose();
+    this.post = null;
     this.fly.clear();
   }
 
-  /** Walk-in shop interiors (sapataria, chapelaria, loja de roupa): nothing may spawn inside them. */
+  /** Walk-in shop interiors (sapataria, chapelaria, loja de roupa, correios): nothing may spawn inside them. */
   zones(): Obstacle[] {
-    return [this.shoeShop?.zone(), this.hatShop?.zone(), this.clothes?.zone(), this.spa?.zone()].filter((z): z is Obstacle => !!z);
+    return [this.shoeShop?.zone(), this.hatShop?.zone(), this.clothes?.zone(), this.spa?.zone(), this.post?.zone()].filter((z): z is Obstacle => !!z);
+  }
+
+  /** Correios state for the ?debug bridge (main.ts → debug.post). */
+  postDebug(): Record<string, unknown> | null {
+    return this.post?.debug() ?? null;
   }
 
   debug(): Record<string, unknown> {
@@ -664,6 +678,7 @@ export class ServiceTown {
       manicure: this.manicure?.debug() ?? null,
       photographer: this.photographer?.debug() ?? null,
       spa: this.spa?.debug() ?? null,
+      post: this.post?.debug() ?? null,
     };
   }
 }

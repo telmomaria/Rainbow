@@ -4,9 +4,14 @@ import { AIRPORT_ZONE } from './airport';
 import { tone } from './audio';
 import { FIREWORK_COLORS, Fireworks } from './fireworks';
 import type { GameCtx } from './gamectx';
+import { buildMadrid } from './landmarks-madrid';
 import { buildMexico } from './landmarks-mexico';
 import { buildMoscovo } from './landmarks-moscovo';
+import { buildNuuk } from './landmarks-nuuk';
+import { buildReiquiavique } from './landmarks-reiquiavique';
 import { buildRio } from './landmarks-rio';
+import { buildVilnius } from './landmarks-vilnius';
+import type { CityKit } from './landmarks-kit';
 import { gemMesh, mat, openSpot } from './places';
 import { groundHeight, inNoSpawn } from './spawn';
 import { onRoad, ROADS, SPAWN, type Interactable, type Obstacle, type World } from './world';
@@ -15,7 +20,8 @@ import { onRoad, ROADS, SPAWN, type Interactable, type Obstacle, type World } fr
  * Fase 5 — ex-líbris por cidade (I81–I90 style): landmark diamonds (never spent — for the Moon).
  * Cities with builders: Porto, Roma, Londres, Paris, Varsóvia (six), Pequim, Tóquio, Rio de Janeiro (landmarks-rio.ts), Moscovo (landmarks-moscovo.ts).
  * Cidade do México: landmarks-mexico.ts (Teotihuacán, Tula, Casa Azul, bandeirinhas, crianças).
- * No landmark (empty builders — no fake obelisk): Madrid, Vilnius, Reiquiavique, Nuuk.
+ * Madrid (landmarks-madrid.ts), Vilnius (landmarks-vilnius.ts), Nuuk (landmarks-nuuk.ts) — 2026-11-28, one jewel per attraction.
+ * Reiquiavique (landmarks-reiquiavique.ts) — 2026-11-29: Hallgrímskirkja, Sólfar, Gullfoss, Harpa, one jewel each.
  * EUA / Lua: handled elsewhere (usa.ts / none). Missing BY_CITY keys return [] (no default monument).
  *
  * Placement runs AFTER venues (pool, concert, fair, house…) with setNoSpawnZones already set — never on top of
@@ -51,7 +57,7 @@ function diamondAt(ctx: GameCtx, key: string, at: THREE.Vector3, mesh: THREE.Obj
       mesh.visible = false;
       ctx.addDiamond();
       [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, i * 0.07, 0.22, 'triangle', 0.07));
-      ctx.say(['Uma joia do ex-líbris! Guarda-a bem!']);
+      ctx.say(['Três joias do ex-líbris! Guarda-as bem!']);
     },
   };
 }
@@ -388,6 +394,11 @@ export function towerClimb(opts: {
   };
 }
 
+/** Kit for the 2026-11-28 city modules (landmarks-kit.ts CityKit). */
+function cityKit(): CityKit {
+  return { setDebug: (d) => (landmarkDebug = d), climb: towerClimb, diamondAt };
+}
+
 type Builder = (scene: THREE.Scene, obstacles: Obstacle[], rng: () => number, ctx: GameCtx, world: World) => Interactable[];
 
 /**
@@ -635,7 +646,7 @@ const BY_CITY: Record<string, Builder> = {
         gem,
         gemKey: `gem:${ctx.city()}:clerigos`,
         sayTop: ['No cimo da Torre dos Clérigos!'],
-        sayGem: ['Uma joia do ex-líbris! Guarda-a bem!'],
+        sayGem: ['Três joias do ex-líbris! Guarda-as bem!'],
         interactAt: foot,
         radius: 5,
         vista,
@@ -1466,6 +1477,24 @@ const BY_CITY: Record<string, Builder> = {
       }
       used.wheel = wheelAt;
 
+      // The 12×7 m claim above only spaces the wheel from buildings while placing it. The solid part is just the
+      // A-frame feet + pad (≈ ±1.2 m across the wheel face, ±2.9 m along it), so shrink the claim to that: she can
+      // walk right up to the base from any side (before, the 12 m-wide box stopped her 6 m short of the face).
+      const BASE_HW = 1.4;
+      const BASE_HD = 3.1;
+      for (const o of world.obstacles) {
+        if (
+          Math.abs((o.minX + o.maxX) / 2 - wheelAt.x) < 0.2 &&
+          Math.abs((o.minZ + o.maxZ) / 2 - wheelAt.z) < 0.2 &&
+          Math.abs(o.maxX - o.minX - WHEEL_HW * 2) < 0.01
+        ) {
+          o.minX = wheelAt.x - BASE_HW;
+          o.maxX = wheelAt.x + BASE_HW;
+          o.minZ = wheelAt.z - BASE_HD;
+          o.maxZ = wheelAt.z + BASE_HD;
+        }
+      }
+
       const root = new THREE.Group();
       root.position.set(wheelAt.x, 0, wheelAt.z);
       root.userData.landmark = 'wheel';
@@ -1474,13 +1503,25 @@ const BY_CITY: Record<string, Builder> = {
       const steel = mat(0x868e96);
       const steelLite = mat(0xadb5bd);
       const red = mat(0xe03131);
-      const cabinCols = [0xff6b9d, 0x4dabf7, 0xffd43b, 0x69db7c, 0xcc5de8, 0xff922b];
+      const white = mat(0xf8f9fa);
+      // London Eye-style capsules: bluish see-through glass ovoids with a white ring, mounted outside the rim.
+      const glass = new THREE.MeshStandardMaterial({
+        color: 0x74c0fc,
+        transparent: true,
+        opacity: 0.55,
+        roughness: 0.08,
+        metalness: 0.2,
+        depthWrite: false,
+      });
 
-      const hubY = 5.4;
+      const hubY = 6.1;
       const R = 4.6;
+      /** Capsule centre sits this far outside the rim. */
+      const CAP_OUT = 0.72;
+      const CAP_R = 0.45;
 
-      // ground pad + A-frame legs
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.25, 3.2), mat(0x495057));
+      // ground pad (= the solid base) + A-frame legs
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(BASE_HW * 2, 0.25, BASE_HD * 2), mat(0x495057));
       pad.position.y = 0.12;
       root.add(pad);
       for (const side of [-1, 1] as const) {
@@ -1505,7 +1546,7 @@ const BY_CITY: Record<string, Builder> = {
       hub.position.y = hubY;
       root.add(hub);
 
-      // spinning rim + spokes; cabins hang and stay upright via counter-rotation
+      // spinning rim + spokes; capsules stay level via counter-rotation
       const spinner = new THREE.Group();
       spinner.position.y = hubY;
       root.add(spinner);
@@ -1522,24 +1563,33 @@ const BY_CITY: Record<string, Builder> = {
         spinner.add(spoke);
       }
 
+      const capGeo = new THREE.CapsuleGeometry(CAP_R, 1.05, 6, 14);
+      capGeo.rotateZ(Math.PI / 2); // long axis across the wheel face (X), like the real capsules
+      capGeo.scale(1, 0.92, 1);
+      const ringGeo = new THREE.TorusGeometry(CAP_R + 0.03, 0.045, 6, 20);
+      ringGeo.rotateY(Math.PI / 2); // white ring around the long axis
+      const floorGeo = new THREE.BoxGeometry(1.35, 0.05, 0.6);
+      const strutGeo = new THREE.BoxGeometry(0.07, CAP_OUT - CAP_R + 0.15, 0.07);
       const cabinPivots: THREE.Group[] = [];
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
+        // white mount from the rim out to the capsule ring (turns with the wheel)
+        const strut = new THREE.Mesh(strutGeo, white);
+        const sr = R + (CAP_OUT - CAP_R) / 2;
+        strut.position.set(0, Math.cos(a) * sr, Math.sin(a) * sr);
+        strut.rotation.x = a;
+        spinner.add(strut);
         const pivot = new THREE.Group();
-        pivot.position.set(0, Math.cos(a) * R, Math.sin(a) * R);
+        pivot.position.set(0, Math.cos(a) * (R + CAP_OUT), Math.sin(a) * (R + CAP_OUT));
         spinner.add(pivot);
         cabinPivots.push(pivot);
-        const col = mat(cabinCols[i % cabinCols.length]);
-        const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.55), col);
-        cabin.position.y = -0.45;
-        cabin.castShadow = true;
-        pivot.add(cabin);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.08, 0.62), steel);
-        roof.position.y = -0.14;
-        pivot.add(roof);
-        const hang = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 6), steelLite);
-        hang.position.y = -0.05;
-        pivot.add(hang);
+        const cap = new THREE.Mesh(capGeo, glass);
+        cap.renderOrder = 2;
+        pivot.add(cap);
+        pivot.add(new THREE.Mesh(ringGeo, white));
+        const floor = new THREE.Mesh(floorGeo, white);
+        floor.position.y = -CAP_R * 0.62;
+        pivot.add(floor);
       }
 
       const gem = gemMesh(0x4dabf7, 1.2);
@@ -1548,7 +1598,7 @@ const BY_CITY: Record<string, Builder> = {
       things.push(diamondAt(ctx, `gem:${city}:roda`, new THREE.Vector3(wheelAt.x, 0, wheelAt.z + 2.5), gem));
       things.push({
         object: root,
-        position: new THREE.Vector3(wheelAt.x, 0, wheelAt.z + 2.2),
+        position: new THREE.Vector3(wheelAt.x, 0, wheelAt.z),
         radius: 4.5,
         requiresClick: true,
         interact() {
@@ -1564,7 +1614,7 @@ const BY_CITY: Record<string, Builder> = {
             ctx.player.set(wheelAt.x, hubY + Math.cos(t) * rideR, wheelAt.z + Math.sin(t) * rideR);
             if (t > Math.PI * 2) {
               clearInterval(spin);
-              ctx.player.set(wheelAt.x, 0, wheelAt.z + 3.5);
+              ctx.player.set(wheelAt.x, 0, wheelAt.z + BASE_HD + 0.8);
               ctx.hold(false);
             }
           }, 50);
@@ -1892,7 +1942,7 @@ const BY_CITY: Record<string, Builder> = {
           gem,
           gemKey: `gem:${city}:cultura`,
           sayTop: ['No terraço do Palácio!'],
-          sayGem: ['Uma joia do ex-líbris! Guarda-a bem!'],
+          sayGem: ['Três joias do ex-líbris! Guarda-as bem!'],
           interactAt: foot,
           radius: 5.5,
           vista,
@@ -2230,7 +2280,7 @@ const BY_CITY: Record<string, Builder> = {
           fireworks: fw,
           flags,
           sayTop: ['No torreão do castelo!'],
-          sayGem: ['Uma joia do ex-líbris! Guarda-a bem!'],
+          sayGem: ['Três joias do ex-líbris! Guarda-as bem!'],
           interactAt: foot,
           radius: 5.5,
           vista,
@@ -2720,17 +2770,17 @@ const BY_CITY: Record<string, Builder> = {
     return things;
   },
 
-  /** No ex-líbris yet — intentional empty (was sled+dogs; removed). */
-  Nuuk() {
-    return [];
+  /** Glaciar (Ilulissat) + Catedral de Nuuk — src/landmarks-nuuk.ts. */
+  Nuuk(scene, obstacles, rng, ctx, world) {
+    return buildNuuk(scene, obstacles, rng, ctx, world, cityKit());
   },
-
-  /** No fake grey obelisk — intentional empty until a real Madrid attraction is built. */
-  Madrid() {
-    return [];
+  /** Porta de Alcalá + Praça de Cibeles + Urso e Medronheiro — src/landmarks-madrid.ts. */
+  Madrid(scene, obstacles, rng, ctx, world) {
+    return buildMadrid(scene, obstacles, rng, ctx, world, cityKit());
   },
-  Vilnius() {
-    return [];
+  /** Torre de Gediminas (sobe-se) + castelo de Trakai + Igreja de Santa Catarina — src/landmarks-vilnius.ts. */
+  Vilnius(scene, obstacles, rng, ctx, world) {
+    return buildVilnius(scene, obstacles, rng, ctx, world, cityKit());
   },
   /** Catedral de São Basílio + Praça Vermelha — src/landmarks-moscovo.ts. */
   Moscovo(scene, obstacles, rng, ctx, world) {
@@ -2740,8 +2790,9 @@ const BY_CITY: Record<string, Builder> = {
   'Cidade do México'(scene, obstacles, rng, ctx, world) {
     return buildMexico(scene, obstacles, rng, ctx, world, { setDebug: (d) => (landmarkDebug = d), climb: towerClimb });
   },
-  Reiquiavique() {
-    return [];
+  /** Hallgrímskirkja + Sólfar + Gullfoss + Harpa — src/landmarks-reiquiavique.ts. */
+  Reiquiavique(scene, obstacles, rng, ctx, world) {
+    return buildReiquiavique(scene, obstacles, rng, ctx, world, cityKit());
   },
 };
 

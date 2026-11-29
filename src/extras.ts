@@ -7,7 +7,18 @@ import type { GameCtx } from './gamectx';
 import { GIFT_COINS, GIVE_DIST, giftDef, receivers, type Receiver } from './gifts';
 import { itemDef } from './items';
 import { JEWEL_ITEM, JewelPlaces, JewelShield } from './jewels';
-import { LETTER_KIND, dropLetter, letterHooks, letterPlaces, topLetter } from './letters';
+import {
+  LETTER_KIND,
+  OWN_LETTER_KIND,
+  OWN_TO,
+  dropLetter,
+  letterHooks,
+  letterPlaces,
+  letterTitle,
+  sendOwnLetter,
+  topLetter,
+  topOwnLetter,
+} from './letters';
 import { Life } from './life';
 import type { Monsters } from './monsters';
 import type { Npcs } from './npcs';
@@ -85,7 +96,23 @@ export class Extras {
     const count = () => save.bag[LETTER_KIND] ?? 0;
     const has = (inHand: boolean) => this.host.free() && (inHand ? ctx.carried() === LETTER_KIND : count() > 0);
     letterHooks.has = has;
-    letterHooks.take = (inHand) => {
+    const ownCount = () => save.bag[OWN_LETTER_KIND] ?? 0;
+    const hasOwn = (inHand: boolean) => this.host.free() && (inHand ? ctx.carried() === OWN_LETTER_KIND : ownCount() > 0);
+    let postedLines = (): string[] => ['A carta já vai a caminho!', 'Os avós vão ficar tão contentes!'];
+    letterHooks.take = (inHand, mode = 'family') => {
+      // her own envelope (correios): first, unless she holds a letter from Mãe/Pai in her hand
+      const own = mode === 'own' || (mode === 'any' && hasOwn(inHand) && ctx.carried() !== LETTER_KIND);
+      if (own) {
+        if (!hasOwn(inHand)) return false;
+        if (ctx.carried() !== OWN_LETTER_KIND) {
+          save.bag[OWN_LETTER_KIND] = ownCount() - 1;
+          ctx.give(OWN_LETTER_KIND);
+        }
+        ctx.setCarried(null);
+        const to = sendOwnLetter(ctx, ownCount()); // the text is forgotten here: only "an answer will come" stays
+        postedLines = () => ['A tua carta vai a caminho!', `Vai ${OWN_TO[to].para}.`];
+        return true;
+      }
       if (!has(inHand)) return false;
       if (ctx.carried() !== LETTER_KIND) {
         // out of the bag and into her hand first (give() adds one back), so it can leave her hand
@@ -94,9 +121,25 @@ export class Extras {
       }
       ctx.setCarried(null); // out of her hand and out of the bag (saved)
       dropLetter(ctx, count());
+      postedLines = () => ['A carta já vai a caminho!', 'Os avós vão ficar tão contentes!'];
       return true;
     };
+    letterHooks.posted = () => postedLines();
     letterHooks.say = (lines) => ctx.say(lines);
+  }
+
+  /** Tapping her own envelope in the bag (before posting it): it opens and the narrator reads back what she wrote. */
+  private async readOwnLetter(): Promise<void> {
+    const { ctx, save } = this.host;
+    if (!this.host.free() || document.querySelector('.letter-view')) return;
+    const l = topOwnLetter(ctx, save.bag[OWN_LETTER_KIND] ?? 0);
+    ctx.hold(true);
+    for (let i = 0; i < 5; i++) tone(2400 + Math.random() * 1600, i * 0.04, 0.035, 'square', 0.02); // paper rustle
+    const to = OWN_TO[l.to];
+    void speak([`A tua carta ${to.para}.`, ...(l.body.trim() ? [l.body] : [])], 0.85);
+    await showLetter([`${to.icon} ${to.name}`, ...(l.body.trim() ? [l.body] : []), l.stickers || '✉️']);
+    stopSpeaking();
+    ctx.hold(false);
   }
 
   /** Tapping the letter in the bag: she takes it out, it opens on screen and the narrator reads it aloud. */
@@ -106,7 +149,7 @@ export class Extras {
     const letter = topLetter(ctx, save.bag[LETTER_KIND] ?? 0);
     ctx.hold(true);
     for (let i = 0; i < 5; i++) tone(2400 + Math.random() * 1600, i * 0.04, 0.035, 'square', 0.02); // paper rustle
-    const title = letter.from === 'Mãe' ? 'Carta da Mãe!' : 'Carta do Pai!';
+    const title = letterTitle(letter.from);
     void speak([title, ...letter.lines], 0.85);
     await showLetter(letter.lines);
     stopSpeaking();
@@ -204,6 +247,12 @@ export class Extras {
 
   /** A tap on a bag item (before the game's own handling). True = handled here (the jewel = shield). */
   useBagItem(kind: string): boolean {
+    if (kind === OWN_LETTER_KIND) {
+      // her own envelope (correios): in her hand (to post it) and read back to her
+      if (!this.host.free() || (this.host.save.bag[OWN_LETTER_KIND] ?? 0) <= 0) return true;
+      setTimeout(() => void this.readOwnLetter(), 0);
+      return false;
+    }
     if (kind === LETTER_KIND) {
       // main.ts then puts it in her hand (to post it or throw it away); the letter opens right after
       if (!this.host.free() || (this.host.save.bag[LETTER_KIND] ?? 0) <= 0) return true;

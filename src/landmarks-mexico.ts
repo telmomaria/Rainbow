@@ -341,7 +341,7 @@ function buildTeotihuacan(
     gem,
     gemKey: `gem:${ctx.city()}:teotihuacan`,
     sayTop: ['No cimo da pirâmide de Teotihuacán! Que alta!'],
-    sayGem: ['Uma joia do ex-líbris! Guarda-a bem!'],
+    sayGem: ['Três joias do ex-líbris! Guarda-as bem!'],
     interactAt: foot,
     radius: 5,
     vista,

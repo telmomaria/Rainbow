@@ -1,7 +1,7 @@
 # Matriz das cidades — o que existe em cada nível
 
 - **Data:** 2026-11-21
-- **Commit:** `705615f` + alterações de 2026-11-21 (Clérigos, Rio, aviador, Nuuk, tanque, Estátua da Liberdade, Hotel das Fontes) + 2026-11-28 (Cidade do México: Teotihuacán, Tula, Casa Azul, bandeirinhas, crianças; praia do Rio)
+- **Commit:** `705615f` + alterações de 2026-11-21 (Clérigos, Rio, aviador, Nuuk, tanque, Estátua da Liberdade, Hotel das Fontes) + 2026-11-28 (Cidade do México: Teotihuacán, Tula, Casa Azul, bandeirinhas, crianças; praia do Rio; ex-líbris de Madrid, Vilnius e Nuuk)
 - **Fonte:** o código (`src/`), não o CLAUDE.md. As diferenças estão na última secção.
 
 **Legenda:** ✅ existe · — não existe · número = quantidade.
@@ -20,7 +20,7 @@ as cidades normais têm, mais os ex-líbris de `src/usa.ts` e o foguetão.
 
 ## 1. Atrações turísticas / ex-líbris
 
-Fontes: `src/landmarks.ts` (`BY_CITY`), `src/landmarks-moscovo.ts`, `src/usa.ts`. O `src/landmarks-rio.ts` **ainda não
+Fontes: `src/landmarks.ts` (`BY_CITY`), `src/landmarks-moscovo.ts`, `src/landmarks-reiquiavique.ts`, `src/usa.ts`. O `src/landmarks-rio.ts` **ainda não
 existia** quando isto foi escrito; o Rio está em `landmarks.ts`. `createLandmarks()` devolve `[]` para EUA e Lua (os EUA
 usam o `usa.ts`).
 
@@ -28,9 +28,9 @@ usam o `usa.ts`).
 
 | Elemento | POR | ROM | MAD | LON | PAR | VAR | VIL | MOS | PEQ | TÓQ | RIO | MÉX | REI | NUU | EUA | LUA |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Nº de ex-líbris | 1 | 1 | **0** | 2 | 1 | 6 | **0** | 2 | 1 | 1 | 2 + praia | 3 | **0** | **0** | 4 | — |
-| Nº onde se sobe / se anda | 1 | — | — | 1 | — | 2 | — | — | — | — | 1 | 1 | — | — | 2 | — |
-| Nº de joias de ex-líbris | 1 | 1 | — | 2 | 1 | 6 | — | 1 | 1 | 1 | 1 | 1 | — | — | 2 | — |
+| Nº de ex-líbris | 1 | 1 | 3 | 2 | 1 | 6 | 3 | 2 | 1 | 1 | 2 + praia | 3 | 4 | 2 | 4 | — |
+| Nº onde se sobe / se anda | 1 | — | 1 (passa-se) | 1 | — | 2 | 2 | — | — | — | 1 | 1 | — | — | 2 | — |
+| Nº de joias de ex-líbris | 1 | 1 | 3 | 2 | 1 | 6 | 3 | 1 | 1 | 1 | 1 | 1 | 4 | 2 | 2 | — |
 | Custa moedas | — | 1 (desejo) | — | — | — | — | — | — | — | — | 2 (teleférico) | — | — | — | — | — |
 
 ### 1b. Detalhe
@@ -63,7 +63,18 @@ usam o `usa.ts`).
 | Cidade do México | Guerreiros de Tula (4 atlantes de pedra numa plataforma com escadas, pilares atrás) | chegar à frente das escadas = tambor de pedra, olhos brilham, narradora | — | — |
 | Cidade do México | Casa Azul (paredes azul-cobalto, frisos vermelhos, janelas verdes, pátio com árvores, catos, agaves, vasos, pirâmide de jardim) | entrar no pátio = pássaros voam, flores saltitam, "Esta é a Casa Azul, onde vivia a pintora Frida Kahlo." | anda-se no pátio | — |
 | Cidade do México | Ambiente: bandeirinhas (papel picado vermelho/branco/verde) em fios entre pares de edifícios (até 12, nunca sobre a rua) · 4 crianças com máscaras de caveirinha do Dia dos Mortos a brincar à apanhada num relvado (ao chegar perto param, saltam, acenam e riem) | — | — | — |
-| Madrid · Vilnius · Reiquiavique · Nuuk (Nuuk tem a zona de neve, ver atividades) | **nenhum** (funções vazias em `BY_CITY`) | — | — | — |
+| Madrid | Porta de Alcalá (arco de granito, 5 aberturas: 3 arcos + 2 retangulares, colunas, ático com frontão) — `src/landmarks-madrid.ts` | passa-se a pé por qualquer abertura; pelo arco do meio = pombos levantam voo do ático, fanfarra, "É a Porta de Alcalá!" | ✅ passa-se | ✅ `gem:Madrid:alcala` (pedestal à frente) |
+| Madrid | Praça de Cibeles (rotunda com relva e flores; fonte da deusa no carro puxado por 2 leões; fachada branca do Palácio de Cibeles atrás) | chegar à borda da fonte = repuxos sobem, salpicos, narradora; a fonte não se pisa | — | ✅ `gem:Madrid:cibeles` (pedestal na relva) |
+| Madrid | O Urso e o Medronheiro (urso de bronze de pé no medronheiro, plinto) | tocar = caem medronhos vermelhos, narradora | — | ✅ `gem:Madrid:oso` (no plinto) |
+| Vilnius | Torre de Gediminas (torre octogonal de tijolo numa colina verde, bandeira da Lituânia) — `src/landmarks-vilnius.ts` | sobe (`towerClimb`: escadas na encosta + caracol à volta da torre), terraço aberto, vista roda, andar = descer | ✅ sobe | ✅ `gem:Vilnius:gediminas` (no topo) |
+| Vilnius | Castelo de Trakai (tijolo, torres com telhados vermelhos, torre de menagem) numa ilha num lago | atravessa-se a ponte de madeira a pé; à porta = trombetas, bandeiras abanam, narradora; 2 cisnes no lago; o lago não se pisa | ✅ anda (ponte) | ✅ `gem:Vilnius:trakai` (na ilha, ao lado da porta) |
+| Vilnius | Igreja de Santa Catarina (fachada barroca rosa-pêssego, 2 torres brancas) | chegar aos degraus = sinos tocam e balançam, narradora | — | ✅ `gem:Vilnius:catarina` (junto aos degraus) |
+| Nuuk | Glaciar (inspirado em Jakobshavn / Ilulissat): parede de gelo com fendas numa borda do mapa, manto de gelo atrás, fiorde com 8 icebergues a balançar — `src/landmarks-nuuk.ts` | chegar à margem / tocar no glaciar = cai um pedaço de gelo ao mar (estrondo + salpicos), narradora; perto da margem cai sozinho de vez em quando; a água não se pisa | — | ✅ `gem:Nuuk:glaciar` (bloco de gelo na margem) |
+| Nuuk | Catedral de Nuuk (Igreja do Nosso Salvador: madeira vermelha, frisos brancos, telhado inclinado, torre branca) | chegar à porta = sino toca e balança, narradora | — | ✅ `gem:Nuuk:catedral` (junto aos degraus) |
+| Reiquiavique | Hallgrímskirkja (betão branco-acinzentado, torre central ~32 m com "colunas de basalto" em degraus dos dois lados, nave com telhado inclinado, estátua à frente) — `src/landmarks-reiquiavique.ts` | chegar à porta = sinos (o sino balança na torre) + narradora | — | ✅ `gem:Reiquiavique:hallgrimskirkja` (pedestal à frente) |
+| Reiquiavique | Sólfar / Viajante do Sol (barco-esqueleto de aço polido numa base de granito, à beira de um pequeno espelho de água; bancos) | chegar à frente = o aço brilha, faíscas, reflexo dourado na água + narradora; a água não se pisa | — | ✅ `gem:Reiquiavique:solfar` (pedestal ao lado) |
+| Reiquiavique | Cachoeira de Gullfoss (dois degraus num desfiladeiro de rocha com musgo, água animada, névoa) + mirante de madeira com vedação | chegar ao mirante = barulho de água + arco-íris na névoa (~9 s) + narradora; não se entra no desfiladeiro | — | ✅ `gem:Reiquiavique:gullfoss` (rocha no mirante) |
+| Reiquiavique | Harpa (sala de concertos, fachada de vidro em favo: hexágonos de vidro colorido com reflexos) | chegar à porta = acordes + os vidros piscam em onda; à noite os vidros acendem-se em cores (emissivo, sem luzes reais) | — | ✅ `gem:Reiquiavique:harpa` (pedestal na praça) |
 | Lua | (sem ex-líbris; o objetivo é a máquina do tempo, ver matriz 2) | — | — | — |
 
 ---
@@ -76,10 +87,10 @@ Fontes: `addCityExtras()` e `spawnActors()` em `src/main.ts`, `CITY_WITHOUT`/`ci
 
 ### 2a. Iguais em todas as cidades (todas exceto a Lua, EUA incluídos)
 
-Casa com as cores da bandeira · parque infantil vedado · brincadeiras de rua (`play.ts`: baliza (nos EUA não), balancé, macaca, piano
+Casa com as cores da bandeira · parque infantil vedado · parede para pintar com 4 baldes (`paintwall.ts`) · brincadeiras de rua (`play.ts`: baliza (nos EUA não), balancé, macaca, piano
 de rua, banco, biblioteca; o escorrega antigo só se não houver parque) · padaria + pombos · bancas de gelado, chocolate e
 chupa · sapataria, chapelaria/acessórios e loja de roupa com provador · cabeleireiro (corte + pintar) · cabina de
-massagem · consultório do médico · fotógrafo · banco, joalheiro e baú do tesouro · hospital · trânsito + 4 autocarros
+massagem · consultório do médico · fotógrafo · correios (`postoffice.ts`: mesa para escrever cartas, balcão com selo = 1 moeda, marco do correio) · banco, joalheiro e baú do tesouro · hospital · trânsito + 4 autocarros
 com 3 paragens · carro para conduzir · candeeiros de rua · gato na árvore · personagens das perguntas · bichos maus ·
 tempo real e hora local.
 
@@ -102,6 +113,7 @@ tempo real e hora local.
 | Roda gigante (ex-líbris) | — | — | — | ✅ | — | — | — | — | — | — | — | — | — | — | — | — |
 | Fonte dos desejos | — | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Aurora boreal | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — | — | — |
+| Pássaros no céu (`birds.ts`, de dia; menos com chuva) | ✅ gaivotas | ✅ estorninhos + andorinhas | — | ✅ pombos | — | — | — | — | — | ✅ corvos + pardais | ✅ fragatas + gaivotas (praia) + periquitos | — | ✅ papagaios-do-mar + gaivotas | — | — | — |
 | Zona de neve (bonecos, buracos no gelo, crianças, bolas) | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — | — |
 | Bandeirinhas (papel picado) entre edifícios | — | — | — | — | — | — | — | — | — | — | — | ✅ | — | — | — | — |
 | Crianças com máscaras do Dia dos Mortos (apanhada) | — | — | — | — | — | — | — | — | — | — | — | ✅ | — | — | — | — |
@@ -122,7 +134,8 @@ um serviço pode falhar sem aviso (isto só se confirma no browser).
 ## 3. Objetos e personagens de rua
 
 Fontes: `src/props.ts`, `src/folk/` (rotação em `folkForLevel()`), `src/wandercat.ts`, `src/beggar.ts`,
-`src/butterflies.ts`, `src/postman.ts`, `src/livingstatue.ts`, `src/rabbit.ts`, `src/parrot.ts`, `src/streetsinger.ts`.
+`src/butterflies.ts`, `src/postman.ts`, `src/livingstatue.ts`, `src/rabbit.ts`, `src/parrot.ts`, `src/streetsinger.ts`,
+`src/animals.ts` (animais de rua por cidade, 2026-11-29).
 
 ### 3a. Iguais em todas as cidades (todas exceto a Lua)
 
@@ -142,6 +155,24 @@ gato a passear (`wandercat.ts`) · pobre (`beggar.ts`) · gato na árvore (`catt
 | Cantor de rua (guitarra) | — | — | — | ✅ | — | — | — | — | — | — | — | — | — | — | — | — |
 | Músicos de samba (no Pão de Açúcar) | — | — | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | — |
 | Pavões (Łazienki) | — | — | — | — | — | ✅ | — | — | — | — | — | — | — | — | — | — |
+| Gaivotas pousadas (muro + banco; voam e voltam) | 4 | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Cão a passear sozinho (`animals.ts`) | rafeiro | — | — | — | — | — | — | grande peludo | — | — | — | ✅ | — | — | — | — |
+| Cão com dono/dona (trela) | — | — | ✅ | — | cãozinho c/ laço | — | — | — | — | — | — | — | — | — | — | — |
+| Gatos de rua (dormem/lavam-se; tocar = espreguiça-se e mia) | — | 4 (Trevi) | — | — | — | — | — | — | 1 | — | — | — | — | — | — | — |
+| Esquilos (sobem à árvore quando ela chega) | — | — | — | 2 | — | — | — | — | — | — | — | — | — | — | 2 | — |
+| Lago com patos (vêm ter com ela, grasnam) | — | — | — | 3 | — | 3 | 3 | — | — | — | — | — | — | — | — | — |
+| Cegonhas num ninho num poste (clac-clac) | — | — | — | — | — | 2 | 2 | — | — | — | — | — | — | — | — | — |
+| Corvos no chão da praça (saltitam, voam) | — | — | — | — | — | — | — | 5 | — | — | — | — | — | — | — | — |
+| Pássaro na gaiola pendurada numa árvore (canta) | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | — | — | — |
+| Veados que fazem vénia | — | — | — | — | — | — | — | — | — | 3 | — | — | — | — | — | — |
+| Lago com carpas (vêm à superfície) | — | — | — | — | — | — | — | — | — | 5 | — | — | — | — | — | — |
+| Saguis nas árvores (saltam de ramo) + papagaios pousados | — | — | — | — | — | — | — | — | — | — | 3 + 2 | — | — | — | — | — |
+| Burro com chapéu de palha (zurra, abana as orelhas) | — | — | — | — | — | — | — | — | — | — | — | ✅ | — | — | — | — |
+| Cavalos islandeses num cercado (relincham, abanam a crina) | — | — | — | — | — | — | — | — | — | — | — | — | 3 | — | — | — |
+| Papagaios-do-mar nas rochas (voam e voltam) | — | — | — | — | — | — | — | — | — | — | — | — | 4 | — | — | — |
+| Cães de trenó (levantam-se, uivam, abanam a cauda) | — | — | — | — | — | — | — | — | — | — | — | — | — | 4 | — | — |
+| Foca no gelo (bate palmas) | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — | — |
+| Cavalo preso junto ao rodeo | — | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 
 ### 3c. Personagens folk (`src/folk/`) — rotação calculada a partir de `folkForLevel()`
 

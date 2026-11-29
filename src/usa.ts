@@ -168,7 +168,7 @@ function diamondPickup(ctx: GameCtx, key: string, at: THREE.Vector3, mesh: THREE
       mesh.visible = false;
       ctx.addDiamond();
       [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, i * 0.07, 0.22, 'triangle', 0.07));
-      ctx.say(['Uma joia especial! Guarda-a bem!']);
+      ctx.say(['Três joias especiais! Guarda-as bem!']);
     },
   };
 }
@@ -349,7 +349,7 @@ export class UsaLandmarks {
         gem,
         gemKey: 'gem:usa:liberdade',
         sayTop: ['Aos pés da Estátua da Liberdade!'],
-        sayGem: ['Uma joia especial! Guarda-a bem!'],
+        sayGem: ['Três joias especiais! Guarda-as bem!'],
         interactAt: foot,
         radius: 5,
         vista: { fromX: top.x, fromZ: top.z + 0.6, h: TERRACE_Y + 2.6, x: at.x, z: at.z + 75, lookY: 2 },

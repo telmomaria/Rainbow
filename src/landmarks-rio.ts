@@ -287,11 +287,16 @@ function frame(x: number, z: number, yaw: number, obstacles: Obstacle[]) {
     obstacles.push(o);
     return o;
   };
-  /** Round footprint (ellipse rx × rz) as 3 overlapping boxes. */
+  /**
+   * Round footprint (ellipse rx × rz) as 15 overlapping boxes whose corners sit on the ellipse (every 6°), so the
+   * whole hill is solid up to ~95 % of its radius (+ the coins’ 0.8 m margin = all of it) — nothing (coins, people) can end up inside the slope.
+   */
   const round = (cx: number, cz: number, rx: number, rz: number, height: number): void => {
-    solid(cx - rx * 0.95, cx + rx * 0.95, cz - rz * 0.4, cz + rz * 0.4, height);
-    solid(cx - rx * 0.4, cx + rx * 0.4, cz - rz * 0.95, cz + rz * 0.95, height);
-    solid(cx - rx * 0.72, cx + rx * 0.72, cz - rz * 0.72, cz + rz * 0.72, height);
+    for (let deg = 3; deg < 90; deg += 6) {
+      const c = Math.cos((deg * Math.PI) / 180);
+      const s = Math.sin((deg * Math.PI) / 180);
+      solid(cx - rx * c, cx + rx * c, cz - rz * s, cz + rz * s, height);
+    }
   };
   return { W, box, solid, round };
 }
@@ -580,6 +585,12 @@ function buildPao(
       const az = hz + sz * HOLE;
       const bz = hz + sz * rz * 0.72;
       F.solid(Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz), 27);
+      // fill the diagonals out to the ellipse (corners on it every 6°) so no coin can hide inside the slope
+      for (let deg = 24; deg < 84; deg += 6) {
+        const cx = hx + sx * rx * Math.cos((deg * Math.PI) / 180);
+        const cz = hz + sz * rz * Math.sin((deg * Math.PI) / 180);
+        F.solid(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz), 27);
+      }
     }
   const holeBox = F.box(hx - HOLE, hx + HOLE, hz - HOLE, hz + HOLE);
   const plug: Obstacle = { ...holeBox, height: 27 };
@@ -949,6 +960,7 @@ function buildCristo(
   world: World,
   pao: { x: number; z: number } | null,
   dbg: Record<string, unknown>,
+  kit: RioKit,
 ): Interactable[] {
   const hw = HILL_R * HILL_SX + 1.5;
   const hd = HILL_R + 1.5;
@@ -1012,7 +1024,16 @@ function buildCristo(
   spots.corcovado = { x, z };
   spots.cristo = { x: top.x, y: top.y, z: top.z };
   dbg.spots = spots;
+  // landmark jewel at the foot of the Corcovado, on the side facing the city (Telmo, 2026-11-28: a jewel at every attraction)
+  const toSpawn = Math.atan2(SPAWN.z - z, (SPAWN.x - x) / HILL_SX);
+  const gemAt = new THREE.Vector3(
+    x + Math.cos(toSpawn) * (HILL_R + 2.2) * HILL_SX,
+    0,
+    z + Math.sin(toSpawn) * (HILL_R + 2.2),
+  );
+  spots.cristoGem = { x: +gemAt.x.toFixed(1), z: +gemAt.z.toFixed(1) };
   return [
+    kit.diamondAt(ctx, `gem:${ctx.city()}:cristo`, gemAt, gemMesh(0x40c4ff, 1.1)),
     {
       object: root,
       position: prox,
@@ -1048,7 +1069,7 @@ export function buildRio(
   const dbg: Record<string, unknown> = { spots: {}, count: 0 };
   kit.setDebug(dbg);
   const pao = buildPao(scene, obstacles, rng, ctx, world, kit, dbg);
-  const cristo = buildCristo(scene, obstacles, rng, ctx, world, pao.centre, dbg);
+  const cristo = buildCristo(scene, obstacles, rng, ctx, world, pao.centre, dbg, kit);
   dbg.count = (pao.centre ? 1 : 0) + (cristo.length ? 1 : 0);
   if (!pao.centre) dbg.failed = 'pao';
   if (!cristo.length) dbg.failed = ((dbg.failed as string) ?? '') + ' cristo';

@@ -73,35 +73,61 @@ export const spokenLog: string[] = [];
 /** Questions and their answers are read slower than everything else, so a 7-year-old can follow them. */
 export const QUESTION_RATE = 0.75;
 
-/** An English voice for the lines spoken in English (the police officer in London): British if there is one. */
-function englishVoice(): SpeechSynthesisVoice | null {
+/** Languages that can be spoken (foreign words in the questions are said in their own language). */
+export type SpeechLang = 'pt' | 'en' | 'fr' | 'es';
+/** A line in a given language (plain strings use speak()'s default language). */
+export type SpokenLine = string | { text: string; lang: SpeechLang };
+
+const BCP47: Record<SpeechLang, string> = { pt: 'pt-PT', en: 'en-GB', fr: 'fr-FR', es: 'es-ES' };
+
+/** A voice for a foreign language: same-region female first, then any voice of that language. */
+function foreignVoice(lang: Exclude<SpeechLang, 'pt'>): SpeechSynthesisVoice | null {
+  const tag = BCP47[lang].toLowerCase();
   const voices = speechSynthesis.getVoices();
-  const en = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
-  return en.find((v) => /en[-_]gb/i.test(v.lang) && FEMALE.test(v.name)) ?? en.find((v) => /en[-_]gb/i.test(v.lang)) ?? en[0] ?? null;
+  const all = voices.filter((v) => v.lang.toLowerCase().startsWith(lang));
+  const region = all.filter((v) => v.lang.toLowerCase().replace('_', '-') === tag);
+  const fem = (v: SpeechSynthesisVoice) => FEMALE.test(v.name) || /hazel|susan|libby|sonia|julie|denise|elvira|helena|laura|eloise/i.test(v.name);
+  return region.find(fem) ?? region[0] ?? all.find(fem) ?? all[0] ?? null;
+}
+
+/** Foreign words that may show up as answers: said in their own language. */
+const FOREIGN_WORDS: Record<string, SpeechLang> = {
+  bonjour: 'fr', merci: 'fr', 'au revoir': 'fr', bonsoir: 'fr',
+  hello: 'en', 'good morning': 'en', 'thank you': 'en', goodbye: 'en',
+  hola: 'es', gracias: 'es', 'buenos días': 'es', adiós: 'es',
+};
+
+/** The language a single word/answer should be said in, given the surrounding language. */
+export function wordLang(text: string, fallback: SpeechLang = 'pt'): SpeechLang {
+  return FOREIGN_WORDS[text.trim().toLowerCase().replace(/[!?.]+$/, '')] ?? fallback;
 }
 
 /**
  * Speak a sequence of sentences; resolves when finished (or immediately if speech is unavailable).
- * `lang` 'en' = said in English (en-GB), for the English questions; everything else is pt-PT.
+ * `lang` is the default language of plain-string lines ('en' = the English questions); a line given as
+ * `{ text, lang }` is said in its own language (e.g. "Bonjour" in French inside a Portuguese question).
  */
-export function speak(lines: string[], rate = 0.95, lang: 'pt' | 'en' = 'pt'): Promise<void> {
+export function speak(lines: SpokenLine[], rate = 0.95, lang: SpeechLang = 'pt'): Promise<void> {
   if (!('speechSynthesis' in window)) return Promise.resolve();
   speechSynthesis.cancel();
-  spokenLog.push(...lines);
-  const en = lang === 'en' ? englishVoice() : null;
+  const items = lines.map((l) => (typeof l === 'string' ? { text: l, lang } : l));
+  spokenLog.push(...items.map((l) => l.text));
   return new Promise((resolve) => {
     // Safety net: some browsers never fire onend (missing voice, Chrome quirks) — never block the game on it.
-    const chars = lines.reduce((n, l) => n + l.length, 0);
+    const chars = items.reduce((n, l) => n + l.text.length, 0);
     setTimeout(resolve, 2500 + (chars * 110) / rate);
-    lines.forEach((text, i) => {
+    items.forEach(({ text, lang: lg }, i) => {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang === 'en' ? 'en-GB' : 'pt-PT';
-      if (lang === 'en') {
-        if (en) u.voice = en;
-      } else if (voice) u.voice = voice;
+      u.lang = BCP47[lg];
+      if (lg === 'pt') {
+        if (voice) u.voice = voice;
+      } else {
+        const fv = foreignVoice(lg);
+        if (fv) u.voice = fv;
+      }
       u.rate = rate;
       u.pitch = 1.1;
-      if (i === lines.length - 1) {
+      if (i === items.length - 1) {
         u.onend = () => resolve();
         u.onerror = () => resolve();
       }

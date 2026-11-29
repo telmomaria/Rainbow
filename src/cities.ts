@@ -51,11 +51,11 @@ export const CITIES: City[] = [
 export type CityVenue = 'stadium' | 'bar' | 'pool' | 'fair' | 'concert' | 'scooter' | 'goal';
 const CITY_WITHOUT: Record<string, CityVenue[]> = {
   Reiquiavique: ['stadium', 'bar'],
-  Moscovo: ['pool'],
-  Tóquio: ['fair'],
+  Moscovo: ['pool', 'concert'],
+  Tóquio: ['fair', 'bar'],
   Vilnius: ['concert'],
   'Rio de Janeiro': ['scooter'],
-  Nuuk: ['fair'],
+  Nuuk: ['fair', 'stadium'],
   'Estados Unidos': ['concert', 'goal'], // a rodeo in the concert's place (rodeo.ts); no ball + goal (play.ts) nor football folk
 };
 export const cityHas = (city: City | string, v: CityVenue): boolean => !CITY_WITHOUT[typeof city === 'string' ? city : city.name]?.includes(v);

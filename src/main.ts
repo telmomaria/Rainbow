@@ -54,7 +54,13 @@ import { createServices, type ServiceTown } from './services';
 import { createLandmarks, landmarksDebug } from './landmarks';
 import { setCityLampClearer } from './places';
 import { Aurora } from './aurora';
+import { Birds, hasBirds } from './birds';
+import { StreetAnimals, hasAnimals } from './animals';
 import { SnowPlay } from './snowplay';
+import { PaintWall } from './paintwall';
+
+/** Jewels given by each landmark jewel (ex-líbris): triple (Telmo, 2026-11-29). */
+const LANDMARK_JEWELS = 3;
 
 // Regista a visita (IP) na Vercel — api/visit.js. Em dev quem regista é o vite.config.js.
 if (!import.meta.env.DEV) fetch('/api/visit', { method: 'POST', keepalive: true }).catch(() => {});
@@ -184,6 +190,8 @@ player.setWear(save.wear);
 player.setSpacesuit(city.kind === 'moon'); // the spacesuit is worn the whole time on the Moon (also after a reload)
 scene.add(player.root);
 const input = new Input(canvas);
+// with a brush in her hand, pressing / dragging on the paint wall paints instead of turning the camera (paintwall.ts)
+input.grab = (phase, x, y) => (!paused && paintWall ? paintWall.pointer(phase, x, y) : false);
 canvas.focus();
 const cityPill = showCityName(city.name);
 
@@ -208,7 +216,10 @@ let airport: Airport =
 let spaceport: Spaceport | null = null;
 let usaLandmarks: UsaLandmarks | null = null;
 let aurora: Aurora | null = null; // northern lights — Reiquiavique only (aurora.ts)
+let birds: Birds | null = null; // pássaros no céu (birds.ts)
+let animals: StreetAnimals | null = null; // animais de rua por cidade (animals.ts)
 let snowPlay: SnowPlay | null = null; // snow field with children — Nuuk only (snowplay.ts)
+let paintWall: PaintWall | null = null; // mural wall with paint buckets — every city but the Moon (paintwall.ts)
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
 /** Progress 0..1 through her current Moon hop (−1 = feet on the ground) and the camera's smoothed height. */
@@ -303,7 +314,7 @@ const gameCtx: GameCtx = {
     return true;
   },
   addDiamond() {
-    save.diamonds += 1;
+    save.diamonds += LANDMARK_JEWELS; // each landmark jewel is worth 3 (Telmo, 2026-11-29)
     hud.set('jewels', save.jewels + save.diamonds);
     writeSave(save);
   },
@@ -565,6 +576,12 @@ function addCityExtras(): Car {
   livingStatue = noLivingStatue();
   snowPlay?.dispose();
   snowPlay = null;
+  paintWall?.dispose();
+  paintWall = null;
+  birds?.dispose(); // pássaros no céu — só algumas cidades (birds.ts)
+  animals?.dispose(); // animais de rua (animals.ts) — rebuilt after the landmarks below
+  animals = null;
+  birds = hasBirds(city.name) ? new Birds(scene, city.name, { daylight: () => weather.daylight, kind: () => weather.state.kind, her: () => player.position }) : null;
   // --- aurora boreal (Reiquiavique only; disposed on every city change)
   aurora?.dispose();
   aurora =
@@ -762,6 +779,24 @@ function addCityExtras(): Car {
   world.interactables.push(...createProps(scene, world.obstacles, mulberry32(city.seed * 97 + 1)));
   // Fase 3: escorrega, balancé, macaca, bolas de sabão, piano, banco, baliza…
   world.interactables.push(...createPlaygrounds(scene, world.obstacles, city.seed, gameCtx, !!park));
+  // a white wall to paint on, with 4 paint buckets (paintwall.ts)
+  paintWall = PaintWall.create(scene, world.obstacles, mulberry32(city.seed * 113 + 29), gameCtx, {
+    root: player.root,
+    get heading() {
+      return player.heading;
+    },
+    set heading(h: number) {
+      player.heading = h;
+    },
+    get armR() {
+      return player.armR;
+    },
+    walkTo: (p) => {
+      buyTarget = null;
+      setTarget(p);
+    },
+  }, camera, world);
+  if (paintWall) world.interactables.push(...paintWall.things);
   // I63 real butterflies (fly / perch / flee) — Roma onward; park garden with clearArea
   butterflies = new Butterflies(scene, world.obstacles, world, city.seed, save.level);
   // I58 rabbit (real hop/wander) — only Vilnius; clearArea at spawn; never on the road
@@ -815,6 +850,7 @@ function addCityExtras(): Car {
     house.interior && padZone(house.interior, 4),
     fair.interior && padZone(fair.interior),
     snowPlay?.zone ?? null,
+    paintWall?.zone ?? null,
     trouble.clearance,
     ...(services?.zones() ?? []), // walk-in try-on shops (tryon.ts)
     bakeryZone(), // walk-in bakery (shops.ts)
@@ -833,6 +869,15 @@ function addCityExtras(): Car {
     if (i >= 0) world.obstacles.splice(i, 1);
   }
   world.interactables.push(catTree.interactable);
+  // animais de rua (animals.ts): after the landmarks (Trevi cats, Moscow square crows, rodeo horse), before coins
+  if (hasAnimals(city.name)) {
+    const lm = landmarksDebug() as { spots?: Record<string, { x: number; z: number }> } | null;
+    animals = new StreetAnimals(scene, world.obstacles, world, city.name, city.seed, {
+      anchor: lm?.spots?.trevi ?? lm?.spots?.main ?? null,
+      rodeo: city.kind === 'usa' ? concert.interior : null,
+    });
+    world.interactables.push(...animals.things);
+  }
   if (city.kind === 'usa') {
     spaceport = new Spaceport(scene, world.obstacles);
     // the valley of the bridge was kept free while the city was built: she walks / drives on it from now on
@@ -1116,6 +1161,7 @@ function updateHospital(dt: number): void {
     const left = save.hospitalUntil - Date.now();
     hospital.setClock(1 - Math.max(0, left) / HOSPITAL_MS);
     player.root.rotation.x = Math.PI / 2;
+    player.position.copy(hospital.bed.pos); // keep her ON the mattress every frame (other per-frame code put her feet back on the floor)
     if (left <= 0) leaveHospital();
   }
 }
@@ -1558,7 +1604,7 @@ function approachPoint(it: Interactable): THREE.Vector3 {
 /** If she is closer than `clear` to (tx,tz), shove her out immediately (y = 0). */
 function keepAway(tx: number, tz: number, clear = PERSON_CLEAR): void {
   // scripted lie-downs (massage table, clinic bed, pool lounger) must not be shoved / flattened
-  if (player.lyingY !== null || player.airborne) return;
+  if (player.lyingY !== null || player.airborne || hospitalPhase !== 'none') return; // (hospital bed too: was pulled under it)
   const px = player.position.x;
   const pz = player.position.z;
   let dx = px - tx;
@@ -1742,7 +1788,8 @@ function tick(time: number): void {
     player.update(dt, animSpeed);
   }
   // Moon hills / bridge deck: keep her feet on the surface (not during a scripted stair climb)
-  if (!flight && !riding && !scooting && !pool.swimming && player.lyingY === null && scriptedWalk <= 0 && world.heightAt) {
+  // (never in the hospital bed: that pose is lifted onto the mattress by enterBed — snapping pulled her under the bed)
+  if (!flight && !riding && !scooting && !pool.swimming && player.lyingY === null && hospitalPhase === 'none' && scriptedWalk <= 0 && world.heightAt) {
     player.position.y = world.heightAt(player.position.x, player.position.z);
   }
   // Moon: every step is a big slow hop (low gravity); she lands with a puff of dust. Standing still = feet down.
@@ -1900,7 +1947,9 @@ function tick(time: number): void {
   updateHospital(dt);
   weather.update(dt);
   aurora?.update(dt);
+  birds?.update(dt);
   snowPlay?.update(dt);
+  paintWall?.update(dt);
   streetLights.update(dt, weather.daylight, camera);
   if (knock.lengthSq() > 0.05) {
     player.move(knock.x * dt, knock.z * dt, world.obstacles);
@@ -1963,6 +2012,7 @@ function tick(time: number): void {
   wanderCat.update(dt, player.position, paused);
   butterflies.update(dt, player.position, paused);
   rabbit.update(dt, player.position, paused);
+  animals?.update(dt, player.position, paused || onBus());
   streetSinger.update(dt, player.position, paused);
   postman.update(dt, player.position, paused);
   livingStatue.update(dt, player.position, paused);
@@ -2106,10 +2156,14 @@ function tick(time: number): void {
         house: house.debug(),
         fair: fair.debug(),
         services: services?.debug() ?? null,
+        post: services?.postDebug() ?? null, // correios (postoffice.ts)
         extras: extras.debug(),
         usa: usaLandmarks?.debug() ?? null,
         aurora: aurora?.debug() ?? null,
+        birds: birds?.debug() ?? null,
+        animals: animals?.debug() ?? null,
         snow: snowPlay?.debug() ?? null,
+        paint: paintWall?.debug() ?? null,
         landmarks: landmarksDebug(),
         wear: save.wear,
         onBus: onBus(),

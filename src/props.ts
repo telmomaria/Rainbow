@@ -779,7 +779,7 @@ function createMailbox(k: Kit, at: Spot): Interactable {
     position: new THREE.Vector3(at.x, 0, at.z),
     radius: 1.5,
     interact(ic) {
-      if (postT < 0 && envT < 0 && letterHooks.take(false)) {
+      if (postT < 0 && envT < 0 && letterHooks.take(false, 'any')) {
         // she has a letter: into the slot it goes (the flag goes up when it drops in)
         postT = 0;
         envT = -1;
@@ -827,7 +827,7 @@ function createMailbox(k: Kit, at: Spot): Interactable {
             up.v -= 6;
             tone(523, 0, 0.12, 'square', 0.04); // flap
             [1047, 1319, 1568].forEach((f, i) => tone(f, 0.12 + i * 0.1, 0.3, 'sine', 0.08));
-            letterHooks.say(['A carta já vai a caminho!', 'Os avós vão ficar tão contentes!']);
+            letterHooks.say(letterHooks.posted());
             feel('kind');
           }
         }
