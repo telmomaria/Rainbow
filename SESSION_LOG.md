@@ -208,3 +208,12 @@
 - **Causas encontradas:** hospital — 3 caminhos por frame repunham y = 0; massagem — cabina colocada dentro do interior de uma loja (agora `reserveGround` nas lojas); moeda no morro — o `round()` de 3 caixas deixava cantos ocos (agora caixas a cada 6°); London Eye — a caixa de colocação (12×7, virada ao contrário) ficava como obstáculo; SPA — fato de banho/roupão reconstruíam a cabeça de maneiras diferentes.
 - **Lições:** (1) o limite de gastos da organização (HTTP 429) para todos os agentes ao mesmo tempo — o trabalho fica no disco e retoma-se com SendMessage; (2) agentes deixaram pastas de QA no repo (`.qa-paint`, `.qa-post`, `.qa-lm`) — pedir sempre `C:/tmp/...` e verificar o `git status` antes do commit; (3) com 4 agentes a editar `main.ts` em paralelo não houve conflitos porque cada um só acrescentou linhas num ponto; (4) a cobertura de uma elipse com caixas cujos cantos estão sobre ela deixa um entalhe ≈ cos(Δ/2) — calcular antes de confiar.
 - `.tmp/`: sem `.md` a promover. Passos LINEAGE/bootstrap N/A.
+
+## 2026-11-29 (2.ª janela) — banco de jardim (#SS → #SEP)
+
+- **Pedido do Telmo (captura):** no banco de jardim ela "sentou-se em pé e de costas".
+- **Causa:** `buildBench` (src/play.ts) só punha y = 0,5 e não virava a personagem nem usava a pose sentada.
+- **Feito e testado:** o banco passa a ter `seat` (SwingSeat, como o sofá/cadeiras da casa): 2 lugares, de costas para o encosto (`siteHeading(site, π)`), pernas para a frente, qualquer tecla/toque levanta-a à frente do banco. `dataset.bench` com `?debug` para o QA. Browser (Porto, Enter → sentada; ↑ → levanta), 0 erros na consola; `ip.txt` limpo.
+- **Não verificado:** se o banco da captura era este (há bancos também nas paragens de autocarro e no Porto junto às gaivotas — esses não têm sentar); validação do Telmo.
+- **Lição:** heading 0 = olhar para −Z; virado para a direção local +Z de um site = `siteHeading(site, Math.PI)`. Não há Python nesta máquina — editar com Edit/sed.
+- Passos LINEAGE/bootstrap N/A.

@@ -15,7 +15,7 @@ Porto → … → Nuuk → Estados Unidos → Lua. Fim: máquina do tempo na Lua
 - **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy automático a cada push para `main`). Partilhado com 2 pais; não divulgado.
 - Registo de visitas: `api/visit.js` → Vercel Blob `visitas/`; `npm run ips` → `ip.txt` (gitignored). Dev escreve no mesmo `ip.txt`.
 
-## What works (HEAD = `origin/main` = `69f6004`, 2026-11-29)
+## What works (HEAD = `origin/main` = `341d4b9`, 2026-11-29; banco de jardim por commitar)
 
 - **Todas as cidades têm ex-líbris**, cada atração com joia (agora **vale 3**, `LANDMARK_JEWELS` em main.ts):
   México (Teotihuacán, Tula, Casa Azul, papel picado, crianças), Madrid, Vilnius, Nuuk, Reiquiavique (ficheiros
@@ -33,6 +33,7 @@ Porto → … → Nuuk → Estados Unidos → Lua. Fim: máquina do tempo na Lua
 
 - **Nada do lote de 2026-11-28/29 foi validado pelo Telmo a jogar.** Sons (animais, vozes fr/en/es) nunca ouvidos; fps em tablet nunca medidos.
 - Pão: "tocar no ícone come o pão" não reproduzido — Telmo ia testar.
+- Banco de jardim (play.ts) corrigido a 2026-11-29 (2.ª janela): senta-se de frente — por validar pelo Telmo (e confirmar que era esse banco).
 - Madrid e Londres sem praça de pombos (pré-existente; correção oferecida, sem resposta).
 - Visual a rever: veados de Tóquio de frente parecem caixas; esquilos de Londres sobem pelo mesmo lado; Santa Catarina/granito de Madrid escuros; torre da catedral de Nuuk sem captura de frente.
 - Nas cidades nada impede a personagem de sair do chão a andar (sem parede na borda).

@@ -3,7 +3,7 @@ import { speak, tone } from './audio';
 import { feel } from './bus';
 import { cityHas } from './cities';
 import type { GameCtx } from './gamectx';
-import { parkSite, reserveGround, roadsideSite, siteBox, siteGroup, siteToWorld } from './places';
+import { parkSite, reserveGround, roadsideSite, siteBox, siteGroup, siteHeading, siteToWorld } from './places';
 import { groundHeight } from './spawn';
 import type { SwingSeat } from './props';
 import { mulberry32, onRoad, SPAWN, type Interactable, type Obstacle, type World } from './world';
@@ -1006,32 +1006,36 @@ function buildBench(scene: THREE.Scene, obstacles: Obstacle[], rng: () => number
   box(g, wood, 0.1, 0.45, 0.5, -0.85, 0.22, -1.0);
   box(g, wood, 0.1, 0.45, 0.5, 0.85, 0.22, -1.0);
   obstacles.push(siteBox(site, -1.0, 1.0, -1.4, -0.6, 0.9));
-  let sitting = false;
+  // Sits like the sofa/chairs (main.ts riding): seat top y 0.5, back to the backrest (local −Z) → faces local +Z,
+  // legs forward; any key / tap gets her up in front of the bench.
+  if (new URLSearchParams(location.search).has('debug')) {
+    const f = siteToWorld(site, 0, 0.6);
+    document.body.dataset.bench = JSON.stringify({ front: [+f.x.toFixed(2), +f.z.toFixed(2)], heading: +siteHeading(site, 0).toFixed(3) });
+  }
+  const seat: SwingSeat = {
+    take(p) {
+      feel('rest');
+      ctx.say(['Que bem que se está aqui.']);
+      const l = siteToWorld(site, -0.45, -0.95);
+      const r = siteToWorld(site, 0.45, -0.95);
+      return Math.hypot(p.x - l.x, p.z - l.z) < Math.hypot(p.x - r.x, p.z - r.z) ? 0 : 1;
+    },
+    pose(i) {
+      return { pos: siteToWorld(site, i === 0 ? -0.45 : 0.45, -0.95, 0.5), heading: siteHeading(site, Math.PI), tilt: 0 };
+    },
+    leave() {},
+    getOff() {
+      return siteToWorld(site, 0, -0.1);
+    },
+  };
   return {
     object: g,
     position: siteToWorld(site, 0, -0.6),
     radius: 2.0,
     requiresClick: true,
+    seat,
     interact() {
-      if (ctx.isPaused() || ctx.isDriving()) return false;
-      sitting = !sitting;
-      if (sitting) {
-        const p = siteToWorld(site, 0, -1.0, 0.5);
-        ctx.player.set(p.x, 0.5, p.z);
-        ctx.hold(true);
-        feel('rest');
-        ctx.say(['Que bem que se está aqui.']);
-      } else {
-        ctx.hold(false);
-        ctx.player.y = 0;
-      }
-      return true;
-    },
-    update() {
-      if (sitting) {
-        const p = siteToWorld(site, 0, -1.0, 0.5);
-        ctx.player.set(p.x, 0.5, p.z);
-      }
+      return !(ctx.isPaused() || ctx.isDriving());
     },
   };
 }
