@@ -463,6 +463,12 @@ function openMoreModal(current: string, onDone: (id: string | null) => void): vo
   });
 }
 
+/** Portrait (data URL) of one character — the same picture as on the cards and the round button. */
+export function characterPortrait(id: string): string {
+  const def = characterById(id);
+  return renderThumbs([def]).get(def.id) ?? '';
+}
+
 /** Round portrait button (under the Casa button) that reopens the picker. */
 export function createAvatarButton(id: string, onClick: () => void): (id: string) => void {
   const btn = document.createElement('button');

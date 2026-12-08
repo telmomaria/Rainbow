@@ -1,5 +1,5 @@
 import { SUNGLASSES_KIND, itemDef, itemKinds } from './items';
-import { QUESTION_RATE, speak, sfx, stopSpeaking, wordLang, type SpokenLine } from './audio';
+import { QUESTION_RATE, speak, sfx, stopSpeaking, tone, wordLang, type SpokenLine } from './audio';
 import type { Question } from './questions';
 
 const style = document.createElement('style');
@@ -423,17 +423,12 @@ export function showArrival(text: string): void {
  * Full-screen "100 coins — let's travel!" moment. `next` null = the whole journey is done.
  * Resolves when the child presses the button (click/tap, Enter, Space or any arrow).
  */
-/** `ending` = 'timemachine': the Moon ending (the time machine takes her to "Rainbow 2"). */
-export function showTravel(next: string | null, ending?: 'timemachine'): Promise<void> {
+export function showTravel(next: string | null): Promise<void> {
   const box = document.createElement('div');
   box.className = 'travel';
   const title = next ? 'Juntaste 100 moedas!' : 'Fizeste a viagem toda!';
-  const line = next
-    ? `Próxima paragem: ${next}`
-    : ending === 'timemachine'
-      ? 'A máquina do tempo leva-te para o Rainbow 2. Até breve!'
-      : 'Visitaste todas as cidades. És incrível!';
-  box.innerHTML = `<div><div class="plane">${ending === 'timemachine' ? '⏳' : '✈️'}</div><h1></h1><p></p><button></button></div>`;
+  const line = next ? `Próxima paragem: ${next}` : 'Visitaste todas as cidades. És incrível!';
+  box.innerHTML = `<div><div class="plane">✈️</div><h1></h1><p></p><button></button></div>`;
   box.querySelector('h1')!.textContent = title;
   box.querySelector('p')!.textContent = line;
   const btn = box.querySelector('button')!;
@@ -457,6 +452,91 @@ export function showTravel(next: string | null, ending?: 'timemachine'): Promise
     };
     // small delay so a key held while walking doesn't skip the screen instantly
     setTimeout(() => window.addEventListener('keydown', onKey, true), 1200);
+    btn.addEventListener('click', go);
+  });
+}
+
+const endStyle = document.createElement('style');
+endStyle.textContent = `
+  .game-end {
+    position: fixed; inset: 0; z-index: 18; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #fff6c9 0, #ffb3de 30%, #a78bfa 62%, #5b8def 100%);
+    font-family: system-ui, sans-serif; color: #fff; text-align: center; animation: fadein .8s;
+  }
+  .game-end .end-in { position: relative; z-index: 2; display: grid; justify-items: center; padding: 16px; }
+  .game-end .rainbow {
+    width: min(560px, 86vw); aspect-ratio: 2 / 1; margin-bottom: calc(min(560px, 86vw) * -0.36);
+    border-radius: 999px 999px 0 0;
+    background: radial-gradient(circle at 50% 100%, transparent 52%, #8b5cf6 52% 57%, #3b82f6 57% 62%, #22c55e 62% 67%,
+      #facc15 67% 72%, #fb923c 72% 77%, #ef4444 77% 82%, transparent 82%);
+    animation: end-rise 1.2s cubic-bezier(.2,1.4,.4,1) both;
+  }
+  .game-end .portrait {
+    width: 190px; height: 238px; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(59,42,90,.35));
+    animation: end-hop 1.6s ease-in-out infinite;
+  }
+  .game-end h1 { font: 900 64px/1.05 system-ui, sans-serif; margin: 6px 0 6px; text-shadow: 0 5px 0 rgba(91,33,182,.35); }
+  .game-end p { font: 800 40px/1.2 system-ui, sans-serif; margin: 0 0 26px; color: #fff8d6; text-shadow: 0 3px 0 rgba(91,33,182,.35); }
+  .game-end p b { color: #fff; font-weight: 900; }
+  .game-end button {
+    border: 0; border-radius: 999px; padding: 18px 48px; background: #fff; color: #7c3aed; cursor: pointer;
+    font: 900 36px/1 system-ui, sans-serif; box-shadow: 0 8px 0 rgba(0,0,0,.18);
+  }
+  .game-end button:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0,0,0,.18); }
+  .game-end .bit { position: absolute; top: -8vh; z-index: 1; pointer-events: none; animation: end-fall linear infinite; }
+  .game-end .bit.paper { width: 12px; height: 18px; border-radius: 3px; }
+  .game-end .bit.star { font-size: 30px; }
+  @keyframes end-fall { to { transform: translateY(118vh) rotate(720deg); } }
+  @keyframes end-hop { 50% { transform: translateY(-14px) rotate(-3deg); } }
+  @keyframes end-rise { from { transform: scale(.3); opacity: 0; } }
+`;
+document.head.appendChild(endStyle);
+
+/**
+ * The end of the game (after the Moon's time machine): rainbow, confetti, her portrait,
+ * "Parabéns! Chegaste ao fim!" and "Brevemente: Rainbow 2". There is no way back to the Moon:
+ * one button, "Voltar ao início" (resolves → the caller opens the main page). Enter/Space also press it.
+ */
+export function showGameEnd(portrait: string): Promise<void> {
+  const box = document.createElement('div');
+  box.className = 'game-end';
+  const colours = ['#ef4444', '#fb923c', '#facc15', '#22c55e', '#3b82f6', '#8b5cf6', '#ff5fa8', '#ffffff'];
+  for (let i = 0; i < 46; i++) {
+    const b = document.createElement('span');
+    const star = i % 4 === 0;
+    b.className = `bit ${star ? 'star' : 'paper'}`;
+    if (star) b.textContent = i % 8 === 0 ? '⭐' : '✨';
+    else b.style.background = colours[i % colours.length];
+    b.style.left = `${Math.random() * 100}%`;
+    b.style.animationDuration = `${4 + Math.random() * 5}s`;
+    b.style.animationDelay = `${-Math.random() * 9}s`;
+    box.appendChild(b);
+  }
+  const inner = document.createElement('div');
+  inner.className = 'end-in';
+  inner.innerHTML = '<div class="rainbow"></div><img class="portrait" alt=""><h1>Parabéns! Chegaste ao fim!</h1><p>Brevemente: <b>Rainbow 2</b></p><button>🏠 Voltar ao início</button>';
+  (inner.querySelector('img') as HTMLImageElement).src = portrait;
+  box.appendChild(inner);
+  document.body.appendChild(box);
+  const btn = inner.querySelector('button')!;
+  [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.14, 0.32, 'triangle', 0.07));
+  void speak(['Parabéns! Chegaste ao fim!', 'Brevemente: Rainbow 2!']);
+
+  return new Promise((resolve) => {
+    const go = () => {
+      window.removeEventListener('keydown', onKey, true);
+      stopSpeaking();
+      box.remove();
+      resolve();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      // nothing reaches the game underneath; Enter/Space press the only button
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === 'Enter' || e.key === ' ') go();
+    };
+    // small delay so a key held at the end doesn't skip the screen at once
+    setTimeout(() => window.addEventListener('keydown', onKey, true), 1500);
     btn.addEventListener('click', go);
   });
 }

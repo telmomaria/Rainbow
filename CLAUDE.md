@@ -191,7 +191,7 @@ Tag definitions live ONCE in `-SKILLS_GLOBAL/tags/` (short defs) + the skills in
 - **Lua — fato e saltos (Telmo 2026-11-21):** ao fechar a porta do foguetão (src/launch.ts) ela veste o fato espacial (src/characters.ts: branco, mochila, capacete de vidro com a cabeça dela lá dentro, sem logótipos; a Vega fica com o fato dela, o unicórnio leva capacete-bolha); na Lua usa-o sempre (também depois de recarregar), noutra cidade volta à roupa. Lua de ±60 m (`MOON_HALF`, src/moon.ts). Na Lua anda a 3,5 m/s aos saltos lentos (~1 s, ~1 m de altura, pó ao pousar; a câmara só sobe 1/4 do salto).
 - **Lua (src/moonplay.ts, Telmo 2026-11-19):** o fim é uma **máquina do tempo** enterrada na areia (só se vê a antena a
   piscar); a < 14 m o vento levanta a areia e ela aparece. Com as joias todas: as joias voam para ela, a personagem entra,
-  gira e desaparece → ecrã ⏳ "A máquina do tempo leva-te para o Rainbow 2". Energia na Lua = tocar na nave (cápsula de
+  gira e desaparece → ecrã final (src/ui.ts `showGameEnd`, 2026-12-08): "Parabéns! Chegaste ao fim!" + "Brevemente: Rainbow 2", só com "Voltar ao início" — o jogo termina, nunca volta à Lua; recarregar/Continuar com `finished` = ecrã final; Novo jogo recomeça. QA `?debug` + `rainbow-finish`. Energia na Lua = tocar na nave (cápsula de
   comida espacial, energia cheia). **Cometa a cada 5 min** de jogo, apontado perto dela, com círculo vermelho de aviso
   (4 s); se acertar fica deitada e tonta 1 min sem se mexer (persiste no reload; monstros parados). Montanhas do horizonte
   sempre fora da zona onde se anda. QA: `?debug` + evento `rainbow-comet`.

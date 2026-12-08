@@ -8,7 +8,7 @@ import { claimPlaced, markPlaced } from './claims';
 import { Collectibles } from './collectibles';
 import { Npcs, type QuestionNpc } from './npcs';
 import { loadSave, writeSave } from './save';
-import { Hud, askChoice, askQuestion, cameraFlash, createHomeButton, setCompass, setFade, showArrival, showBanner, showCityName, showPhoto, showTravel } from './ui';
+import { Hud, askChoice, askQuestion, cameraFlash, createHomeButton, setCompass, setFade, showArrival, showBanner, showCityName, showGameEnd, showPhoto } from './ui';
 import { speak, sfx, spokenLog, taunt, tone, voiceInfo } from './audio';
 import { CITIES, COINS_PER_LEVEL, cityAt, cityHas } from './cities';
 import { Monsters } from './monsters';
@@ -24,7 +24,7 @@ import { ENERGY_MAX } from './life';
 import { Car } from './car';
 import { createScooter, noScooter, type Scooter } from './scooter';
 import { createBeggar } from './beggar';
-import { chooseCharacter, createAvatarButton } from './select';
+import { characterPortrait, chooseCharacter, createAvatarButton } from './select';
 import { characterById } from './characters';
 import { CAT_REWARD, CatTree } from './cattree';
 import { bakeryZone, buildItem, createShops } from './shops';
@@ -115,6 +115,12 @@ if (DEBUG) {
   });
   // QA: drop a comet on her now (Moon only)
   window.addEventListener('rainbow-comet', () => moonPlay?.comets.dropNow());
+  // QA: finish the game now (as if the time machine had just left) → the end screen
+  window.addEventListener('rainbow-finish', () => {
+    save.finished = true;
+    writeSave(save);
+    void showEnding();
+  });
   window.addEventListener('rainbow-hospital-end', () => {
     save.hospitalUntil = Date.now();
   });
@@ -632,7 +638,7 @@ function addCityExtras(): Car {
         hud.set('jewels', 0);
         writeSave(save);
         refreshBag();
-        void showTravel(null, 'timemachine');
+        void showEnding(); // the game is over: the end screen, never back to the Moon
       },
     });
     const food = new LanderFood(scene, gameCtx, () => save.energy >= ENERGY_MAX);
@@ -2340,6 +2346,7 @@ function newGameAt(): void {
 
 /** Testing: go straight to a level (coins, jewels and answers stay as they are). */
 function jumpToCity(level: number): void {
+  save.finished = false; // testing: a picked city is played, not the end screen
   if (level === save.level) return;
   hospitalPhase = 'none';
   save.hospitalUntil = 0;
@@ -2361,6 +2368,10 @@ function jumpToCity(level: number): void {
 /** Start screen on every launch: pick a character, then continue where you were or start from zero. */
 async function startScreen(): Promise<void> {
   paused = true;
+  if (save.finished) {
+    await showEnding(); // finished (reload): the end screen again — she is never left on the Moon
+    return;
+  }
   const canContinue = save.character !== null;
   pickedLevel = null;
   const { id, mode } = await chooseCharacter(save.character ?? undefined, mainPageOptions(canContinue));
@@ -2397,6 +2408,41 @@ async function openMainPage(): Promise<void> {
     paused = wasPaused || hospitalPhase === 'bed';
   }
   menuOpen = false;
+  if (mode !== 'new' && save.finished) {
+    await showEnding();
+    return;
+  }
+  lastActivity = performance.now();
+  canvas.focus();
+}
+
+let endingOpen = false;
+/**
+ * The end of the game (Moon's time machine done, `save.finished`): "Parabéns! Chegaste ao fim!" + "Brevemente: Rainbow 2".
+ * "Voltar ao início" opens the main page: "Novo jogo" starts again in Porto; "Continuar" (or only a new character)
+ * shows the end screen again — there is nothing left to do on the Moon.
+ */
+async function showEnding(): Promise<void> {
+  if (endingOpen) return;
+  endingOpen = true;
+  menuOpen = true; // the round portrait button is under the screen anyway
+  paused = true;
+  clearTarget();
+  input.releaseAll();
+  for (;;) {
+    await showGameEnd(characterPortrait(save.character ?? 'princesa'));
+    pickedLevel = null;
+    const { id, mode } = await chooseCharacter(save.character ?? undefined, mainPageOptions(true));
+    applyCharacter(id);
+    if (mode === 'new') {
+      newGameAt();
+      break;
+    }
+    if (!save.finished) break; // testing: a city picked in the settings, then "Continuar" → play there
+  }
+  endingOpen = false;
+  menuOpen = false;
+  paused = false;
   lastActivity = performance.now();
   canvas.focus();
 }
