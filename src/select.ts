@@ -5,18 +5,20 @@ import { MORE_B } from './characters-more-b';
 
 /**
  * Display order only (ids never change, so saved games keep their character wherever she is shown).
- * Main grid: 11 cards + "Mais personagens"; the modal gets everyone else.
+ * Main grid: 11 cards (alphabetical) + "Mais personagens" at the end; the modal gets everyone else (alphabetical).
  */
 const ALL: CharacterDef[] = [...CHARACTERS, ...MORE_A, ...MORE_B];
 const byId = (id: string) => ALL.find((d) => d.id === id)!;
+/** Alphabetical by name, PT-PT rules (accents ignored for the order: Íris sits among the I's). */
+const byName = (a: CharacterDef, b: CharacterDef) => a.name.localeCompare(b.name, 'pt', { sensitivity: 'base' });
 const MAIN_IDS = ['princesa', 'cantora-bia', 'cantora-nina', 'guerreira', 'voleibolista', 'professora', 'karateca', 'policia', 'ginasta', 'rainha-gelo', 'super-heroi'];
-const MAIN: CharacterDef[] = MAIN_IDS.map(byId);
-/** The "Mais personagens" modal: Estrela, Inês, Vega, Alice first, then the other extra characters (Clara where Marta was). */
+const MAIN: CharacterDef[] = MAIN_IDS.map(byId).sort(byName);
+/** The "Mais personagens" modal: these plus any character added later, alphabetical. */
 const MORE_IDS = ['unicornio', 'cantora-ines', 'astronauta', 'alice', 'extraterrestre', 'futebolista', 'cozinheira', 'mecanico', 'bailarina', 'bombeiro', 'veterinaria', 'medica', 'cavaleiro', 'pirata', 'explorador'];
 const MORE: CharacterDef[] = [
   ...MORE_IDS.map(byId),
   ...ALL.filter((d) => !MAIN_IDS.includes(d.id) && !MORE_IDS.includes(d.id)), // any character added later
-];
+].sort(byName);
 import { speak, stopSpeaking } from './audio';
 import { openSettings, type CityPicker, type RainSound } from './ui';
 
@@ -306,7 +308,7 @@ export function chooseCharacter(
   void speak(['Escolhe a tua personagem!']);
 
   /** Id currently selected (start screen) — may be one from the modal. */
-  let selectedId = current && (MAIN.some((d) => d.id === current) || isMore(current)) ? current : MAIN[0].id;
+  let selectedId = current && (MAIN.some((d) => d.id === current) || isMore(current)) ? current : 'princesa'; // first start: Emma, as always (the grid is alphabetical since 2026-12-08)
   const cardIndex = (id: string) => (isMore(id) ? MORE_IDX : Math.max(0, MAIN.findIndex((d) => d.id === id)));
   let focus = cardIndex(selectedId);
   const markChosen = () => {
