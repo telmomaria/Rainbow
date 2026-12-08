@@ -54,6 +54,14 @@ Aplicar no Session End Protocol.
 - ✅ Deploy estático (Vercel: https://rainbow-alpha-liard.vercel.app/, a cada push) + registo de visitas (`npm run ips`, 2026-11-26)
 - ⬜ Limites conhecidos, sem data: autocarro não usa as pontas das ruas; bilhete do concerto não fica preso à sessão; espectadores atravessam-se
 
+### 🔮 Rainbow 2 e 3 — proposta (por decidir, 2026-12-08)
+Jogo para lançar **internacionalmente**: história do mundo, não só de Portugal (Telmo tirou "Nasce Portugal", "Primeiros voos", "25 de Abril").
+- **Season 2 — a máquina do tempo leva-a pela história** (15 níveis propostos, por ordem): Dinossauros · Homens das cavernas · Mesopotâmia (roda, escrita) · Antigo Egito (África) · Grécia Antiga (Jogos Olímpicos) · Império Romano (a Roma da S1 "nova") · China imperial · Idade de Ouro árabe (Bagdade, Casa da Sabedoria, números, astrolábio, Alhambra) · Vikings · Reino do Mali (Tombuctu, Mansa Musa — África) · Maias e Incas (Machu Picchu — Américas) · Era dos Descobrimentos (mundial: Vasco da Gama, Colombo, Zheng He) · Renascimento (oficina de Leonardo da Vinci) · Japão dos samurais · Comboio a vapor e invenções.
+  - Para chegar ao "hoje" (escolher 2–3): II Guerra — os salvadores (sem batalhas) · Queda do Muro de Berlim · Nelson Mandela · Covid (versão leve) ou "Hoje".
+  - Extras possíveis: Grande Zimbabué, Linhas de Nazca, Amazónia, Taj Mahal, Rota da Seda (Marco Polo), navegadores polinésios / Ilha de Páscoa, Marie Curie, Jogos Olímpicos de 1896. Evitar (7–8 anos): Pompeia, Titanic, escravatura, batalhas.
+  - Ideias transversais: moeda de cada época · artefactos da época no lugar das joias (a máquina precisa deles) · perguntas por época · roupa a mudar com a época · uma criança de cada época como guia.
+- **Season 3 — o futuro:** Terra do futuro · Marte · Europa (lua de Júpiter) · planetas imaginários (doces, cristais musicais, nuvens, animais luminosos) · o arco-íris · mundo encantado Rainbow (reencontro de todas as personagens) → fim.
+
 ---
 
 ## <span style="color:#4ade80">✅ Completed (compressed)</span>
