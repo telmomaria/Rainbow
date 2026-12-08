@@ -55,7 +55,7 @@ const CITY_WITHOUT: Record<string, CityVenue[]> = {
   Tóquio: ['fair', 'bar'],
   Vilnius: ['concert'],
   'Rio de Janeiro': ['scooter'],
-  Nuuk: ['fair', 'stadium'],
+  Nuuk: ['fair', 'stadium', 'scooter'], // no scooter on the snow (Telmo, 2026-12-08)
   'Estados Unidos': ['concert', 'goal'], // a rodeo in the concert's place (rodeo.ts); no ball + goal (play.ts) nor football folk
 };
 export const cityHas = (city: City | string, v: CityVenue): boolean => !CITY_WITHOUT[typeof city === 'string' ? city : city.name]?.includes(v);

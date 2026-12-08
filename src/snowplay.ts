@@ -706,6 +706,7 @@ export class SnowPlay {
    */
   tap(ray: THREE.Raycaster): boolean {
     if (!this.held || this.ctx.isPaused() || this.ctx.isDriving()) return false;
+    if (this.raySled(ray)) return false; // the sled: main walks her there / seats her (the snowball goes back to the bag)
     const kidHit = ray.intersectObjects(
       this.kids.map((k) => k.f.group),
       true,
@@ -738,6 +739,9 @@ export class SnowPlay {
   /** Enter (keyboard): throw the snowball straight ahead. True = the key is used. */
   enter(): boolean {
     if (!this.held || this.ctx.isPaused() || this.ctx.isDriving()) return false;
+    // right beside her sled, Enter = ride (not throw)
+    const me = this.herLocal();
+    if (this.her.phase === 'off' && Math.hypot(me.x - SLED_PARK.x, me.z - SLED_PARK.z) < 2.2) return false;
     const h = this.host.heading;
     this.throwAt(this.ctx.player.clone().add(new THREE.Vector3(-Math.sin(h) * 10, 0.6, -Math.cos(h) * 10)));
     return true;
@@ -1036,14 +1040,32 @@ export class SnowPlay {
       leave: () => this.endRide(),
       getOff: () => this.rideGetOff(),
     };
-    this.things.push({
-      object: sled,
-      position: this.w(SLED_PARK),
-      radius: 2.2,
-      requiresClick: true,
-      seat,
-      interact: () => !this.ctx.isPaused() && !this.ctx.isDriving() && this.her.phase === 'off',
-    });
+    // A bigger invisible "tap area" round the sled: it is low and flat, and a little finger (or a click from
+    // a few metres away) easily lands on the snow just beside it — that only walked her there, nothing else.
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 2.4), new THREE.MeshBasicMaterial());
+    hit.visible = false; // never drawn, but the raycaster still finds it
+    hit.position.set(0, 0.45, 0.05);
+    sled.add(hit);
+    const use = () => !this.ctx.isPaused() && !this.ctx.isDriving() && this.her.phase === 'off';
+    const park = this.w(SLED_PARK);
+    this.things.push({ object: sled, position: park, radius: 2.2, requiresClick: true, seat, interact: use });
+    // the other kid's blue sled (parked right beside hers): tapping it = "I want to sledge" too → her red one
+    if (this.sled) {
+      const blueHit = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 2.2), new THREE.MeshBasicMaterial());
+      blueHit.visible = false;
+      blueHit.position.set(0, 0.4, 0.05);
+      this.sled.sled.add(blueHit);
+      this.things.push({ object: this.sled.sled, position: park.clone(), radius: 2.2, requiresClick: true, seat, interact: use });
+    }
+    // walking onto the sled (arrow keys, or just bumping into it) = on she gets, like the Rio cable car
+    this.things.push({ object: new THREE.Group(), position: park.clone(), radius: 1.0, seat, interact: use });
+  }
+
+  /** Is this ray on her sled (or the blue one beside it)? Then a tap means "ride", never "throw the snowball". */
+  private raySled(ray: THREE.Raycaster): boolean {
+    const objs: THREE.Object3D[] = [this.her.sled];
+    if (this.sled) objs.push(this.sled.sled);
+    return this.her.phase === 'off' && ray.intersectObjects(objs, true).length > 0;
   }
 
   private startRide(): void {

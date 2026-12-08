@@ -643,9 +643,10 @@ export interface CityPicker {
 /** Season 2 levels, short names (docs/season2.md, Telmo 2026-12-08). Shown greyed out in the test picker. */
 const SEASON2_LEVELS = [
   'Dinossauros', 'Cavernas', 'Mesopotâmia', 'Egito', 'Grécia',
-  'Roma Antiga', 'China', 'Mundo Árabe', 'Vikings', 'Mali',
-  'Maias e Incas', 'Descobrimentos', 'Colombo', 'Renascimento', 'Japão',
-  'Comboio', 'II Guerra', 'Muro de Berlim', 'Mandela', 'Covid e Robôs',
+  'Roma Antiga', 'China', 'Mundo Árabe', 'Vikings', 'Idade Média',
+  'Mali', 'Maias e Incas', 'Descobrimentos', 'Colombo', 'Renascimento',
+  'Japão', 'Comboio', 'II Guerra', 'Muro de Berlim', 'Mandela',
+  'Covid e Robôs',
 ];
 
 /** Settings window (monster difficulty, rain sound; city jump when testing). Resolves when closed. */

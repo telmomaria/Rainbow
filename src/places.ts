@@ -65,8 +65,35 @@ const ROOM_STEPS = [3, 2.2, 1.5] as const;
 const reservedGround = new WeakMap<Obstacle[], Obstacle[]>();
 export function reserveGround(obstacles: Obstacle[], area: Obstacle, gap = 4): void {
   const list = reservedGround.get(obstacles) ?? [];
-  list.push({ minX: area.minX - gap, maxX: area.maxX + gap, minZ: area.minZ - gap, maxZ: area.maxZ + gap });
+  const r = { minX: area.minX - gap, maxX: area.maxX + gap, minZ: area.minZ - gap, maxZ: area.maxZ + gap };
+  list.push(r);
   reservedGround.set(obstacles, list);
+  const guards = groundGuards.get(obstacles);
+  if (guards) {
+    const g = { ...r };
+    guards.push(g);
+    obstacles.push(g);
+  }
+}
+
+/**
+ * While the city is built: reserved ground also stands in the obstacle list (as guard boxes), so every placer —
+ * also the custom ones that only look at obstacles (hospital, landmark plots, folk…) — keeps off it.
+ * `releaseGroundGuards` takes them out again when the city is finished (she walks on reserved ground).
+ */
+const groundGuards = new WeakMap<Obstacle[], Obstacle[]>();
+export function guardReservedGround(obstacles: Obstacle[]): void {
+  if (groundGuards.has(obstacles)) return;
+  const guards = (reservedGround.get(obstacles) ?? []).map((r) => ({ ...r }));
+  obstacles.push(...guards);
+  groundGuards.set(obstacles, guards);
+}
+export function releaseGroundGuards(obstacles: Obstacle[]): void {
+  const guards = groundGuards.get(obstacles);
+  if (!guards) return;
+  groundGuards.delete(obstacles);
+  const drop = new Set(guards);
+  for (let i = obstacles.length - 1; i >= 0; i--) if (drop.has(obstacles[i])) obstacles.splice(i, 1);
 }
 /** Does this box come within the gap of reserved walkable ground? */
 export function onReservedGround(obstacles: Obstacle[], b: Obstacle): boolean {

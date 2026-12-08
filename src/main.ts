@@ -3,6 +3,8 @@ import { CHARACTER_RADIUS, Character } from './character';
 import { Input } from './input';
 import { PERSON_CLEAR, PERSON_PUSH, SPAWN, createWorld, mulberry32, type Interactable, type Obstacle } from './world';
 import { createProps } from './props';
+import { recordFootprints, tagSceneAdds } from './footprints';
+import { claimPlaced, markPlaced } from './claims';
 import { Collectibles } from './collectibles';
 import { Npcs, type QuestionNpc } from './npcs';
 import { loadSave, writeSave } from './save';
@@ -23,6 +25,7 @@ import { Car } from './car';
 import { createScooter, noScooter, type Scooter } from './scooter';
 import { createBeggar } from './beggar';
 import { chooseCharacter, createAvatarButton } from './select';
+import { characterById } from './characters';
 import { CAT_REWARD, CatTree } from './cattree';
 import { bakeryZone, buildItem, createShops } from './shops';
 import { Trouble } from './trouble';
@@ -54,7 +57,7 @@ import { buildPlayground } from './playground';
 import { createServices, type ServiceTown } from './services';
 import { createLandmarks, landmarksDebug } from './landmarks';
 import { casaDaMusicaInside } from './landmarks-porto';
-import { setCityLampClearer } from './places';
+import { guardReservedGround, releaseGroundGuards, setCityLampClearer } from './places';
 import { Aurora } from './aurora';
 import { Birds, hasBirds } from './birds';
 import { StreetAnimals, hasAnimals } from './animals';
@@ -81,6 +84,8 @@ const TURN_SPEED = 2.6; // rad/s (arrow keys)
 const ARRIVE_DIST = 0.6;
 /** `?debug` exposes state on <body data-debug> and accepts teleports, for automated browser checks. */
 const DEBUG = new URLSearchParams(location.search).has('debug');
+/** QA: `?noclaims` turns off the footprint claims (claims.ts) to measure overlaps without them. */
+const CLAIMS = !new URLSearchParams(location.search).has('noclaims');
 /** Soft aerial camera (tower lookouts + debug). null = normal third-person.
  *  Optional `fromX`/`fromZ`/`lookY` = put the camera at (fromX,h,fromZ) looking at (x,lookY,z). */
 type AerialCam = { x: number; z: number; h: number; fromX?: number; fromZ?: number; lookY?: number; turn?: boolean };
@@ -174,6 +179,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
+if (DEBUG) tagSceneAdds(scene); // QA: who placed each thing (footprints.ts)
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
 const save = loadSave();
 let city = cityAt(save.level);
@@ -334,7 +340,7 @@ const gameCtx: GameCtx = {
   },
   city: () => city.name,
   level: () => save.level,
-  isBoy: () => save.character === 'karateca',
+  isBoy: () => !!save.character && characterById(save.character).boy === true,
   say(lines) {
     // never interrupts: waits a little for the line being said to end (only the newest waiting line is kept)
     clearTimeout(sayTimer);
@@ -501,6 +507,7 @@ spawnActors();
 
 /** Coins, question characters and creatures — always after every building/object exists. */
 function spawnActors(): void {
+  if (DEBUG) recordFootprints(scene, [player.root]); // QA: ground footprint of everything placed (footprints.ts)
   collectibles = new Collectibles(scene, world.obstacles);
   if (city.kind === 'moon') {
     // LUA2/LUA4: no question characters or street cat — only coins (no martians since 2026-12-07)
@@ -687,6 +694,13 @@ function addCityExtras(): Car {
   streetLights = new StreetLights(scene, world.obstacles);
   // shops/kiosks may clear a lamp that still sits in their door apron
   setCityLampClearer((area, obs) => streetLights.clearIn(area, obs));
+  // «as atrações nunca se sobrepõem»: from here on each step's footprint is claimed as reserved ground, and reserved
+  // ground stands in the obstacles (guards) until the city is finished — every placer keeps off it (claims.ts)
+  markPlaced(scene);
+  const claim = (): void => {
+    if (CLAIMS) claimPlaced(scene, world.obstacles);
+  };
+  if (CLAIMS) guardReservedGround(world.obstacles);
   const clearLamps = (area: Obstacle, obs: Obstacle[]) => streetLights.clearIn(area, obs);
   /** Soft keep-out ring around a venue footprint (m) — props / stops / lamps must stay outside. */
   const VENUE_PAD = 8;
@@ -701,6 +715,7 @@ function addCityExtras(): Car {
     usaLandmarks = new UsaLandmarks(scene, world.obstacles, world, gameCtx, () => weather.daylight);
     world.interactables.push(...usaLandmarks.things);
   }
+  claim();
   // Big venues FIRST (fair → stadium → concert → pool → house): their padded footprints stay in
   // obstacles while bus stops / props / shops / services pick spots, so nothing glues to a wall.
   fair = cityHas(city, 'fair')
@@ -764,13 +779,16 @@ function addCityExtras(): Car {
     world.obstacles.push(houseBlock);
     clearLamps(houseBlock, world.obstacles);
   }
+  claim();
   // Nuuk: snow field (snowmen, ice holes, children throwing snowballs) instead of the fair
   if (city.name === 'Nuuk') {
     snowPlay = SnowPlay.create(scene, world.obstacles, mulberry32(city.seed * 71 + 23), gameCtx, player, world);
     if (snowPlay) world.interactables.push(...snowPlay.things);
   }
+  claim();
   // bus stops along the bus lines — after venues so they keep clear of stadium / fair / pool walls
   const busStops = createBusStops(scene, world.obstacles, mulberry32(city.seed * 67 + 19));
+  claim();
   const c = new Car(scene, world.obstacles, new THREE.Vector3(-16, 0, 7), Math.PI / 2, city.buildings[0], () => enterCar());
   if (city.kind === 'usa' || city.name === 'Porto') c.heightAt = (x, z) => world.heightAt?.(x, z) ?? 0; // up the hills and over the bridge (usa.ts)
   world.interactables.push(c.interactable);
@@ -783,13 +801,17 @@ function addCityExtras(): Car {
       giveCoin: () => addCoins(-1),
     }),
   );
+  claim();
   // the big fenced playground first (it needs the most room), then the small props around the city
   const park = buildPlayground(scene, world.obstacles, mulberry32(city.seed * 89 + 7), gameCtx, world);
   if (park) world.interactables.push(...park);
+  claim();
   // playground props (swing, fountain, xylophone, cat, dog...) — placed after venues so they avoid walls
   world.interactables.push(...createProps(scene, world.obstacles, mulberry32(city.seed * 97 + 1)));
+  claim();
   // Fase 3: escorrega, balancé, macaca, bolas de sabão, piano, banco, baliza…
   world.interactables.push(...createPlaygrounds(scene, world.obstacles, city.seed, gameCtx, !!park));
+  claim();
   // a white wall to paint on, with 4 paint buckets (paintwall.ts)
   paintWall = PaintWall.create(scene, world.obstacles, mulberry32(city.seed * 113 + 29), gameCtx, {
     root: player.root,
@@ -808,13 +830,17 @@ function addCityExtras(): Car {
     },
   }, camera, world);
   if (paintWall) world.interactables.push(...paintWall.things);
+  claim();
   // I63 real butterflies (fly / perch / flee) — Roma onward; park garden with clearArea
   butterflies = new Butterflies(scene, world.obstacles, world, city.seed, save.level);
+  claim();
   // I58 rabbit (real hop/wander) — only Vilnius; clearArea at spawn; never on the road
   rabbit = createRabbit(scene, world.obstacles, world, city.name, player.position);
+  claim();
   // I38 parrot (real mesh on perch) — only Rio de Janeiro; says Olá + name
   parrot = createParrot(scene, world.obstacles, world, city.seed, city.name);
   world.interactables.push(...parrot.things);
+  claim();
   // Street singer — only Londres; guitar + tip hat; sings when near
   streetSinger = createStreetSinger(
     scene,
@@ -826,6 +852,7 @@ function addCityExtras(): Car {
     () => addCoins(-1),
   );
   world.interactables.push(...streetSinger.things);
+  claim();
   // Carteiro — Paris+; postal no inventário (uma vez por cidade/dia)
   postman = createPostman(
     scene,
@@ -838,16 +865,22 @@ function addCityExtras(): Car {
     gameCtx,
   );
   world.interactables.push(...postman.things);
+  claim();
   // Homem-estátua — Vilnius+; pedestal + surpresa ao ficar quieta / tocar
   livingStatue = createLivingStatue(scene, world.obstacles, world, city.seed, save.level, gameCtx);
   world.interactables.push(...livingStatue.things);
+  claim();
   catTree = new CatTree(scene, world.obstacles, mulberry32(city.seed * 31 + 5));
+  claim();
   hospital = createHospital(scene, world.obstacles, mulberry32(city.seed * 41 + 9));
+  claim();
   world.interactables.push(...createShops(scene, world.obstacles, mulberry32(city.seed * 13 + 7), gameCtx, clearLamps, world.interactables));
+  claim();
   // Fase 4: cabeleireiro, sapataria, roupa, SPA, médico… (S01–S10)
   services?.dispose();
   services = createServices(scene, world.obstacles, city.seed, gameCtx, player, clearLamps);
   world.interactables.push(...services.things);
+  claim();
   // Drop soft placement pads (real fences / stadium solids stay). Keep padded zones for no-spawn + landmarks.
   for (const b of [fairBlock, stadiumBlock, concertBlock, poolBlock, houseBlock]) {
     if (!b) continue;
@@ -874,8 +907,10 @@ function addCityExtras(): Car {
   world.obstacles.push(...landmarkGuards);
   traffic = new Traffic(scene, world.obstacles, gameCtx, (carPos) => runOver(carPos), busStops);
   extras.buildCity(city.seed); // bank, jeweller, treasure chest… (extras.ts)
+  claim();
   // Fase 5: ex-líbris por cidade + joia (I81–I90); USA tem usa.ts — after venues so openSpot / resolveSpot never land on them
   world.interactables.push(...createLandmarks(scene, world.obstacles, city.seed, gameCtx, world));
+  claim();
   for (const g of landmarkGuards) {
     const i = world.obstacles.indexOf(g);
     if (i >= 0) world.obstacles.splice(i, 1);
@@ -891,6 +926,7 @@ function addCityExtras(): Car {
     });
     world.interactables.push(...animals.things);
   }
+  claim();
   if (city.kind === 'usa') {
     spaceport = new Spaceport(scene, world.obstacles);
     // the valley of the bridge was kept free while the city was built: she walks / drives on it from now on
@@ -901,6 +937,8 @@ function addCityExtras(): Car {
   }
   // Nuuk coberta de neve (nuukwinter.ts): telhados, bermas, montinhos, pinheiros — last decoration, before the coins
   nuukWinter = city.name === 'Nuuk' ? buildNuukWinter(scene, world, mulberry32(city.seed * 131 + 37)) : null;
+  claim();
+  releaseGroundGuards(world.obstacles); // she walks on reserved ground (claims.ts)
   if (!save.visited.includes(city.name)) save.visited.push(city.name);
   return c;
 }
@@ -1537,7 +1575,10 @@ function handleTap(x: number, y: number): void {
     true,
   );
   if (objHits.length > 0) {
-    const hit = targets.find((t) => isDescendant(objHits[0].object, t.object));
+    // several interactables can share one object (a street person: greeting on approach + the action on a tap) —
+    // a tap means "do it", so the clickable one wins (2026-12-08: tapping the police officer / engineer only greeted)
+    const matches = targets.filter((t) => isDescendant(objHits[0].object, t.object));
+    const hit = matches.find((t) => t.it?.requiresClick) ?? matches[0];
     if (hit) {
       if (hit.it?.requiresClick) {
         // shops: tapping = "I want to buy": walk there and buy on arrival (or right away if already there)
@@ -1871,7 +1912,10 @@ function tick(time: number): void {
       if (it.keepClear && d < PERSON_PUSH) keepAway(it.position.x, it.position.z, Math.max(it.keepClear, PERSON_CLEAR));
       if (!insideInteractable.has(it)) {
         insideInteractable.add(it);
-        it.interact({ player: player.position });
+        // a seat she can get on just by walking into it (Nuuk sled); every other seat is tap / Enter only
+        if (it.seat) {
+          if (!riding && !driving && !paused) useClickable(it);
+        } else it.interact({ player: player.position });
       }
     } else if (d > it.radius + 0.5) {
       insideInteractable.delete(it);

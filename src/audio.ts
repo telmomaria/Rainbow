@@ -43,20 +43,64 @@ if ('speechSynthesis' in window) {
  * Tabela de pronúncia: palavras que a voz pt-PT lê mal, trocadas só no que vai para a voz
  * (o texto no ecrã e o spokenLog ficam iguais). Para acrescentar uma palavra: mais uma linha [regex, grafia].
  */
-const PRONOUNCE: [RegExp, string][] = [
-  // "ex-líbris" diz-se [eiks-líbris]: "eiks" (k explícito, sem hífen) evita o "ex" lido como [ɐjʃ]/[ɛʃ].
-  [/\bex[\s-]?l[ií]bris\b/gi, 'eiks líbris'],
+const PRONOUNCE: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
+  // "ex-líbris" diz-se [Éx-líbris] = [ˈɛkʃ ˈlibɾiʃ]: "Éks" tem o "é" aberto e tónico (o acento), o "k" explícito
+  // (sem ele o "x" de "ex" lê-se [ɐjʃ]/[ɛjʃ], como em "exame") e o "s" final soa [ʃ] em pt-PT; sem hífen, para a voz
+  // não o juntar a "líbris". (Antes era "eiks líbris", que dava [ɐjks].) A maiúscula inicial fica.
+  [/\b(e)x[\s-]?l[ií]bris\b/gi, (_m, e) => `${e === 'E' ? 'É' : 'é'}ks líbris`],
+  // "Madrid" diz-se [mɐˈdɾi]: "Madrí" — o acento põe a tónica no fim; o "a" antes da tónica já é fechado [ɐ] em pt-PT
+  // ("Mâdri" com circunflexo puxaria a tónica para o "Mâ"); e cai o "d" final, que a voz pt-PT diria [dɨ].
+  [/\b(m)adrid\b/gi, '$1adrí'],
+  // "Emma" diz-se [Éma] (sem acento a voz dizia [ˈemɐ]/[ˈẽmɐ]).
+  [/\b(e)mma\b/gi, (_m, e) => `${e === 'E' ? 'É' : 'é'}ma`],
+  // "Cibeles" diz-se [Cibéles] (tónica no "be"); o $1 guarda o C/c.
+  [/\b(c)ibeles\b/gi, '$1ibéles'],
   // "Juntaste" diz-se [juntáste] (tónica no "tas"); o $1 guarda o J/j tal como estava.
   [/\b(j)untaste\b/gi, '$1untáste'],
   // "Vilnius" diz-se [Vílnius] (tónica no "Vil"); o $1 guarda o V/v tal como estava.
   [/\b(v)ilnius\b/gi, '$1ílnius'],
   // "Leonardo da Vinci" diz-se [Leonardo Dá Vínci].
   [/\bda\s+vinci\b/gi, 'Dá Vínci'],
+  // Risos escritos ("Hi hi hi!", "Hihi", "Ha-ha", "Eh eh eh eh!", "Ah ah!") a voz lia "hi hi hi"; dizem-se "A-A-A-A"
+  // (Telmo 2026-12-08). Só 2+ sílabas de riso seguidas (sozinho, "Ah!"/"Eh" ficam), separadas por espaço/hífen/ponto/vírgula ou juntas.
+  [/\b(?:[aei]?(?:h[aei]){2,}h?|(?:h[aei]|[aei]h)(?:[\s.,-]*(?:h[aei]|[aei]h))+)\b/gi, 'A-A-A-A'],
 ];
 
 /** O texto tal como deve ser dito pela voz (aplica a tabela PRONOUNCE). */
 export function forSpeech(text: string): string {
-  return PRONOUNCE.reduce((t, [re, say]) => t.replace(re, say), text);
+  return PRONOUNCE.reduce((t, [re, say]) => (typeof say === 'string' ? t.replace(re, say) : t.replace(re, say)), text);
+}
+
+/**
+ * Nomes próprios ditos sempre na língua deles, em qualquer frase (Telmo 2026-12-08): "Neil Armstrong" e "Buzz Aldrin"
+ * (também só "Neil"/"Buzz"/"Armstrong"/"Aldrin") com a voz inglesa; o resto da frase continua na língua dela.
+ * "Apollo" fica em pt-PT ([ɐˈpolu]): a voz portuguesa já o diz bem e assim "na Apollo 11" não se parte em três.
+ */
+const NAMES_IN_LANG: [RegExp, SpeechLang][] = [
+  [/\b(?:Neil(?:\s+Armstrong)?|Buzz(?:\s+Aldrin)?|Armstrong|Aldrin)\b/gi, 'en'],
+];
+
+/** Parte uma linha em pedaços: os nomes de NAMES_IN_LANG na língua deles, o resto na língua da linha. */
+export function splitByLang(text: string, lang: SpeechLang): { text: string; lang: SpeechLang }[] {
+  let parts: { text: string; lang: SpeechLang }[] = [{ text, lang }];
+  for (const [re, lg] of NAMES_IN_LANG) {
+    if (lg === lang) continue;
+    parts = parts.flatMap((p) => {
+      if (p.lang !== lang) return [p];
+      const out: { text: string; lang: SpeechLang }[] = [];
+      let last = 0;
+      for (const m of p.text.matchAll(re)) {
+        const i = m.index ?? 0;
+        if (i > last) out.push({ text: p.text.slice(last, i), lang });
+        out.push({ text: m[0], lang: lg });
+        last = i + m[0].length;
+      }
+      if (last < p.text.length) out.push({ text: p.text.slice(last), lang });
+      return out;
+    });
+  }
+  // pedaços só com pontuação/espaços não se dizem (ex.: o "." logo depois do nome)
+  return parts.filter((p) => /[\p{L}\p{N}]/u.test(p.text));
 }
 
 /** A creature's taunt: low funny voice; skipped if anything is already being said. */
@@ -130,8 +174,10 @@ export function wordLang(text: string, fallback: SpeechLang = 'pt'): SpeechLang 
 export function speak(lines: SpokenLine[], rate = 0.95, lang: SpeechLang = 'pt'): Promise<void> {
   if (!('speechSynthesis' in window)) return Promise.resolve();
   speechSynthesis.cancel();
-  const items = lines.map((l) => (typeof l === 'string' ? { text: l, lang } : l));
-  spokenLog.push(...items.map((l) => l.text));
+  const lineItems = lines.map((l) => (typeof l === 'string' ? { text: l, lang } : l));
+  spokenLog.push(...lineItems.map((l) => l.text));
+  // "Neil Armstrong" / "Buzz Aldrin" em inglês no meio da frase portuguesa (NAMES_IN_LANG)
+  const items = lineItems.flatMap((l) => splitByLang(l.text, l.lang));
   return new Promise((resolve) => {
     // Safety net: some browsers never fire onend (missing voice, Chrome quirks) — never block the game on it.
     const chars = items.reduce((n, l) => n + l.text.length, 0);

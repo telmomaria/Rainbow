@@ -110,7 +110,7 @@ export function createBusStops(scene: THREE.Scene, obstacles: Obstacle[], rand: 
         break;
       }
     }
-    if (stops.length >= 2) break;
+    if (stops.length >= want) break; // all three when they fit (a tighter margin before settling for two)
   }
   return stops;
 }

@@ -51,6 +51,13 @@ Tag definitions live ONCE in `-SKILLS_GLOBAL/tags/` (short defs) + the skills in
   Vega (astronauta, sem logótipos de agências) · Alice (País das Maravilhas — livro de 1865 / cores de Tenniel 1890,
   domínio público: vestido amarelo, avental branco, laço azul; nunca o visual da Disney).
   Escolha no 1.º arranque e no botão com o retrato (canto superior direito).
+  **Desde 2026-12-08: 27 personagens.** Extra em src/characters-more-a.ts (Zuca, João futebolista, Bernardo polícia ruivo,
+  Matilde cozinheira, Salvador mecânico, Marta professora, Vicente super-herói original, Carolina Rainha do Gelo loira — sem
+  trança nem capa azul) e src/characters-more-b.ts (Joana ginasta de branco, David bombeiro com capacete a sério, Francisca
+  veterinária, Benedita médica, Afonso cavaleiro de cabelo castanho-escuro comprido, Manuel pirata, Martim explorador).
+  A ordem no ecrã está em src/select.ts (`MAIN_IDS` = grelha: Emma, Bia, Valentina, Íris, Maria, Marta, Tomás, Bernardo, Joana,
+  Carolina, Vicente + cartão **"Mais personagens"**; `MORE_IDS` = modal com as outras 15, a começar por Estrela, Inês, Vega,
+  Alice). Os ids não mudam com a ordem (jogos gravados continuam). `boy: true` nos rapazes (frases no masculino).
 - **Objetos/situações por cidade:** candeeiro, carro (entra ao tocar; conduz com setas ou tocando no chão; sai com
   Espaço/Enter ou tocando no carro), pobre (aceita 1 moeda por cidade, agradece), e 12 adereços em src/props.ts
   (baloiço, fonte, xilofone de chão, gato, balões, flores, caixa de correio, árvore, espanta-espíritos, cão,
@@ -84,7 +91,7 @@ Tag definitions live ONCE in `-SKILLS_GLOBAL/tags/` (short defs) + the skills in
 - **Lua — Apollo 11 (src/apollo.ts, Telmo 2026-12-08):** o **Neil Armstrong** e o **Buzz Aldrin** (fatos brancos da época, viseira levantada, sem logótipos) dão saltinhos ao pé do módulo Eagle; apresentam-se ao chegar perto e fazem as perguntas da Lua (13, `city: 'Lua'` em questions.ts: planetas e espaço) com o fluxo normal (+10, conta no "?"; errou = volta em ~3 min). Não se vão embora depois. Bandeira dos EUA espetada (barra em cima) + Eagle + pegadas em `APOLLO` (moon.ts, terreno plano, sem pedras); tocar = narradora didática ("Esta é a Apollo 11! Chegou à Lua em 1969."). Sem marcianos.
 - **Pequim (Grande Muralha em src/landmarks.ts + src/landmarks-pequim.ts, 2026-12-08):** Palácio Imperial — porta com 5 arcos (passar = gongo + "É o Palácio Imperial!"), Rio da Água Dourada com 5 pontes, Salão da Harmonia Suprema (pé da escadaria = lanternas acendem e portas abrem; clique/Enter = sobe ao terraço com `towerClimb`). Joia `gem:Pequim:palacio`.
 - **London Eye (Londres):** 1 volta = 1 moeda (Telmo, 2026-12-07); sem moedas a narradora avisa.
-- **Atrações nunca se sobrepõem:** o que se pisa e não é obstáculo (macaca, xilofone de chão…) reserva o chão (`reserveGround` em places.ts) para nada ser posto por cima.
+- **Atrações nunca se sobrepõem (2026-12-08):** depois de cada passo da construção, `claim()` (src/claims.ts) reserva a pegada de tudo o que foi posto (+1,5 m); durante a construção o chão reservado entra nos obstáculos como guarda (`guardReservedGround`/`releaseGroundGuards` em places.ts), por isso TODAS as colocações o respeitam. QA: `?debug` → `dataset.footprints` (src/footprints.ts) + C:/tmp/rqa/fp-dump.mjs e fp-pairs.cjs (0 pares nas 16 cidades); `?noclaims` desliga. Tocar numa pessoa com cumprimento + ação = faz a ação (o interactable `requiresClick` ganha no clique, main.ts).
 - **Nomes reais (Telmo, 2026-12-07: "o jogo é didático"):** a narradora diz sempre o nome verdadeiro dos monumentos (Torre Eiffel, Big Ben, London Eye, Golden Gate, Grande Muralha…). Só as MARCAS comerciais são proibidas (Hotel das Fontes fica).
 - **Roma (Trevi em src/landmarks.ts + src/landmarks-roma.ts, 2026-12-07):** Fonte de Trevi · Coliseu (entra-se a pé pelos túneis da frente/trás até à arena; meio da arena = público aplaude + pombos voam; ático em ruína atrás-esquerda) · Escadaria de Espanha (sobe-se com `towerClimb`, igreja de 2 torres + obelisco no cimo; Barcaça em baixo: borda = jatos). Uma joia em cada (`gem:Roma:trevi|coliseu|escadaria`).
 - **Madrid (src/landmarks-madrid.ts, 2026-11-28):** Porta de Alcalá (5 aberturas, passa-se a pé; arco do meio = pombos voam + narradora) · Praça de Cibeles (fonte da deusa com 2 leões + Palácio de Cibeles; borda = repuxos sobem) · Urso e Medronheiro (tocar = caem medronhos). Uma joia em cada (`gem:Madrid:alcala|cibeles|oso`).

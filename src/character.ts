@@ -8,6 +8,7 @@ import {
   isShopOutfit,
   type CharacterModel,
 } from './characters';
+import './characters-more-b'; // registers the extra characters (characterById finds them)
 import { wearableDef } from './items';
 import { SHOE_FOOT_Y, SHOE_FOOT_Z, buildShoeMesh, type ShoeKind } from './shoes';
 import type { Obstacle } from './world';
@@ -209,6 +210,7 @@ export class Character {
         const nails = def.build();
         // HAND in characters.ts is [0, -0.55, 0]; tips sit on the palm, slightly forward (−Z)
         nails.position.set(0, -0.55, -0.06);
+        nails.userData.worn = true; // not "something in her hand" (characters-more-b hides held gear for those)
         arm.add(nails);
         this.wornObjs.push(nails);
       }

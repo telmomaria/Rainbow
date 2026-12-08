@@ -16,8 +16,13 @@ const RADIUS_K = 0.8;
 export const LANDER = { x: -8, z: -6, h: -Math.PI / 2 } as const;
 /** Altar centre (the buried time machine). Kept where it was: still ≥25 m inside the smaller border. */
 export const ALTAR = { x: 35, z: 5 } as const;
-/** Apollo 11 site (src/apollo.ts): the Eagle, the flag, footprints and Neil Armstrong + Buzz Aldrin. Flat, no boulders. */
-export const APOLLO = { x: -20, z: -1, r: 10 } as const;
+/**
+ * Apollo 11 site (src/apollo.ts): the Eagle, the flag, footprints and Neil Armstrong + Buzz Aldrin. Flat, no boulders.
+ * Telmo 2026-12-08: far from her lander, so she has to hop ~10 s to meet them (was x -20, z -1). ~38 m from the lander,
+ * ~43 m from where she lands (3,5 m/s on the Moon); clear of the craters, the altar and the loot; the gentlest ground
+ * that far out (the plain's edge stays within ±53 m).
+ */
+export const APOLLO = { x: -43, z: 8, r: 10 } as const;
 
 type Bump = [number, number, number, number];
 

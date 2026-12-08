@@ -23,6 +23,8 @@ export interface CharacterDef {
   name: string;
   label: string;
   build(): CharacterModel;
+  /** A boy: the narrator says "simpático", "magoado"… (main.ts isBoy). */
+  boy?: boolean;
 }
 
 type V3 = [number, number, number];
@@ -831,17 +833,24 @@ export const CHARACTERS: CharacterDef[] = [
   { id: 'cantora-bia', name: 'Bia', label: 'Cantora K-pop', build: buildBia },
   { id: 'cantora-nina', name: 'Valentina', label: 'Cantora K-pop', build: buildNina },
   { id: 'cantora-ines', name: 'Inês', label: 'Cantora K-pop', build: buildInes },
-  { id: 'extraterrestre', name: 'Zuca', label: 'Extraterrestre', build: buildAlien },
+  { id: 'alice', name: 'Alice', label: 'País das Maravilhas', build: buildAlice },
   { id: 'guerreira', name: 'Íris', label: 'Guerreira', build: buildGuerreira },
   { id: 'voleibolista', name: 'Maria', label: 'Voleibolista', build: buildVoleibol },
   { id: 'bailarina', name: 'Clara', label: 'Bailarina', build: buildBailarina },
-  { id: 'karateca', name: 'Tomás', label: 'Karateca', build: buildKarateca },
+  { id: 'karateca', name: 'Tomás', label: 'Karateca', build: buildKarateca, boy: true },
   { id: 'astronauta', name: 'Vega', label: 'Astronauta', build: buildAstronauta },
-  { id: 'alice', name: 'Alice', label: 'País das Maravilhas', build: buildAlice },
 ];
+// Zuca (extraterrestre) moved to "Mais personagens" (characters-more-a.ts); old saves with his id still load.
+
+/** Extra characters ("Mais personagens", characters-more-*.ts) register here so characterById finds them. */
+export const EXTRA_CHARACTERS: CharacterDef[] = [];
+export function registerCharacters(defs: CharacterDef[], swim?: Record<string, { color: number; trunks?: boolean }>): void {
+  for (const d of defs) if (!EXTRA_CHARACTERS.some((e) => e.id === d.id)) EXTRA_CHARACTERS.push(d);
+  if (swim) Object.assign(SWIM, swim);
+}
 
 export function characterById(id: string): CharacterDef {
-  return CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0];
+  return CHARACTERS.find((c) => c.id === id) ?? EXTRA_CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0];
 }
 
 // ---------------------------------------------------------------------------
@@ -1058,7 +1067,12 @@ export function buildShopOutfit(id: string, outfit: ShopOutfitId): CharacterMode
 function stripHeadGear(head: THREE.Object3D): void {
   const drop: THREE.Object3D[] = [];
   head.traverse((o) => {
-    if (o === head || !(o instanceof THREE.Mesh)) return;
+    if (o === head) return;
+    if (o.userData.headGear) {
+      drop.push(o); // hats / helmets of the extra characters (characters-more-*.ts)
+      return;
+    }
+    if (!(o instanceof THREE.Mesh)) return;
     const m = o.material as THREE.MeshStandardMaterial;
     if (!m || !('metalness' in m)) return;
     if (m.metalness >= 0.25 || (m.color && m.color.getHex() >= 0xa0a8b0 && m.color.getHex() <= 0xd0d8e0)) {
@@ -1282,3 +1296,8 @@ export function buildSpacesuit(id: string): CharacterModel {
   k.put(head, k.torus(orig.headR * 1.2, 0.045), k.mat(SUIT_SHADE, 0, 0.4, 0.3), [0, -orig.headR * 0.62, 0], [Math.PI / 2, 0, 0]);
   return b;
 }
+
+// Building kit for the extra characters (characters-more-*.ts).
+export { Kit, biped, aim, handPos, rod, asHair, putHair, hairCap, hairBack, HIP, HAND, SHOULDER_Y, NECK_Y };
+export type { Biped, BipedOpts, V3 };
+export { buildAlien };

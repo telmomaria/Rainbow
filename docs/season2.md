@@ -41,7 +41,7 @@ Portugal entra onde tem um papel mundial (os Descobrimentos) e através de pesso
 atrações (1–5), ajudar personagens de rua (1–3). **Como se gasta:** comida e bebida da época, passeios (barco, carroça,
 camelo…), lembranças e acessórios que ficam na personagem, bilhetes para espetáculos.
 
-## 4. Os 20 níveis
+## 4. Os 21 níveis
 
 ### 1 — Dinossauros (há mais de 66 milhões de anos)
 | | |
@@ -155,9 +155,25 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Bichos maus** | **Vikings saqueadores**. |
 | **Ganha** | Remar (3) · pescar (2). |
 | **Gasta** | Pão e peixe fumado (1) · volta de barco (2) · capacete (3). |
-| **Nota** | Leif Erikson chegou à América por volta do ano 1000 (liga ao nível 13). |
+| **Nota** | Leif Erikson chegou à América por volta do ano 1000 (liga ao nível 14). |
 
-### 10 — Reino do Mali (África, séc. XIV)
+### 10 — Idade Média: cavaleiros e castelos (c. 500–1500)
+| | |
+|---|---|
+| **Ambiente** | Castelo de pedra com fosso e ponte levadiça, aldeia com casas de madeira, moinho, mosteiro, floresta. |
+| **Atrações** | **Castelo** (ponte levadiça, pátio, torre de menagem: sobe-se, artefacto no cimo) · **torneio de cavaleiros** (bancada) · **Templários** (cavaleiros de capa branca com cruz vermelha, ordem internacional; a sua igreja redonda, inspirada na do Convento de Cristo em Tomar) · **mosteiro** com monges a copiar livros · **feira medieval**. |
+| **Torneio** | Ela **só vê**, da bancada com bilhete: justa com lanças almofadadas, quem cai levanta-se e faz vénia, o público aplaude, flâmulas e trompetas. Sem feridos. |
+| **Interativos** | Rodar a manivela da ponte levadiça · pintar o brasão no escudo (como a parede de pintar) · copiar uma letra iluminada (letra grande dourada) com o monge · experimentar uma armadura (fica nela, como as lojas de roupa) · tiro ao alvo com arco (alvos de palha) · dança medieval na feira · moer trigo no moinho. |
+| **Objetos** | Estandartes, escudos, barris, carroças de feno, poço, galinhas e cavalos. |
+| **Personagens** | Cavaleiros e Templários, ferreiro, monges, bobo da corte (malabarismo), trovador com alaúde, falcoeiro, padeira, crianças com espadas de madeira. |
+| **Bichos maus** | **Cavaleiros negros trapalhões** (perseguem, tropeçam na armadura). |
+| **Ganha** | Ajudar o ferreiro (2) · letra iluminada (3) · acertar no alvo (2) · levar o trigo ao moinho (2). |
+| **Gasta** | Bilhete do torneio (5) · pão e maçãs (1) · escudo com brasão (3) · coroa de flores (2). |
+| **Moeda** | Moedas de prata. |
+| **Artefactos** | Escudo com brasão · pergaminho iluminado · chave do castelo. |
+| **Aprende** | Como se vivia num castelo; cavaleiros, monges e os livros copiados à mão. |
+
+### 11 — Reino do Mali (África, séc. XIV)
 | | |
 |---|---|
 | **Ambiente** | **Tombuctu**: mesquita de barro, bibliotecas, mercado, deserto com caravanas. |
@@ -170,7 +186,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Gasta** | Comida do mercado (1) · camelo (2) · pano colorido (3). |
 | **Moeda** | Pepitas de ouro. |
 
-### 11 — Maias e Incas (Américas) — **dois lados separados**
+### 12 — Maias e Incas (Américas) — **dois lados separados**
 | | |
 |---|---|
 | **Ambiente** | O mapa divide-se em dois, separados por um rio largo com uma ponte de corda: **de um lado os Maias** (floresta tropical, pirâmide de Chichén Itzá) e **do outro os Incas** (montanhas, **Machu Picchu**). Ao atravessar a ponte a narradora diz em que povo está. |
@@ -181,11 +197,11 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Ganha** | Jogo da bola (3) · quipu certo (3) · ajudar o pastor (2). |
 | **Gasta** | Chocolate (1) · milho e batata (1) · poncho (3). |
 
-### 12 — Os Descobrimentos portugueses
+### 13 — Os Descobrimentos portugueses
 | | |
 |---|---|
 | **Ambiente** | Lisboa e Sagres; depois a viagem por mar: Cabo das Tormentas, Índia e Brasil (três zonas ligadas por caravela). |
-| **Atrações** | Escola de Sagres (astrolábio, mapas) · estaleiro das caravelas · **Templários: Convento de Cristo, em Tomar** (ver "Onde ficam os Templários") · Calecute · praia do Brasil. |
+| **Atrações** | Escola de Sagres (astrolábio, mapas) · estaleiro das caravelas · cruz da Ordem de Cristo (herdeira dos Templários, nível 10) pintada nas velas · Calecute · praia do Brasil. |
 | **Viagem** | (1) **Cabo das Tormentas / Adamastor:** tempestade com um gigante de nuvens (do poema *Os Lusíadas*, de Camões); ela segura o leme, a tempestade acalma e o cabo passa a chamar-se **Cabo da Boa Esperança** (Bartolomeu Dias, 1488). Nunca assusta. (2) **Índia:** Calecute com **Vasco da Gama** (1498), especiarias, elefantes. (3) **Brasil:** **Pedro Álvares Cabral** (1500), floresta, papagaios, os povos que já lá viviam. |
 | **Interativos** | Navegar a caravela · usar o astrolábio · trocar especiarias no mercado · plantar uma árvore no Brasil. |
 | **Personagens** | Marinheiros, cartógrafo, construtor naval, mercadores indianos, povos do Brasil. |
@@ -194,7 +210,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Gasta** | Especiarias (1–3) · bilhete na caravela (o capitão leva-a de graça se ajudar) · chapéu de marinheiro (3). |
 | **Moeda** | Cruzados. |
 
-### 13 — Colombo chega à América (1492)
+### 14 — Colombo chega à América (1492)
 | | |
 |---|---|
 | **Ambiente** | Porto de partida em Espanha → oceano → ilha das Caraíbas. |
@@ -207,7 +223,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Gasta** | Fruta tropical (1) · canoa (2) · colar (3). |
 | **Aprende** | Colombo pensava que tinha chegado à Índia; era um continente que a Europa não conhecia, onde já viviam muitos povos. |
 
-### 14 — Renascimento
+### 15 — Renascimento
 | | |
 |---|---|
 | **Ambiente** | Florença, com a cúpula de Brunelleschi; oficinas de artistas. |
@@ -219,7 +235,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Ganha** | Ajudar cada mestre (3) · encontrar desenhos perdidos (2). |
 | **Gasta** | Pigmentos (1–2) · gelado de fruta (1) · retrato pintado (5). |
 
-### 15 — Japão dos samurais
+### 16 — Japão dos samurais
 | | |
 |---|---|
 | **Ambiente** | Castelo japonês, cerejeiras em flor, Monte Fuji ao fundo, aldeia, ponte vermelha. |
@@ -231,7 +247,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Ganha** | Origami (2) · ajudar no arrozal (2) · treino de samurai (3). |
 | **Gasta** | Chá e bolinhos de arroz (1) · leque (2) · quimono (4). |
 
-### 16 — O comboio e as invenções (séc. XIX)
+### 17 — O comboio e as invenções (séc. XIX)
 | | |
 |---|---|
 | **Ambiente** | Cidade com fábricas e chaminés, estação, ruas com candeeiros a gás. |
@@ -243,7 +259,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Ganha** | Ajudar os inventores (3) · vender jornais (2). |
 | **Gasta** | Bilhete de comboio (2) · fotografia (1) · chapéu (3). |
 
-### 17 — II Guerra Mundial
+### 18 — II Guerra Mundial
 | | |
 |---|---|
 | **Abordagem** | **Tem de parecer guerra, mas ela só vê.** Aviões passam no céu (1, 2 ou 3 de cada vez), de vez em quando cai uma bomba ou um míssil **ao longe** (clarão, fumo, tremor e som abafado), ruínas e sacos de areia. **Nunca sangue, feridos à vista nem mortos.** Ela nunca é atingida. |
@@ -257,7 +273,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Fim** | Festa da paz (1945): sinos, bandeiras, pessoas na rua. |
 | **A validar** | Textos e imagens com pais e professores antes de lançar. |
 
-### 18 — A queda do Muro de Berlim (1989)
+### 19 — A queda do Muro de Berlim (1989)
 | | |
 |---|---|
 | **Ambiente** | Berlim dividida em dois lados: **Leste** (cinzento, carros Trabant, prédios iguais, a Torre de Televisão) e **Oeste** (cores, grafitis no muro, montras). |
@@ -271,7 +287,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Ganha** | Juntar cada família (5) · grafiti (2) · pedaço de muro (1). |
 | **Gasta** | Salsicha e pretzel (1) · volta de Trabant (2) · balões (1). |
 
-### 19 — Nelson Mandela (África do Sul)
+### 20 — Nelson Mandela (África do Sul)
 | | |
 |---|---|
 | **Ambiente** | Cidade do Cabo com a **Montanha da Mesa**; o mar com a **ilha de Robben**; um bairro (Soweto) com música; savana ao longe. |
@@ -284,7 +300,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Gasta** | Bilhete do barco (2) · teleférico (2) · safari (3) · comida (1). |
 | **Aprende** | A igualdade e a liberdade; ninguém vale menos pela cor da pele. |
 
-### 20 — Covid e as tecnologias dos séculos XX e XXI
+### 21 — Covid e as tecnologias dos séculos XX e XXI
 | | |
 |---|---|
 | **Ambiente** | Cidade moderna. |
@@ -303,24 +319,22 @@ Os Templários (Ordem do Templo, c. 1119–1312) foram uma ordem de cavaleiros i
 Em Portugal, quando a ordem acabou, os bens e os cavaleiros passaram para a **Ordem de Cristo**, que ajudou a pagar os
 Descobrimentos: **a cruz vermelha nas velas das caravelas é a cruz da Ordem de Cristo**.
 
-**Proposta:** pô-los no **nível 12**, no início: o **Convento de Cristo, em Tomar** (castelo templário com a charola
-redonda), com cavaleiros de capa branca e cruz vermelha. Ela vê a cruz a ser pintada nas velas e percebe a ligação.
-
-**Alternativa (se se quiser mais cavaleiros):** um nível novo "Cavaleiros e castelos" entre o 9 e o 10, com Templários,
-castelos e torneios (internacional, Europa). Passaria a 21 níveis.
+**Decisão (Telmo, 2026-12-08):** os Templários ficam no **nível 10 — Idade Média** (nível novo; a Season 2 passa a 21
+níveis). No **nível 13 (Descobrimentos)** faz-se só a ligação: a cruz vermelha nas velas das caravelas é a da Ordem de
+Cristo, herdeira dos Templários em Portugal.
 
 ## 6. Decisões
 
 | # | Decisão | Estado |
 |---|---|---|
-| 1 | Nível 13 chama-se **"Colombo chega à América"** | ✅ aprovado |
-| 2 | Nível 20: séculos **XX e XXI** | ✅ aprovado |
+| 1 | Nível 14 chama-se **"Colombo chega à América"** | ✅ aprovado |
+| 2 | Nível 21: séculos **XX e XXI** | ✅ aprovado |
 | 3 | Monstros substituídos por **bichos maus da época** (dinossauros, soldados malvados…) | ✅ aprovado |
 | 4 | **100 moedas** por nível | ✅ aprovado |
 | 5 | **3 artefactos** por época | ✅ aprovado |
-| 6 | **20 níveis** | ✅ aprovado |
-| 7 | Lançar assim; rever rigor/sensibilidade (12, 13, 17, 19, 20) com alguém de fora mais tarde | ✅ aprovado |
-| 8 | Templários no nível 12 (Tomar) ou nível novo | ⬜ por decidir |
+| 6 | **21 níveis** (Idade Média acrescentada como nível 10) | ✅ aprovado |
+| 7 | Lançar assim; rever rigor/sensibilidade (13, 14, 18, 20, 21) com alguém de fora mais tarde | ✅ aprovado |
+| 8 | Templários no nível novo **10 — Idade Média** | ✅ aprovado |
 
 ## 7. Season 3 (aprovada em linhas gerais)
 
