@@ -31,16 +31,29 @@ export const MOON_NEED =
     : MOON_EXTRA_JEWELS;
 /** With all the jewels, the machine wakes up (lights flash, rings whirl, hum) when she is this close… */
 const AWAKE_DIST = 13;
-/** …and takes her away when she reaches it (walking into it or touching it). */
+/** …and, when she reaches it (walking into it or touching it), she walks in through its door. */
 const ENTER_DIST = 4.6;
+/** Still missing jewels: coming this close to the spot, the narrator says how many. */
+const NEAR_TELL = 10;
 const REVEAL_DIST = 14;
-const REVEAL_S = 5;
-/** How deep the machine sits while buried (its antenna bulb still shows above the sand). */
-const BURIED_Y = -2.8; // bulb 1.7 m up, ~0.5 m of mast above the 1.15 m mound (at -3.6 the bulb was inside the mound)
-/** How deep it sits while hidden (before she has the jewels): the antenna bulb is well under the sand too. */
-const HIDDEN_Y = -5.4;
+/** The wind blows the sand mound away in this many seconds (the machine itself never moves: it was there all along). */
+const REVEAL_S = 6;
+/** The sand mound that covers the whole machine (only the antenna sticks out once it has popped up). */
+const MOUND_R = 5;
+const MOUND_H = 4.05;
+/** Half-size of the obstacle box: the mound (she can't walk into it) and the bare machine. */
+const MOUND_BLOCK = 3.6;
+const MACHINE_BLOCK = 2.2;
+/** Antenna offset while hidden (inside the mound) — it pops up to 0 when she has all the jewels. */
+const ANTENNA_LOW = -1.5;
 /** The antenna pops out of the sand in this many seconds. */
 const RISE_S = 1.6;
+/** The door faces the lander side (−X), where she arrives from. Gap in the pod (radians). */
+const DOOR_GAP = 0.78;
+const DOOR_OPEN = 1.9;
+/** Where she stands in front of the door, and inside the pod. */
+const DOOR_FRONT = 2.75;
+const INSIDE = 0.3;
 
 /** Wind: filtered noise that swells and fades (no audio file). */
 function windSound(seconds: number): void {
@@ -56,18 +69,18 @@ function windSound(seconds: number): void {
   filter.type = 'bandpass';
   filter.Q.value = 0.8;
   const t = ac.currentTime;
-  filter.frequency.setValueAtTime(300, t);
-  filter.frequency.linearRampToValueAtTime(900, t + seconds * 0.5);
-  filter.frequency.linearRampToValueAtTime(350, t + seconds);
+  filter.frequency.setValueAtTime(250, t);
+  filter.frequency.linearRampToValueAtTime(1000, t + seconds * 0.55);
+  filter.frequency.linearRampToValueAtTime(320, t + seconds);
   const gain = ac.createGain();
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(0.22, t + seconds * 0.35);
+  gain.gain.linearRampToValueAtTime(0.28, t + seconds * 0.55);
   gain.gain.linearRampToValueAtTime(0.0001, t + seconds);
   src.connect(filter).connect(gain).connect(ac.destination);
   src.start(t);
 }
 
-/** Sand grains blown away by the wind. */
+/** A burst of sand grains (comet impacts). */
 class SandBlow {
   readonly points: THREE.Points;
   private readonly vel: Float32Array;
@@ -119,28 +132,164 @@ class SandBlow {
   }
 }
 
-/** The time machine (original design: brass pod, glass dome, big clock face, rainbow gyro rings). */
+/** A soft round dot (for the dust clouds). */
+function puffTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.5, 'rgba(255,255,255,0.45)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+/** One layer of blown sand: points that keep leaving the mound's surface (while it blows) and fly downwind (+X). */
+class SandLayer {
+  readonly points: THREE.Points;
+  private readonly vel: Float32Array;
+  private readonly age: Float32Array;
+  private readonly life: Float32Array;
+
+  constructor(
+    scene: THREE.Scene,
+    private readonly at: THREE.Vector3,
+    private readonly n: number,
+    material: THREE.PointsMaterial,
+    private readonly speed: [number, number],
+  ) {
+    const pos = new Float32Array(n * 3);
+    this.vel = new Float32Array(n * 3);
+    this.age = new Float32Array(n);
+    this.life = new Float32Array(n);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.points = new THREE.Points(geo, material);
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+    // staggered start: the first grains leave at once, the rest over the next second
+    for (let i = 0; i < n; i++) {
+      this.life[i] = 1 + Math.random() * 1.4;
+      this.age[i] = this.life[i] - Math.random() * 1.2; // parked out of sight: leaves the mound when its turn comes
+      pos[i * 3 + 1] = -1000;
+    }
+  }
+
+  private spawn(i: number, r: number, h: number): void {
+    const arr = (this.points.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    const a = Math.random() * Math.PI * 2;
+    const rr = Math.sqrt(Math.random()) * r;
+    const top = h * Math.sqrt(Math.max(0, 1 - (rr / Math.max(r, 0.01)) ** 2));
+    arr[i * 3] = this.at.x + Math.cos(a) * rr;
+    arr[i * 3 + 1] = this.at.y + top * (0.75 + Math.random() * 0.3);
+    arr[i * 3 + 2] = this.at.z + Math.sin(a) * rr;
+    // the wind blows towards +X (away from the lander side she arrives from) and lifts the sand
+    this.vel[i * 3] = this.speed[0] + Math.random() * (this.speed[1] - this.speed[0]);
+    this.vel[i * 3 + 1] = 0.5 + Math.random() * 2.2;
+    this.vel[i * 3 + 2] = (Math.random() - 0.5) * 2.6;
+    this.age[i] = 0;
+  }
+
+  /** `src` = the mound's current radius / height (null = stopped blowing: what is in the air just drifts away). */
+  update(dt: number, src: { r: number; h: number } | null): void {
+    const p = this.points.geometry.attributes.position as THREE.BufferAttribute;
+    const arr = p.array as Float32Array;
+    for (let i = 0; i < this.n; i++) {
+      this.age[i] += dt;
+      if (this.age[i] > this.life[i]) {
+        if (src && src.h > 0.05 && this.age[i] < this.life[i] + 2.5) this.spawn(i, src.r, src.h);
+        else if (this.age[i] > this.life[i] + 2.5) {
+          arr[i * 3 + 1] = -1000; // gone (under the ground, out of sight)
+          continue;
+        }
+      }
+      arr[i * 3] += this.vel[i * 3] * dt;
+      arr[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
+      arr[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
+      this.vel[i * 3 + 1] -= 0.8 * dt; // low Moon gravity: they drift down slowly
+    }
+    p.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.points.removeFromParent();
+    this.points.geometry.dispose();
+    (this.points.material as THREE.PointsMaterial).dispose();
+  }
+}
+
+/** The wind blowing the sand mound away: grains + soft dust clouds streaming downwind. */
+class WindSand {
+  private readonly layers: SandLayer[];
+  private fade = 1;
+  private static tex: THREE.Texture | null = null;
+
+  constructor(scene: THREE.Scene, at: THREE.Vector3) {
+    WindSand.tex ??= puffTexture();
+    this.layers = [
+      new SandLayer(scene, at, 700, new THREE.PointsMaterial({ color: 0xd8cfba, size: 0.2, transparent: true, opacity: 0.95, depthWrite: false }), [4, 11]),
+      new SandLayer(
+        scene,
+        at,
+        70,
+        new THREE.PointsMaterial({ color: 0xcfc6b2, size: 3.6, map: WindSand.tex, transparent: true, opacity: 0.5, depthWrite: false }),
+        [2.5, 6],
+      ),
+    ];
+  }
+
+  /** False once it has faded out (then it removes itself). */
+  update(dt: number, src: { r: number; h: number } | null): boolean {
+    for (const l of this.layers) l.update(dt, src);
+    if (!src) this.fade = Math.max(0, this.fade - dt * 0.4);
+    this.layers.forEach((l, i) => ((l.points.material as THREE.PointsMaterial).opacity = (i ? 0.5 : 0.95) * this.fade));
+    if (this.fade <= 0) {
+      this.dispose();
+      return false;
+    }
+    return true;
+  }
+
+  dispose(): void {
+    for (const l of this.layers) l.dispose();
+  }
+}
+
+/** The time machine (original design: brass pod with a door, glass dome, big clock face, rainbow gyro rings). */
 export class TimeMachine {
   readonly things: Interactable[] = [];
   private readonly fireworks: Fireworks;
   private readonly root = new THREE.Group();
   private readonly machine = new THREE.Group();
+  private readonly antenna = new THREE.Group();
   private readonly mound: THREE.Mesh;
+  private readonly door = new THREE.Group();
+  private readonly brass: THREE.MeshStandardMaterial;
   private readonly rings: THREE.Mesh[] = [];
   private readonly lights: THREE.Mesh[] = [];
   private readonly hands: THREE.Object3D[] = [];
   private readonly bulb: THREE.Mesh;
   private readonly flying: { mesh: THREE.Mesh; from: THREE.Vector3; t: number; delay: number }[] = [];
-  private sand: SandBlow | null = null;
+  private sand: WindSand | null = null;
   /**
-   * hidden = she does not have the jewels yet: nothing shows, coming near does nothing ·
-   * rising = the antenna pops out of the sand · buried = only the blinking antenna (+ a little mound) shows ·
-   * revealing = the wind blows the sand away · ready = the machine is up.
+   * hidden = she does not have the jewels yet: only a sand mound (the machine is under it), coming near does nothing ·
+   * rising = the antenna pops out of the mound · buried = the blinking antenna sticks out of the mound ·
+   * revealing = the wind blows the mound away (the machine stays where it is) · ready = the machine is uncovered ·
+   * entering = she walks to the door, it opens, she steps in, it closes · leaving = jewels fly in, it spins, flash.
    */
-  private state: 'hidden' | 'rising' | 'buried' | 'revealing' | 'ready' | 'leaving' | 'done' = 'hidden';
+  private state: 'hidden' | 'rising' | 'buried' | 'revealing' | 'ready' | 'entering' | 'leaving' | 'done' = 'hidden';
+  /** Steps while entering. */
+  private phase: 'walk' | 'open' | 'in' | 'turn' | 'close' = 'walk';
+  private path: THREE.Vector3[] = [];
+  private seg = 0;
+  private doorA = 0;
+  private glow = 0;
   private readonly block: Obstacle;
   private awake = 0;
   private hummed = false;
+  private toldNear = false;
   private t = 0;
   private time = 0;
   private sputter = 0;
@@ -160,7 +309,8 @@ export class TimeMachine {
     scene.add(this.root);
     this.root.add(this.machine);
 
-    const brass = new THREE.MeshStandardMaterial({ color: 0xf2c94c, metalness: 0.15, roughness: 0.35, emissive: 0x8a5a00, emissiveIntensity: 0.25 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xf2c94c, metalness: 0.15, roughness: 0.35, emissive: 0x8a5a00, emissiveIntensity: 0.25, side: THREE.DoubleSide });
+    this.brass = brass;
     const purple = mat(0x6741d9, 0.4);
     // base platform with a gold rim
     const base = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.2, 0.45, 28), purple);
@@ -171,11 +321,48 @@ export class TimeMachine {
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.46;
     this.machine.add(rim);
-    // pod
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.45, 2.1, 24), brass);
+    // pod, with a doorway towards −X (θ = 3π/2: CylinderGeometry puts θ at x = sin θ, z = cos θ)
+    const doorMid = Math.PI * 1.5;
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.45, 2.1, 28, 1, false, doorMid + DOOR_GAP / 2, Math.PI * 2 - DOOR_GAP), brass);
     pod.position.y = 1.5;
     pod.castShadow = true;
     this.machine.add(pod);
+    const lid = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28), brass); // the pod's top, whole (its own cap has the doorway's notch)
+    lid.rotation.x = -Math.PI / 2;
+    lid.position.y = 2.56;
+    this.machine.add(lid);
+    // inside: dark violet walls (seen through the open door) and a glowing floor
+    const inside = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.2, 1.4, 2.08, 24, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x3b2a6b, roughness: 0.8, side: THREE.BackSide, emissive: 0x2b1d5c, emissiveIntensity: 0.5 }),
+    );
+    inside.position.y = 1.5;
+    this.machine.add(inside);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.15, 24), new THREE.MeshStandardMaterial({ color: 0x9775fa, emissive: 0x7048e8, emissiveIntensity: 0.4 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0.47;
+    this.machine.add(floor);
+    // the door: a curved brass panel with a round window, hinged on one edge of the doorway
+    const hingeA = doorMid + DOOR_GAP / 2;
+    const hingeR = 1.37;
+    this.door.position.set(Math.sin(hingeA) * hingeR, 1.5, Math.cos(hingeA) * hingeR);
+    const panel = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.27, 1.47, 2.08, 8, 1, true, doorMid - DOOR_GAP / 2, DOOR_GAP),
+      new THREE.MeshStandardMaterial({ color: 0xe8b93a, metalness: 0.2, roughness: 0.35, emissive: 0x8a5a00, emissiveIntensity: 0.3, side: THREE.DoubleSide }),
+    );
+    panel.position.set(-this.door.position.x, 0, -this.door.position.z);
+    const porthole = new THREE.Group();
+    porthole.position.set(-1.39, 0.35, 0);
+    porthole.rotation.y = -Math.PI / 2;
+    porthole.add(new THREE.Mesh(new THREE.CircleGeometry(0.24, 20), new THREE.MeshStandardMaterial({ color: 0x99e9f2, emissive: 0x3bc9db, emissiveIntensity: 0.6 })));
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.05, 8, 24), mat(0x6741d9, 0.4));
+    porthole.add(frame);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0x6741d9, 0.4));
+    knob.position.set(0.3, -0.45, 0.04);
+    porthole.add(knob);
+    panel.add(porthole);
+    this.door.add(panel);
+    this.machine.add(this.door);
     // glass dome
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(1.25, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -183,24 +370,25 @@ export class TimeMachine {
     );
     dome.position.y = 2.55;
     this.machine.add(dome);
-    // big clock face, turned towards the lander side (−X), so she sees it when she arrives
+    // big clock face, beside the door (still towards the lander side, so she sees it when she arrives)
+    const clockA = -Math.PI / 2 - 0.95; // atan2-style heading of the face: −X turned towards −Z
     const clock = new THREE.Group();
-    clock.position.set(-1.33, 1.55, 0);
-    clock.rotation.y = -Math.PI / 2;
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.72, 32), new THREE.MeshStandardMaterial({ color: 0xfff9db, emissive: 0xffec99, emissiveIntensity: 0.35 }));
+    clock.position.set(Math.sin(clockA) * 1.4, 1.55, Math.cos(clockA) * 1.4);
+    clock.rotation.y = clockA;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32), new THREE.MeshStandardMaterial({ color: 0xfff9db, emissive: 0xffec99, emissiveIntensity: 0.35 }));
     clock.add(face);
-    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.07, 8, 32), brass);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 8, 32), brass);
     clock.add(bezel);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.05, i % 3 === 0 ? 0.16 : 0.09, 0.02), mat(0x343a40));
-      tick.position.set(Math.sin(a) * 0.6, Math.cos(a) * 0.6, 0.02);
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.05, i % 3 === 0 ? 0.14 : 0.08, 0.02), mat(0x343a40));
+      tick.position.set(Math.sin(a) * 0.5, Math.cos(a) * 0.5, 0.02);
       tick.rotation.z = -a;
       clock.add(tick);
     }
     for (const [len, w] of [
-      [0.5, 0.06],
-      [0.36, 0.08],
+      [0.42, 0.06],
+      [0.3, 0.08],
     ] as const) {
       const pivot = new THREE.Group();
       pivot.position.z = 0.04;
@@ -224,37 +412,47 @@ export class TimeMachine {
     });
     // little lights around the base
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8; // none right on the doorstep
       const c = FIREWORK_COLORS[i % FIREWORK_COLORS.length];
       const l = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.2 }));
       l.position.set(Math.cos(a) * 1.75, 0.55, Math.sin(a) * 1.75);
       this.machine.add(l);
       this.lights.push(l);
     }
-    // antenna + bulb: the only thing showing while it is buried
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.7, 6), brass);
-    mast.position.y = 3.6;
-    this.machine.add(mast);
+    // antenna + bulb: the only thing sticking out of the mound while it is buried
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.3, 6), brass);
+    mast.position.y = 3.75;
+    this.antenna.add(mast);
     this.bulb = new THREE.Mesh(
       new THREE.SphereGeometry(0.2, 14, 10),
       new THREE.MeshStandardMaterial({ color: 0xff8fab, emissive: 0xf06595, emissiveIntensity: 1.2 }),
     );
-    this.bulb.position.y = 4.5;
-    this.machine.add(this.bulb);
+    this.bulb.position.y = 4.95;
+    this.antenna.add(this.bulb);
+    this.machine.add(this.antenna);
 
-    // sand mound covering it
-    this.mound = new THREE.Mesh(
-      new THREE.SphereGeometry(3.6, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0xb8b2a4, roughness: 1, flatShading: true }),
-    );
-    this.mound.scale.y = 0.32;
+    // the sand mound covering the whole machine (a lumpy dune; only the antenna gets out of it)
+    const mg = new THREE.SphereGeometry(1, 30, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    const mp = mg.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < mp.count; i++) {
+      const x = mp.getX(i);
+      const y = mp.getY(i);
+      const z = mp.getZ(i);
+      if (y < 0.02) continue; // keep the foot on the ground
+      const a = Math.atan2(z, x);
+      const k = 1 + 0.05 * Math.sin(a * 3 + y * 4) + 0.035 * Math.sin(a * 7 - y * 6);
+      mp.setXYZ(i, x * k, y * (1 + 0.03 * Math.sin(a * 5)), z * k);
+    }
+    mg.computeVertexNormals();
+    this.mound = new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ color: 0xc9c3b3, roughness: 1, emissive: 0x4a463d, emissiveIntensity: 0.6 })); // smooth + a little self-light: sand, not a dark rock on the shadow side
+    this.mound.scale.set(MOUND_R, MOUND_H, MOUND_R);
     this.mound.receiveShadow = true;
+    this.mound.castShadow = true;
     this.root.add(this.mound);
 
-    this.block = { minX: ALTAR.x - 2.2, maxX: ALTAR.x + 2.2, minZ: ALTAR.z - 2.2, maxZ: ALTAR.z + 2.2, height: 0.5 };
+    this.block = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, height: 0.5 };
     obstacles.push(this.block);
-    // while hidden the box is moved away (nothing to bump into): keep coins from being born where it will rise
-    addNoSpawnZone({ minX: ALTAR.x - 4.5, maxX: ALTAR.x + 4.5, minZ: ALTAR.z - 4.5, maxZ: ALTAR.z + 4.5 });
+    addNoSpawnZone({ minX: ALTAR.x - MOUND_R - 1, maxX: ALTAR.x + MOUND_R + 1, minZ: ALTAR.z - MOUND_R - 1, maxZ: ALTAR.z + MOUND_R + 1 });
     this.things.push({
       object: this.root,
       position: new THREE.Vector3(ALTAR.x, 0, ALTAR.z),
@@ -272,8 +470,14 @@ export class TimeMachine {
       ctx.setFlag('moon:got', Math.max(ctx.flag('moon:got'), offer() - brought, 0));
       ctx.setFlag('moon:need', 0);
     }
-    if (ctx.flag('moon:done') > 0) this.state = 'done';
-    else if (ctx.flag('moon:revealed') > 0) this.state = 'ready';
+    // back on the Moon after the end (⚙ Cidade testes clears `finished`): a fresh run, not a dead machine
+    if (ctx.flag('moon:done') > 0) for (const k of ['moon:done', 'moon:got', 'moon:antenna', 'moon:revealed']) ctx.setFlag(k, 0);
+    // antenna / machine left up by an older rule while jewels are still missing: buried again (one rule only)
+    if (this.missing() > 0 && (ctx.flag('moon:antenna') > 0 || ctx.flag('moon:revealed') > 0)) {
+      ctx.setFlag('moon:antenna', 0);
+      ctx.setFlag('moon:revealed', 0);
+    }
+    if (ctx.flag('moon:revealed') > 0) this.state = 'ready';
     else if (ctx.flag('moon:antenna') > 0) this.state = 'buried';
     // (if she already has them all but the antenna never rose, update() makes it rise — with its hint — right away)
     this.pose();
@@ -290,7 +494,7 @@ export class TimeMachine {
 
   /** main.ts: she picked up n jewels on the Moon. Counts them and, while some are still missing, says how many. */
   gotJewels(n: number): void {
-    if (n <= 0 || this.state === 'leaving' || this.state === 'done') return;
+    if (n <= 0 || this.state === 'entering' || this.state === 'leaving' || this.state === 'done') return;
     const before = this.missing();
     this.ctx.setFlag('moon:got', this.got() + n);
     const missing = this.missing();
@@ -298,39 +502,37 @@ export class TimeMachine {
     if (before > 0 && missing > 0) this.ctx.say([missing === 1 ? 'Falta só uma joia!' : `Faltam ${missing} joias!`]);
   }
 
-  /** Static pose for the current state (hidden / buried / up). */
+  /** Static pose for the current state. The machine never moves: the mound over it comes and goes. */
   private pose(): void {
     const hidden = this.state === 'hidden';
-    const low = this.state === 'buried' || this.state === 'rising';
-    this.machine.position.y = hidden ? HIDDEN_Y : low ? BURIED_Y : 0;
-    this.mound.visible = low;
-    this.mound.scale.set(1, 0.32, 1);
-    // hidden: nothing to see, bump into or tap (taps ray-cast the root's children, even invisible ones)
-    if (hidden) {
-      this.root.remove(this.machine, this.mound);
-    } else {
-      if (!this.machine.parent) this.root.add(this.machine);
-      if (!this.mound.parent) this.root.add(this.mound);
-    }
-    this.setSolid(!hidden);
+    const covered = hidden || this.state === 'buried' || this.state === 'rising';
+    this.machine.position.y = 0;
+    this.antenna.position.y = hidden ? ANTENNA_LOW : 0;
+    this.mound.scale.set(MOUND_R, MOUND_H, MOUND_R);
+    this.mound.position.set(0, 0, 0);
+    // hidden: nothing of the machine to tap (taps ray-cast the root's children, even invisible ones)
+    if (hidden) this.root.remove(this.machine);
+    else if (!this.machine.parent) this.root.add(this.machine);
+    if (covered && !this.mound.parent) this.root.add(this.mound);
+    if (!covered) this.root.remove(this.mound);
+    this.setBlock(covered ? MOUND_BLOCK : MACHINE_BLOCK, covered ? 4 : 0.5);
   }
 
-  /** The obstacle box around the machine; moved far away while it is hidden (nothing to bump into). */
-  private setSolid(on: boolean): void {
-    const far = on ? 0 : 1e6;
-    this.block.minX = ALTAR.x - 2.2 + far;
-    this.block.maxX = ALTAR.x + 2.2 + far;
-    this.block.minZ = ALTAR.z - 2.2 + far;
-    this.block.maxZ = ALTAR.z + 2.2 + far;
+  /** The obstacle box: the whole mound while it is there, then the machine's base. */
+  private setBlock(half: number, height: number): void {
+    this.block.minX = ALTAR.x - half;
+    this.block.maxX = ALTAR.x + half;
+    this.block.minZ = ALTAR.z - half;
+    this.block.maxZ = ALTAR.z + half;
+    this.block.height = height;
   }
 
-  /** She has all the jewels: the antenna pops out of the sand, blinking, and the narrator gives a hint. */
+  /** She has all the jewels: the antenna pops out of the mound, blinking, and the narrator gives a hint. */
   private rise(d: number): void {
     this.state = 'rising';
     this.t = 0;
     this.pose();
-    this.mound.scale.set(0.01, 0.01, 0.01);
-    this.machine.position.y = HIDDEN_Y;
+    this.antenna.position.y = ANTENNA_LOW;
     this.ctx.setFlag('moon:antenna', 1);
     // a little "boing" as it pops out
     [392, 523, 784].forEach((f, i) => tone(f, i * 0.09, 0.16, 'triangle', 0.06));
@@ -349,7 +551,6 @@ export class TimeMachine {
       return;
     }
     if (this.state !== 'ready') return;
-    const total = Math.max(this.offer(), this.got());
     const missing = this.missing();
     if (missing > 0) {
       this.sputter = 1.2;
@@ -363,23 +564,85 @@ export class TimeMachine {
       ]);
       return;
     }
-    this.leave(total);
+    this.enter();
   }
 
-  /** The jewels fly in, the machine lights up, she steps in and it vanishes in a flash. */
-  private leave(total: number): void {
-    this.state = 'leaving';
+  /** Point at radius r, angle a (atan2(z, x) around the machine), on the ground. */
+  private around(a: number, r: number): THREE.Vector3 {
+    return new THREE.Vector3(ALTAR.x + Math.cos(a) * r, 0, ALTAR.z + Math.sin(a) * r);
+  }
+
+  /** Feet height: Moon ground, or the machine's platform. */
+  private floorAt(x: number, z: number): number {
+    const r = Math.hypot(x - ALTAR.x, z - ALTAR.z);
+    const plat = r < 2.0 ? 0.45 : r < 2.4 ? (0.45 * (2.4 - r)) / 0.4 : 0;
+    return Math.max(moonHeight(x, z), this.groundY + plat);
+  }
+
+  /** Scripted walk along this.path at `speed`. True when she is at its end. */
+  private walkPath(dt: number, speed: number): boolean {
+    const p = this.ctx.player;
+    let left = speed * dt;
+    while (left > 0 && this.seg < this.path.length - 1) {
+      const b = this.path[this.seg + 1];
+      const dx = b.x - p.x;
+      const dz = b.z - p.z;
+      const l = Math.hypot(dx, dz);
+      if (l <= left) {
+        p.x = b.x;
+        p.z = b.z;
+        left -= l;
+        this.seg++;
+      } else {
+        p.x += (dx / l) * left;
+        p.z += (dz / l) * left;
+        left = 0;
+      }
+    }
+    p.y = this.floorAt(p.x, p.z);
+    const done = this.seg >= this.path.length - 1;
+    if (!done) {
+      const next = this.path[this.seg + 1];
+      this.ctx.walkAnim(speed, next.x, next.z);
+    }
+    return done;
+  }
+
+  /** With all the jewels: she walks round to the door (held), it opens, she steps in, it closes. */
+  private enter(): void {
+    this.state = 'entering';
+    this.phase = 'walk';
     this.t = 0;
     this.ctx.hold(true);
-    this.ctx.setFlag('moon:done', 1);
-    const from = this.ctx.player.clone().setY(this.ctx.player.y + 1.2);
-    for (let i = 0; i < Math.min(total, 12); i++) {
+    const p = this.ctx.player;
+    const a0 = Math.atan2(p.z - ALTAR.z, p.x - ALTAR.x);
+    const r0 = Math.max(3.1, Math.hypot(p.x - ALTAR.x, p.z - ALTAR.z));
+    this.path = [p.clone(), this.around(a0, Math.min(r0, 3.3))];
+    // round the machine to the door side (−X, angle π), the short way
+    let da = Math.PI - a0;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    const steps = Math.ceil(Math.abs(da) / 0.25);
+    for (let i = 1; i <= steps; i++) this.path.push(this.around(a0 + (da * i) / steps, 3.3));
+    this.path.push(this.around(Math.PI, DOOR_FRONT));
+    this.seg = 0;
+  }
+
+  /** The door closed behind her: the jewels fly in, the machine lights up, spins and vanishes in a flash. */
+  private leave(): void {
+    const total = Math.max(this.offer(), this.got());
+    this.state = 'leaving';
+    this.t = 0;
+    const n = Math.min(total, 12);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const from = new THREE.Vector3(ALTAR.x + Math.cos(a) * 5.5, this.groundY + 1.2 + (i % 3) * 0.6, ALTAR.z + Math.sin(a) * 5.5);
       const gem = gemMesh(FIREWORK_COLORS[i % FIREWORK_COLORS.length], 0.7);
       gem.position.copy(from);
+      gem.visible = false;
       this.scene.add(gem);
-      this.flying.push({ mesh: gem, from: from.clone(), t: 0, delay: i * 0.12 });
+      this.flying.push({ mesh: gem, from, t: 0, delay: 0.3 + i * 0.14 });
     }
-    this.ctx.say(['As joias dão energia à máquina do tempo!']);
     this.leaveTotal = total;
   }
   private leaveTotal = 0;
@@ -395,122 +658,200 @@ export class TimeMachine {
 
     // enough jewels picked up on the Moon (gotJewels): the antenna pops out of the sand
     if (this.state === 'hidden' && this.missing() <= 0 && !this.ctx.isPaused()) this.rise(d);
+    // still missing some and she comes to the spot: say how many (once per approach)
+    const missing = this.missing();
+    if (missing > 0 && !this.toldNear && d < NEAR_TELL && !this.ctx.isPaused()) {
+      this.toldNear = true;
+      const n = missing === 1 ? 'Falta só uma joia!' : `Faltam ${missing} joias!`;
+      this.ctx.say(this.state === 'hidden' ? ['Há qualquer coisa enterrada aqui…', n] : [n]);
+    }
+    if (d > NEAR_TELL + 12) this.toldNear = false;
 
     if (this.state === 'rising') {
       this.t += dt;
       const k = Math.min(1, this.t / RISE_S);
       const e = 1 - (1 - k) * (1 - k) * (1 - k); // pops up quickly, then settles
-      this.machine.position.y = HIDDEN_Y + (BURIED_Y - HIDDEN_Y) * e + Math.sin(k * Math.PI) * 0.25;
-      const m = Math.max(0.01, e);
-      this.mound.scale.set(m, 0.32 * m, m);
+      this.antenna.position.y = ANTENNA_LOW * (1 - e) + Math.sin(k * Math.PI) * 0.25;
       if (k >= 1) {
         this.state = 'buried';
         this.pose();
       }
     }
 
+    // she comes near: the wind blows the mound away; the machine stays exactly where it was, now in sight
     if (this.state === 'buried' && d < REVEAL_DIST && !this.ctx.isPaused()) {
       this.state = 'revealing';
       this.t = 0;
-      windSound(REVEAL_S + 1);
-      this.sand = new SandBlow(this.scene, new THREE.Vector3(ALTAR.x, this.groundY, ALTAR.z));
+      windSound(REVEAL_S + 1.5);
+      this.sand = new WindSand(this.scene, new THREE.Vector3(ALTAR.x, this.groundY, ALTAR.z));
       this.ctx.say(['Que vento! A areia está a voar…']);
     }
+    let sandSrc: { r: number; h: number } | null = null;
     if (this.state === 'revealing') {
       this.t += dt;
       const k = Math.min(1, this.t / REVEAL_S);
-      const e = k * k * (3 - 2 * k);
-      this.mound.scale.set(1 - e * 0.6, 0.32 * (1 - e), 1 - e * 0.6);
-      this.machine.position.y = BURIED_Y * (1 - e);
-      this.machine.rotation.y = Math.sin(this.t * 6) * 0.02 * (1 - k);
+      // the wind gets going first, then the sand goes fast, then the last of it
+      const e = Math.min(1, Math.max(0, (k - 0.1) / 0.85));
+      const s = e * e * (3 - 2 * e);
+      const h = MOUND_H * (1 - s);
+      const r = MOUND_R * (1 + 0.3 * s);
+      this.mound.scale.set(r, Math.max(0.01, h), r * (1 - 0.15 * s));
+      this.mound.position.x = s * 2.2; // what is left drifts downwind
+      sandSrc = { r, h };
+      // the obstacle shrinks with it (from the mound to the machine's base)
+      this.setBlock(MOUND_BLOCK + (MACHINE_BLOCK - MOUND_BLOCK) * s, h > 0.5 ? 4 : 0.5);
       if (k >= 1) {
         this.state = 'ready';
-        this.mound.visible = false;
+        this.pose();
         this.ctx.setFlag('moon:revealed', 1);
+        this.glow = 1; // a little shine, now it is uncovered
         [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle', 0.07));
         this.ctx.say(['Uma máquina do tempo! Entra nela!']);
         if (this.touchedEarly && d < ENTER_DIST) this.touch();
       }
     }
-    if (this.sand && !this.sand.update(dt, this.state === 'revealing')) this.sand = null;
+    if (this.sand && !this.sand.update(dt, sandSrc)) this.sand = null;
     if (d > 5) this.touchedEarly = false;
+    if (this.glow > 0) this.glow = Math.max(0, this.glow - dt * 0.8);
+    this.brass.emissiveIntensity = 0.25 + this.glow * 0.9;
 
-    // up, with all the jewels, and she is coming: it wakes up (lights chase fast, rings whirl, a rising hum)…
+    // uncovered, with all the jewels, and she is coming: it wakes up (lights chase fast, rings whirl, a rising hum)…
     const ready = this.state === 'ready' && this.missing() <= 0;
-    const near = ready && d < AWAKE_DIST;
+    const going = this.state === 'entering' || this.state === 'leaving';
+    const near = (ready && d < AWAKE_DIST) || going;
     this.awake = Math.max(0, Math.min(1, this.awake + (near ? dt / 1.2 : -dt / 2)));
     if (near && !this.hummed) {
       this.hummed = true;
       [196, 247, 294, 392].forEach((f, i) => tone(f, i * 0.18, 0.5, 'sine', 0.05));
       tone(784, 0.8, 0.6, 'triangle', 0.04);
     }
-    if (!ready || d > AWAKE_DIST + 6) this.hummed = false;
-    // …and when she reaches it (walking into it or touching it) it takes her away
-    if (ready && d < ENTER_DIST && !this.ctx.isPaused()) this.leave(Math.max(this.offer(), this.got()));
+    if ((!ready && !going) || (ready && d > AWAKE_DIST + 6)) this.hummed = false;
+    // …and when she reaches it (walking into it or touching it) she goes in through the door
+    if (ready && d < ENTER_DIST && !this.ctx.isPaused()) this.enter();
 
     // clock hands run backwards (it is a time machine); faster when it works
     const fast = this.state === 'leaving' ? 14 : this.state === 'done' ? 3 : 1 + this.awake * 5;
     this.hands[0].rotation.z += dt * 1.2 * fast;
     this.hands[1].rotation.z += dt * 0.1 * fast;
-    const idle = this.state === 'ready' || this.state === 'revealing' || this.state === 'done' ? 0.6 : 0;
-    const spin = this.state === 'leaving' ? 1 + this.t * 3 : idle + this.awake * 3;
+    const idle = this.state === 'ready' || this.state === 'revealing' || this.state === 'entering' || this.state === 'done' ? 0.6 : 0;
+    const spin = this.state === 'leaving' ? 3 + this.t * 3 : idle + this.awake * 3;
     this.rings.forEach((r, i) => {
       r.rotation.z += dt * spin * (i % 2 ? -1 : 1);
       r.rotation.x += dt * spin * 0.4;
-      (r.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 + this.awake * (0.6 + Math.sin(this.time * 10 + i * 2) * 0.4);
+      const max = this.state === 'leaving' ? 1.6 : 0;
+      (r.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 + max + this.awake * (0.6 + Math.sin(this.time * 10 + i * 2) * 0.4);
     });
     const period = this.awake > 0.3 ? 2 : 8;
     this.lights.forEach((l, i) => {
       const on = this.state === 'leaving' || this.state === 'done' || Math.floor(this.time * (3 + this.awake * 9) + i) % period === i % period;
       const flicker = this.sputter > 0 ? (Math.random() < 0.5 ? 0 : 1) : 1;
-      (l.material as THREE.MeshStandardMaterial).emissiveIntensity = (on ? 1.4 + this.awake : 0.2) * flicker;
+      (l.material as THREE.MeshStandardMaterial).emissiveIntensity = ((on ? 1.4 + this.awake : 0.2) + this.glow * 1.5 + (this.state === 'leaving' ? 1.5 : 0)) * flicker;
     });
     if (this.sputter > 0) this.sputter -= dt;
 
+    if (this.state === 'entering') this.updateEntering(dt);
     if (this.state === 'leaving') this.updateLeaving(dt);
+    this.door.rotation.y = this.doorA;
+  }
+
+  private updateEntering(dt: number): void {
+    this.t += dt;
+    const ease = (k: number) => k * k * (3 - 2 * k);
+    const door = this.around(Math.PI, 3.5);
+    if (this.phase === 'walk') {
+      if (this.walkPath(dt, 2.4)) {
+        this.phase = 'open';
+        this.t = 0;
+        this.ctx.walkAnim(0.01, ALTAR.x, ALTAR.z); // stands facing the door (0.01: feet stay on the platform/ground)
+        this.ctx.cameraBehind?.(); // the camera looks over her shoulder, straight through the doorway
+        // the door unlocks and swings open with a hiss
+        tone(220, 0, 0.12, 'square', 0.04);
+        [330, 440, 554, 660].forEach((f, i) => tone(f, 0.1 + i * 0.07, 0.2, 'sine', 0.05));
+      }
+    } else if (this.phase === 'open') {
+      this.doorA = DOOR_OPEN * ease(Math.min(1, this.t / 1.0));
+      if (this.t > 1.2) {
+        this.phase = 'in';
+        this.t = 0;
+        this.path = [this.ctx.player.clone(), this.around(Math.PI, INSIDE)];
+        this.seg = 0;
+      }
+    } else if (this.phase === 'in') {
+      if (this.walkPath(dt, 1.4)) {
+        this.phase = 'turn';
+        this.t = 0;
+      }
+    } else if (this.phase === 'turn') {
+      // inside: she turns round to look out of the door
+      this.ctx.walkAnim(0.01, door.x, door.z);
+      if (this.t > 0.7) {
+        this.phase = 'close';
+        this.t = 0;
+        tone(392, 0, 0.15, 'sine', 0.05);
+        tone(294, 0.15, 0.2, 'sine', 0.05);
+      }
+    } else if (this.phase === 'close') {
+      this.doorA = DOOR_OPEN * (1 - ease(Math.min(1, this.t / 0.9)));
+      if (this.t >= 0.9) {
+        this.doorA = 0;
+        tone(110, 0, 0.18, 'square', 0.06); // clunk
+        tone(1319, 0.1, 0.15, 'triangle', 0.04);
+        this.ctx.walkAnim(0);
+        this.hooks.setPlayerVisible(false); // she is inside, door shut
+        this.ctx.say(['Vamos viajar no tempo!', 'As joias dão energia à máquina do tempo!']);
+        [262, 330, 392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3 + i * 0.15, 0.4, 'sine', 0.06));
+        this.leave();
+      }
+    }
   }
 
   private updateLeaving(dt: number): void {
     this.t += dt;
-    const target = new THREE.Vector3(ALTAR.x, this.groundY + 2.2, ALTAR.z);
+    const target = new THREE.Vector3(ALTAR.x, this.groundY + 3.1, ALTAR.z);
     for (const f of this.flying) {
       f.t += dt;
-      const k = Math.min(1, Math.max(0, (f.t - f.delay) / 0.9));
-      f.mesh.position.lerpVectors(f.from, target, k);
+      if (f.t < f.delay) continue;
+      if (!f.mesh.visible && !f.mesh.userData.arrived) {
+        f.mesh.visible = true;
+        tone(880 + Math.random() * 400, 0, 0.08, 'sine', 0.03);
+      }
+      const k = Math.min(1, (f.t - f.delay) / 1.0);
+      f.mesh.position.lerpVectors(f.from, target, k * k);
       f.mesh.position.y += Math.sin(k * Math.PI) * 1.5;
       f.mesh.rotation.y += dt * 6;
       if (k >= 1 && f.mesh.parent) {
+        f.mesh.userData.arrived = true;
         f.mesh.removeFromParent();
+        this.glow = Math.min(1, this.glow + 0.35);
         tone(1047 + Math.random() * 600, 0, 0.12, 'triangle', 0.05);
       }
     }
-    // 2.5 s: she walks into the machine (fades out next to it)
-    if (this.t > 2.5 && this.t - dt <= 2.5) {
-      this.hooks.setPlayerVisible(false);
-      this.ctx.say(['Vamos viajar no tempo!']);
-      [262, 330, 392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.15, 0.4, 'sine', 0.06));
-    }
-    // 3–6 s: it hums, lifts a little and spins, fireworks
-    if (this.t > 3) {
-      const k = Math.min(1, (this.t - 3) / 3);
-      this.machine.position.y = k * 1.2 + Math.sin(this.t * 30) * 0.03 * k;
+    // jewels in: it hums, shakes and spins faster and faster, fireworks
+    const SPIN = 2.6;
+    if (this.t > SPIN) {
+      const k = Math.min(1, (this.t - SPIN) / 3);
+      this.machine.position.y = Math.abs(Math.sin(this.t * 30)) * 0.03 * k; // it shakes on the spot (never lifts off)
       this.machine.rotation.y += dt * (2 + k * 14);
+      this.glow = Math.max(this.glow, k);
       if (Math.random() < dt * 4) {
         const at = new THREE.Vector3(ALTAR.x + (Math.random() - 0.5) * 10, this.groundY + 6 + Math.random() * 6, ALTAR.z + (Math.random() - 0.5) * 10);
         this.fireworks.burst(at, FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)], 1);
       }
     }
-    // 6 s: flash — it is gone
-    if (this.t > 6 && this.machine.visible) {
+    // flash — it is gone
+    if (this.t > SPIN + 3 && this.machine.visible) {
       this.machine.visible = false;
       this.fireworks.burst(new THREE.Vector3(ALTAR.x, this.groundY + 2, ALTAR.z), 0xffffff, 2.2);
       tone(1568, 0, 0.6, 'triangle', 0.08);
     }
-    if (this.t > 7.5) {
+    if (this.t > SPIN + 4.5) {
       this.state = 'done';
+      this.ctx.setFlag('moon:done', 1); // only now (a reload mid-way finds the machine still ready to enter)
       this.machine.visible = true;
       this.machine.position.y = 0;
       this.machine.rotation.y = 0;
+      const out = this.around(Math.PI, DOOR_FRONT);
+      this.ctx.player.set(out.x, this.floorAt(out.x, out.z), out.z);
       this.ctx.hold(false);
       this.hooks.setPlayerVisible(true);
       this.hooks.onFinish(this.leaveTotal);
@@ -520,18 +861,22 @@ export class TimeMachine {
   debug(): Record<string, unknown> {
     return {
       state: this.state,
+      phase: this.state === 'entering' ? this.phase : undefined,
       need: MOON_NEED,
       got: this.got(),
       have: this.offer(),
       awake: +this.awake.toFixed(2),
       shown: !!this.machine.parent,
+      machineY: +this.machine.position.y.toFixed(2),
+      moundH: this.mound.parent ? +this.mound.scale.y.toFixed(2) : 0,
+      door: +this.doorA.toFixed(2),
       bulbY: +(this.bulb.getWorldPosition(new THREE.Vector3()).y - this.groundY).toFixed(2),
     };
   }
 
   dispose(): void {
     this.fireworks.clear();
-    this.sand?.points.removeFromParent();
+    this.sand?.dispose();
     for (const f of this.flying) f.mesh.removeFromParent();
   }
 }

@@ -28,6 +28,8 @@ const MEET_RADIUS = PERSON_CLEAR + 0.35;
 const STOP_DIST = 8;
 /** They introduce themselves when she first comes this close. */
 const HELLO_DIST = 9;
+/** Astronauts who already introduced themselves (this page session; survives leaving and coming back to the Moon). */
+const INTRODUCED = new Set<string>();
 const HOP_PERIOD = 1.15; // s — slow Moon hops
 const HOP_SPEED = 0.9; // m/s
 const BODY_R = 0.6;
@@ -53,6 +55,8 @@ interface Astronaut extends QuestionNpc {
   intro: string;
   /** null while introducing; true once said (reset when she goes far away) */
   greeted: boolean;
+  /** said his "Olá! Sou o…" already (later visits: only the radio beep) */
+  introduced: boolean;
   greeting: boolean;
   /** a question is ready (false while none is available / just asked) */
   ready: boolean;
@@ -92,6 +96,7 @@ export class Astronauts {
         name: i === 0 ? 'Neil Armstrong' : 'Buzz Aldrin',
         intro: INTROS[i],
         greeted: false,
+        introduced: false,
         greeting: false,
         ready: false,
         armed: true,
@@ -128,7 +133,12 @@ export class Astronauts {
         }
       }
       if (d > MEET_RADIUS + 2.5) a.armed = true;
-      if (d > 30) a.greeted = false; // a new visit: he says hello again
+      // a new visit: only a radio beep (the full "Olá! Sou o…" is said once per game session — Telmo 2026-12-08: no
+      // repeated introductions every time she hops away and back)
+      if (d > 30 && a.greeted) {
+        a.greeted = false;
+        a.introduced = true;
+      }
 
       // hop about near home; stand (still bobbing a little) and face her when she is close
       const moving = !paused && d >= STOP_DIST && this.stroll(a, dt);
@@ -161,7 +171,8 @@ export class Astronauts {
         a.greeting = true;
         tone(660, 0, 0.08, 'sine', 0.04); // radio beep
         tone(880, 0.1, 0.08, 'sine', 0.04);
-        void speak([a.intro]).then(() => {
+        void (a.introduced || INTRODUCED.has(a.name) ? Promise.resolve() : speak([a.intro])).then(() => {
+          INTRODUCED.add(a.name);
           a.greeting = false;
           a.greeted = true;
         });

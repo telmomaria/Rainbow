@@ -8,15 +8,16 @@ import { buildDinoValley, type DinoValley } from './season2-preview';
  * only; lazily imported so it never ships in the published game). Full-screen overlay with its own renderer:
  *   0 – WARP s      rainbow vortex around her: tunnel spins and rushes at the camera, sparkles, soft lightning,
  *                   she twirls with open arms, the camera shakes like in a tornado — everything accelerates
- *   WARP + 0.6 s    fade to black, then 1 s of silence
- *   then            fade in on the Season 2 level 1 sample: the dinosaur valley (she can walk: arrows / click)
+ *   WARP + 0.8 s    white-out: the light at the end of the tunnel fills the screen (whoosh + bright chord)
+ *   + 3 s           all white (the chord echoes away into silence); the valley is built meanwhile
+ *   then            fade from white into the Season 2 level 1 sample: the dinosaur valley (she can walk: arrows / click)
  * "✖ Fechar (dev)" (or Esc) removes everything and resolves.
  */
 
 const WARP = 7.8; // vortex duration (s)
-const TO_BLACK = 0.6;
-const SILENCE = 1.0;
-const FADE_IN = 1.4;
+const TO_WHITE = 0.8; // white-out at the peak of the vortex
+const HOLD_WHITE = 3.0; // stays white
+const FADE_IN = 1.5; // white → valley
 const INTRO = 6.5; // slow look around in the valley before the follow camera
 const H0 = 0.45; // arrival heading: facing the lake (brachiosaurus) and the triceratops meadow
 
@@ -91,10 +92,14 @@ export function playTimewarp(characterId: string): Promise<void> {
   blackVeil.className = 'tw-veil';
   blackVeil.style.background = '#000';
   blackVeil.style.opacity = '1';
+  const whiteVeil = document.createElement('div');
+  whiteVeil.className = 'tw-veil';
+  whiteVeil.style.background = '#fff';
+  whiteVeil.style.opacity = '0';
   const close = document.createElement('button');
   close.className = 'tw-close';
   close.textContent = '✖ Fechar (dev)';
-  box.append(canvas, flashVeil, blackVeil, close);
+  box.append(canvas, flashVeil, blackVeil, whiteVeil, close);
   document.body.appendChild(box);
   stopSpeaking();
 
@@ -229,6 +234,8 @@ export function playTimewarp(characterId: string): Promise<void> {
   const ac = audioContext();
   const sources: AudioScheduledSourceNode[] = [];
   let master: GainNode | null = null;
+  let peak: GainNode | null = null;
+  const peakSources: AudioScheduledSourceNode[] = [];
   let noiseBuf: AudioBuffer | null = null;
   if (ac) {
     const t0 = ac.currentTime;
@@ -277,8 +284,52 @@ export function playTimewarp(characterId: string): Promise<void> {
     }
     for (const s of sources) s.start(t0);
     master.gain.setValueAtTime(0.9, t0 + WARP);
-    master.gain.linearRampToValueAtTime(0, t0 + WARP + TO_BLACK); // silence with the black
-    for (const s of sources) s.stop(t0 + WARP + TO_BLACK + 0.05);
+    master.gain.linearRampToValueAtTime(0, t0 + WARP + TO_WHITE); // the storm stops as it turns white
+    for (const s of sources) s.stop(t0 + WARP + TO_WHITE + 0.05);
+
+    // the culmination: a whoosh into the light + a bright chord that echoes away while the screen is white
+    const tw = t0 + WARP;
+    peak = ac.createGain();
+    peak.gain.value = 1;
+    peak.connect(ac.destination);
+    const whoosh = ac.createBufferSource();
+    whoosh.buffer = noiseBuf;
+    whoosh.loop = true;
+    const wf = ac.createBiquadFilter();
+    wf.type = 'bandpass';
+    wf.Q.value = 1.4;
+    wf.frequency.setValueAtTime(600, tw - 0.3);
+    wf.frequency.exponentialRampToValueAtTime(5200, tw + 0.45);
+    wf.frequency.exponentialRampToValueAtTime(700, tw + 2.2);
+    const whg = ac.createGain();
+    whg.gain.setValueAtTime(0.0001, tw - 0.3);
+    whg.gain.exponentialRampToValueAtTime(0.5, tw + 0.35);
+    whg.gain.exponentialRampToValueAtTime(0.0001, tw + 2.4);
+    whoosh.connect(wf).connect(whg).connect(peak);
+    whoosh.start(tw - 0.3);
+    whoosh.stop(tw + 2.5);
+    peakSources.push(whoosh);
+    // C major, high and shimmering, with a slow echo (two softer repeats) fading out during the white
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568];
+    for (const [delay, vol] of [[0, 1], [0.55, 0.35], [1.15, 0.14]] as const) {
+      for (const f of notes) {
+        for (const det of [-6, 6]) {
+          const o = ac.createOscillator();
+          o.type = 'sine';
+          o.frequency.value = f;
+          o.detune.value = det;
+          const g = ac.createGain();
+          const ts = tw + 0.15 + delay;
+          g.gain.setValueAtTime(0.0001, ts);
+          g.gain.exponentialRampToValueAtTime(0.028 * vol, ts + 0.12);
+          g.gain.exponentialRampToValueAtTime(0.0001, ts + 2.6);
+          o.connect(g).connect(peak);
+          o.start(ts);
+          o.stop(ts + 2.7);
+          peakSources.push(o);
+        }
+      }
+    }
   }
   function crackle(): void {
     if (!ac || !master || !noiseBuf) return;
@@ -296,7 +347,7 @@ export function playTimewarp(characterId: string): Promise<void> {
     s.stop(t + 0.3);
   }
 
-  // ---------- the valley (built while the screen is black) ----------
+  // ---------- the valley (built while the screen is white) ----------
   let valley: DinoValley | null = null;
   let valleyGirl: Character | null = null;
   const keys = { up: false, down: false, left: false, right: false };
@@ -364,7 +415,7 @@ export function playTimewarp(characterId: string): Promise<void> {
   let twirlAngle = 0;
   let nextBolt = 1.6;
   let nextChime = 0.4;
-  let phase: 'warp' | 'black' | 'valley' = 'warp';
+  let phase: 'warp' | 'white' | 'valley' = 'warp';
   const camPos = new THREE.Vector3();
   const look = new THREE.Vector3();
 
@@ -375,14 +426,16 @@ export function playTimewarp(characterId: string): Promise<void> {
     const t = (now - start) / 1000;
 
     if (phase === 'warp') {
-      blackVeil.style.opacity = String(Math.max(0, 1 - t / 0.5) + Math.max(0, (t - WARP) / TO_BLACK));
+      blackVeil.style.opacity = String(Math.max(0, 1 - t / 0.5));
+      const w = Math.min(1, Math.max(0, (t - WARP) / TO_WHITE));
+      whiteVeil.style.opacity = String(w * w * (3 - 2 * w)); // white-out at the peak
       const u = Math.min(1, t / WARP);
       const k = u * u * (1.2 - 0.2 * u); // acceleration curve (slow start, steep end)
       scroll += dt * (0.5 + 7 * k);
       spin += dt * (0.08 + 0.9 * k);
       tunnelMat.uniforms.uScroll.value = scroll;
       tunnelMat.uniforms.uSpin.value = spin;
-      tunnelMat.uniforms.uBright.value = 1 + 0.35 * k;
+      tunnelMat.uniforms.uBright.value = 1 + 0.35 * k + 1.5 * w;
       // sparkles
       const pv = 10 + 110 * k;
       const rot = spin * 2 * Math.PI;
@@ -431,7 +484,7 @@ export function playTimewarp(characterId: string): Promise<void> {
       }
       flash = Math.max(0, flash - dt * 2.2);
       flashVeil.style.opacity = String(flash * 0.6);
-      tunnelMat.uniforms.uFlash.value = flash;
+      tunnelMat.uniforms.uFlash.value = flash + w;
       // tornado shake (smooth, moderate: ≤ ~0.28 m) + FOV opening
       const amp = 0.02 + 0.26 * k;
       const f = 4 + 6 * k;
@@ -445,13 +498,14 @@ export function playTimewarp(characterId: string): Promise<void> {
       camera.lookAt(0, 0, -2);
       camera.rotation.z += Math.sin(t * 1.4) * (0.05 + 0.12 * k);
       renderer.render(warp, camera);
-      if (t > WARP + TO_BLACK) {
-        phase = 'black';
-        blackVeil.style.opacity = '1';
+      if (t > WARP + TO_WHITE) {
+        phase = 'white';
+        whiteVeil.style.opacity = '1';
         flashVeil.style.opacity = '0';
         disposeScene(warp); // her vortex model too
+        renderer.setClearColor(0xffffff, 1);
         renderer.clear();
-        // build the valley while it is black
+        // build the valley while it is white
         valley = buildDinoValley();
         valleyGirl = new Character(characterId);
         valleyGirl.position.set(0, 0, 9);
@@ -461,8 +515,8 @@ export function playTimewarp(characterId: string): Promise<void> {
       return;
     }
 
-    if (phase === 'black') {
-      if (t > WARP + TO_BLACK + SILENCE) {
+    if (phase === 'white') {
+      if (t > WARP + TO_WHITE + HOLD_WHITE) {
         phase = 'valley';
         valleyStart = t;
         camera.fov = 55;
@@ -477,7 +531,8 @@ export function playTimewarp(characterId: string): Promise<void> {
     const v = valley!;
     const me = valleyGirl!;
     const vt = t - valleyStart;
-    blackVeil.style.opacity = String(Math.max(0, 1 - vt / FADE_IN));
+    const fi = Math.min(1, vt / FADE_IN);
+    whiteVeil.style.opacity = String(1 - fi * fi * (3 - 2 * fi));
     v.update(dt, vt);
     let speed = 0;
     if (!introDone && vt > INTRO) introDone = true;
@@ -557,7 +612,15 @@ export function playTimewarp(characterId: string): Promise<void> {
         /* already stopped */
       }
     }
+    for (const s of peakSources) {
+      try {
+        s.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
     master?.disconnect();
+    peak?.disconnect();
     if (phase === 'warp') disposeScene(warp);
     if (valley) disposeScene(valley.scene);
     boltCore.dispose();
