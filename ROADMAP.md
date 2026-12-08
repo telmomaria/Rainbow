@@ -12,10 +12,10 @@ Aplicar no Session End Protocol.
 
 | # | Action | Owner | Blocker |
 |---|---|---|---|
-| 1 | Telmo joga o lote de 2026-11-29 (⚙ → Cidade): ex-líbris novos, animais, pássaros, correios, parede de pintar, praia, rodeo; ouvir o som; lista o que afinar | Telmo | none |
-| 2 | Decidir: capacete da Íris no roupão do SPA (fica / sai sempre) · praça de pombos em Madrid/Londres | Telmo | none |
-| 3 | Medir fps num tablet médio (espelhos, visitantes, parque, aurora) | Telmo + agent | tablet |
-| 4 | Alinhar o ROADMAP com o código (brief 2026-11-15 com ⬜ já feitos) | agent | none |
+| 1 | Telmo joga a versão publicada (d5f0e86) e **ouve o som** (vozes, pronúncias, inglês dos astronautas, Casa da Música, violinista, corrida); lista o que afinar | Telmo | none |
+| 2 | Medir fps num tablet médio (Casa da Música 15–19 fps no teste; Nuuk nevada; 27 personagens) | Telmo + agent | tablet |
+| 3 | Escolher o nome do jogo (Hello Mundo · Rainbow Atlas · Rainbow Voyage) + marcas (EUIPO/INPI/USPTO) e domínios (.app/.games livres) | Telmo | none |
+| 4 | Season 2 — nível 1 (Dinossauros) completo como piloto (docs/season2.md + src/season2-preview.ts) | agent | decisão do Telmo |
 | 5 | Rever o registo de IPs antes de divulgar o jogo | Telmo | divulgação |
 
 ---

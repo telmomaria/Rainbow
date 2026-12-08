@@ -217,3 +217,14 @@
 - **Não verificado:** se o banco da captura era este (há bancos também nas paragens de autocarro e no Porto junto às gaivotas — esses não têm sentar); validação do Telmo.
 - **Lição:** heading 0 = olhar para −Z; virado para a direção local +Z de um site = `siteHeading(site, Math.PI)`. Não há Python nesta máquina — editar com Edit/sed.
 - Passos LINEAGE/bootstrap N/A.
+
+## 2026-12-07/08 — ex-líbris, personagens, Lua/final, Season 2 no papel (#SS → #SEP)
+
+- **Commits (13, todos em `origin/main`, último `d5f0e86`):** c69b118 · 3a6a3a7 · cb8a4e8 · a621598 · 2455499 · 16f4748 · 6b67d3f · 13ce565 · 6da320d · 7d339f6 · 890280c · e3f0c56 · d5f0e86.
+- **Ex-líbris novos:** Roma (Coliseu, Escadaria de Espanha + Barcaça) · Porto (Ponte D. Luís I + Gaia, Igreja do Carmo, Casa da Música com concerto clássico em ciclo) · Paris (Arco do Triunfo, Gioconda, Palácio de Versailles) · Pequim (Palácio Imperial) · EUA (Niagara Falls no lugar do castelo "Parque Arco-Íris", que o Telmo nunca pediu) · Lua (Neil Armstrong e Buzz Aldrin com 13 perguntas, Eagle, bandeira; sem marcianos).
+- **Personagens:** 27 (modal "Mais personagens", ordem alfabética, Emma por defeito); violinista (Varsóvia, Chopin), pintor (Roma); corredor com pista de 30 m e contagem; guarda-redes; trolha; pinhata (México); festas ao cão (Paris); vólei (Rio); trenó e neve espalhada (Nuuk); crianças do México em grupo.
+- **Correções de sistema:** `claims.ts` (41 → 0 sobreposições nas 16 cidades) · clique numa pessoa faz a ação · tabela `PRONOUNCE` + nomes em inglês (audio.ts) · máquina do tempo: só joias apanhadas na Lua (10; 2 em dev), escondida até lá, vento destapa, ela entra pela porta · ecrã final "Brevemente: Rainbow 2" (o jogo termina; nunca volta à Lua).
+- **Season 2:** só documento (`docs/season2.md`, 21 níveis, Templários no nível 10) + transição vórtex → branco → vale dos dinossauros, **só em dev/localhost**. Nenhum nível jogável.
+- **Decisões do Telmo:** nomes exatos e reais, didático (memória `feedback_rainbow_names`); lançamento internacional; nomes do jogo em estudo (Hello Mundo: .com estacionado na Netim desde 2008; .app/.games/.kids/.fun livres).
+- **Lições:** (1) não construir alternativas a pedidos sem perguntar (Parque Arco-Íris); (2) não fazer commit com um agente a meio no mesmo ficheiro (e3f0c56 levou trabalho a meio da Lua para produção); (3) "continua" não é aprovação de push (o classificador bloqueou — pedir "faz push"); (4) o browser de testes não tem som nem vozes: tudo o que é áudio ficou por ouvir.
+- `.tmp/` e `C:/tmp/rqa/`: só capturas e scripts de QA, nada a promover. LINEAGE/bootstrap: N/A (uma janela).

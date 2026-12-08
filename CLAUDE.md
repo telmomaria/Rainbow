@@ -185,8 +185,9 @@ Tag definitions live ONCE in `-SKILLS_GLOBAL/tags/` (short defs) + the skills in
   e **sem partida de avião** (chega-se de avião; o aeroporto só serve a chegada): de **Cabo Canaveral** lança-se um foguetão para a **Lua**, o último nível. Na Lua há pouca coisa:
   crateras, moedas espalhadas, subidas e descidas, areia, terra, rochas, pedras. **Sem marcianos** (removidos pelo Telmo a 2026-12-07: na Lua não há bichos maus).
   **O objetivo do jogo é colocar os diamantes (as joias) num local específico; aí o jogo termina.** Joias precisas
-  (Telmo, 2026-11-19): **as que tem ao chegar à Lua + 10** (`MOON_EXTRA_JEWELS`, alvo fixado na 1.ª chegada, flag
-  `moon:need`); a máquina do tempo diz quantas faltam. O hotel-casino de Las Vegas no nível EUA é o
+  (desde 2026-12-08): **10 joias apanhadas NA Lua** (`MOON_NEED` em moonplay.ts = `MOON_EXTRA_JEWELS`; 2 em dev/localhost;
+  contadas em `moon:got`, gastar joias não desconta; o antigo `moon:need` é migrado); a narradora diz quantas faltam ao
+  apanhar uma joia e ao chegar perto do sítio. O hotel-casino de Las Vegas no nível EUA é o
   **Hotel das Fontes** (lago + fontes dançantes; inspirado nas fontes do Bellagio, IP original — nunca nomes de marca).
 - **Lua — fato e saltos (Telmo 2026-11-21):** ao fechar a porta do foguetão (src/launch.ts) ela veste o fato espacial (src/characters.ts: branco, mochila, capacete de vidro com a cabeça dela lá dentro, sem logótipos; a Vega fica com o fato dela, o unicórnio leva capacete-bolha); na Lua usa-o sempre (também depois de recarregar), noutra cidade volta à roupa. Lua de ±60 m (`MOON_HALF`, src/moon.ts). Na Lua anda a 3,5 m/s aos saltos lentos (~1 s, ~1 m de altura, pó ao pousar; a câmara só sobe 1/4 do salto).
 - **Lua (src/moonplay.ts, Telmo 2026-11-19):** o fim é uma **máquina do tempo** enterrada na areia (primeiro só um monte de areia; a antena sobe quando ela tem as joias; NUNCA a máquina sobe — o vento leva a areia e ela fica à vista no sítio; ela entra pela porta antes de partir; MOON_NEED = 10 publicado / 2 em dev, conta só as joias apanhadas na Lua (`moon:got`); só se vê a antena a
