@@ -48,6 +48,10 @@ const PRONOUNCE: [RegExp, string][] = [
   [/\bex[\s-]?l[ií]bris\b/gi, 'eiks líbris'],
   // "Juntaste" diz-se [juntáste] (tónica no "tas"); o $1 guarda o J/j tal como estava.
   [/\b(j)untaste\b/gi, '$1untáste'],
+  // "Vilnius" diz-se [Vílnius] (tónica no "Vil"); o $1 guarda o V/v tal como estava.
+  [/\b(v)ilnius\b/gi, '$1ílnius'],
+  // "Leonardo da Vinci" diz-se [Leonardo Dá Vínci].
+  [/\bda\s+vinci\b/gi, 'Dá Vínci'],
 ];
 
 /** O texto tal como deve ser dito pela voz (aplica a tabela PRONOUNCE). */

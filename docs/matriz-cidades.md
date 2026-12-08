@@ -70,6 +70,7 @@ usam o `usa.ts`).
 | EUA | Hotel das Fontes (lago + fontes dançantes) | "As fontes dançam no lago!" | — | ✅ `gem:usa:palace` |
 | Cidade do México | Teotihuacán (pirâmide em 5 patamares, ~18,5 m, escadaria central, templo no cimo) — `src/landmarks-mexico.ts` | sobe as escadas (`towerClimb`: clicar/Enter), vista no terraço, andar = descer | ✅ sobe | ✅ `gem:Cidade do México:teotihuacan` (no topo, pedestal ao lado dela) |
 | Cidade do México | Guerreiros de Tula (4 atlantes de pedra numa plataforma com escadas, pilares atrás) | chegar à frente das escadas = tambor de pedra, olhos brilham, narradora | — | — |
+| Cidade do México | Pinhata (estrela de 7 bicos numa trave; `pinata.ts`) | tocar/Enter = pancada com o pau (conta em voz); 10.ª = parte-se e caem 10 moedas; nova ~3 min depois | — | — |
 | Cidade do México | Casa Azul (paredes azul-cobalto, frisos vermelhos, janelas verdes, pátio com árvores, catos, agaves, vasos, pirâmide de jardim) | entrar no pátio = pássaros voam, flores saltitam, "Esta é a Casa Azul, onde vivia a pintora Frida Kahlo." | anda-se no pátio | — |
 | Cidade do México | Ambiente: bandeirinhas (papel picado vermelho/branco/verde) em fios entre pares de edifícios (até 12, nunca sobre a rua) · 4 crianças com máscaras de caveirinha do Dia dos Mortos a brincar à apanhada num relvado (ao chegar perto param, saltam, acenam e riem) | — | — | — |
 | Madrid | Porta de Alcalá (arco de granito, 5 aberturas: 3 arcos + 2 retangulares, colunas, ático com frontão) — `src/landmarks-madrid.ts` | passa-se a pé por qualquer abertura; pelo arco do meio = pombos levantam voo do ático, fanfarra, "É a Porta de Alcalá!" | ✅ passa-se | ✅ `gem:Madrid:alcala` (pedestal à frente) |
@@ -195,7 +196,7 @@ só existe em Londres (`onlyIn`); o pescador é extra só em Reiquiavique. Os EU
 | Rei (vénia + curiosidade da cidade) | — | — | — | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | 1 |
 | Feiticeiro (3 copos, achar a bola) | ✅ | ✅ | — | ✅ | — | ✅ | — | ✅ | ✅ | — | ✅ | — | ✅ | — | ✅ | — | 9 |
 | Aviador (avião de papel) | — | ✅ | — | ✅ | — | ✅ | ✅ | — | ✅ | — | ✅ | — | ✅ | ✅ | — | — | 8 |
-| Corredor (pista com meta: linha branca ou tocar nele = corrida a sério; ganhar = 5) | — | ✅ | — | — | ✅ | — | ✅ | — | ✅ | — | ✅ | ✅ | — | ✅ | — | — | 7 |
+| Corredor (pista de 30 m; contagem virada para a meta; ganhar = 5; `notIn` Nuuk/Vilnius/México) | — | ✅ | — | — | ✅ | — | — | — | ✅ | — | ✅ | — | — | — | — | — | 4 |
 | Futebolista → guarda-redes (penáltis; só Porto, Roma, Paris, Rio — `onlyIn`) | ✅ | ✅ | — | — | ✅ | — | — | — | — | — | ✅ | — | — | — | — | — | 4 |
 | Padeiro (pão no forno) | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | — | 11 |
 | Pedreiro (monte de tijolos → muro; só Porto, Vilnius, México — `onlyIn`) | ✅ | — | — | — | — | — | ✅ | — | — | — | — | ✅ | — | — | — | — | 3 |

@@ -59,6 +59,7 @@ import { Aurora } from './aurora';
 import { Birds, hasBirds } from './birds';
 import { StreetAnimals, hasAnimals } from './animals';
 import { SnowPlay } from './snowplay';
+import { buildNuukWinter, type NuukWinterInfo } from './nuukwinter';
 import { PaintWall } from './paintwall';
 
 /** Jewels given by each landmark jewel (ex-líbris): triple (Telmo, 2026-11-29). */
@@ -221,6 +222,7 @@ let aurora: Aurora | null = null; // northern lights — Reiquiavique only (auro
 let birds: Birds | null = null; // pássaros no céu (birds.ts)
 let animals: StreetAnimals | null = null; // animais de rua por cidade (animals.ts)
 let snowPlay: SnowPlay | null = null; // snow field with children — Nuuk only (snowplay.ts)
+let nuukWinter: NuukWinterInfo | null = null; // snow on roofs, roadsides, open ground — Nuuk only (nuukwinter.ts)
 let paintWall: PaintWall | null = null; // mural wall with paint buckets — every city but the Moon (paintwall.ts)
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
@@ -885,6 +887,7 @@ function addCityExtras(): Car {
     animals = new StreetAnimals(scene, world.obstacles, world, city.name, city.seed, {
       anchor: lm?.spots?.trevi ?? lm?.spots?.main ?? null,
       rodeo: city.kind === 'usa' ? concert.interior : null,
+      ctx: gameCtx, // Paris: petting the little dog
     });
     world.interactables.push(...animals.things);
   }
@@ -896,6 +899,8 @@ function addCityExtras(): Car {
       if (gi >= 0) world.obstacles.splice(gi, 1);
     }
   }
+  // Nuuk coberta de neve (nuukwinter.ts): telhados, bermas, montinhos, pinheiros — last decoration, before the coins
+  nuukWinter = city.name === 'Nuuk' ? buildNuukWinter(scene, world, mulberry32(city.seed * 131 + 37)) : null;
   if (!save.visited.includes(city.name)) save.visited.push(city.name);
   return c;
 }
@@ -2175,6 +2180,7 @@ function tick(time: number): void {
         birds: birds?.debug() ?? null,
         animals: animals?.debug() ?? null,
         snow: snowPlay?.debug() ?? null,
+        winter: nuukWinter,
         paint: paintWall?.debug() ?? null,
         landmarks: landmarksDebug(),
         wear: save.wear,

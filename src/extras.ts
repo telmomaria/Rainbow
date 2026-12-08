@@ -167,7 +167,7 @@ export class Extras {
     world.interactables.push(...this.jewelPlaces.things);
     const { host } = this;
     this.folk = new FolkTown(
-      { scene, game: ctx, player: host.player, obstacles: world.obstacles, hour: host.hour, daylight: host.daylight, free: host.free, stopTraffic: host.stopTraffic },
+      { scene, game: ctx, player: host.player, obstacles: world.obstacles, hour: host.hour, daylight: host.daylight, free: host.free, stopTraffic: host.stopTraffic, room: world },
       seed,
       ctx.level(),
       ctx.city(),

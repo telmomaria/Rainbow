@@ -3,7 +3,7 @@ import { AIRPORT_ZONE } from './airport';
 import { tone } from './audio';
 import { inNoSpawn } from './spawn';
 import { ball, box, buildFolk, cyl, mat, pick, HAIRS, PANTS, SHIRTS, SKINS, type Folk } from './venue';
-import { ROADS, SPAWN, onRoad, type Obstacle } from './world';
+import { ROADS, ROAD_ENDS, SPAWN, onRoad, type Obstacle } from './world';
 
 /**
  * Shared helpers for the small places added with the 2026-11-15 brief (bank, jeweller, services, workshops…):
@@ -247,6 +247,57 @@ export function parkSite(obstacles: Obstacle[], rng: () => number, hw: number, d
   const centred = { x: spot.x, z: spot.z, rot };
   const front = siteToWorld(centred, 0, depth / 2);
   return { x: front.x, z: front.z, rot };
+}
+
+/**
+ * Free plot in open grass for a LONG, thin stage (the 30 m running track): parkSite fits a circle round the whole
+ * stage, which needs a huge empty block; here the stage's own rectangle (x ∈ [-hw, hw], z ∈ [-depth, 0]) is tried
+ * in the 4 directions, ≥ roadGap from every road edge, with walking room round it. `ignore` = obstacles that may be
+ * cleared afterwards (placeholder buildings): they are treated as absent. Null if nothing fits.
+ */
+export function parkRectSite(
+  obstacles: Obstacle[],
+  rng: () => number,
+  hw: number,
+  depth: number,
+  opts: SpotOpts & { ignore?: Set<Obstacle>; accept?: (s: Site) => boolean } = {},
+): Site | null {
+  const { minD = 28, maxD = 140, roadGap = 7, ignore, accept } = opts;
+  const half = ROADS.width / 2;
+  const roads: Obstacle[] = [
+    ...ROADS.xs.map((x) => ({ minX: x - half - roadGap, maxX: x + half + roadGap, minZ: -999, maxZ: 999 })),
+    ...ROADS.zs.map((z) => ({ minX: -999, maxX: 999, minZ: z - half - roadGap, maxZ: z + half + roadGap })),
+  ];
+  const solids = ignore ? obstacles.filter((o) => !ignore.has(o)) : obstacles;
+  for (const room of ROOM_STEPS) {
+    const pool: Site[] = [];
+    for (let x = -ROADS.extent + 14; x <= ROADS.extent - 14; x += 2.5) {
+      for (let z = -ROADS.extent + 14; z <= ROADS.extent - 14; z += 2.5) {
+        for (let k = 0; k < 4; k++) {
+          const s = { x, z, rot: (k * Math.PI) / 2 };
+          const body = siteBox(s, -hw, hw, -depth, 0);
+          if (Math.max(Math.abs(body.minX), Math.abs(body.maxX), Math.abs(body.minZ), Math.abs(body.maxZ)) > ROADS.extent - 12) continue;
+          if (body.maxZ > ROAD_ENDS.zMax - 12) continue; // never on the Rio beach / promenade
+          const c = siteToWorld(s, 0, -depth / 2);
+          const d = Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z);
+          if (d < minD || d > maxD) continue;
+          if (overlaps(body, AIRPORT_ZONE, 3) || roads.some((r) => overlaps(body, r))) continue;
+          if (solids.some((o) => overlaps(body, o, isPost(o) ? Math.min(room, 1) : room))) continue;
+          if (onReservedGround(obstacles, body)) continue;
+          let blocked = false;
+          for (let t = 0; t <= 1 && !blocked; t += 0.25) {
+            for (const lx of [-hw, 0, hw]) {
+              const p = siteToWorld(s, lx, -depth * t);
+              if (inNoSpawn(p.x, p.z, 1.5)) blocked = true;
+            }
+          }
+          if (!blocked && (!accept || accept(s))) pool.push(s);
+        }
+      }
+    }
+    if (pool.length) return pool[Math.floor(rng() * pool.length)];
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------ kiosk */

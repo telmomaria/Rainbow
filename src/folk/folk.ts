@@ -3,7 +3,7 @@ import { tone } from '../audio';
 import type { Character } from '../character';
 import type { GameCtx } from '../gamectx';
 import { receivers } from '../gifts';
-import { Flyers, coinMesh, parkSite, roadsideSite, siteBox, siteGroup, siteHeading, siteToWorld, type Site } from '../places';
+import { Flyers, coinMesh, parkRectSite, parkSite, roadsideSite, siteBox, siteGroup, siteHeading, siteToWorld, type Site } from '../places';
 import { mulberry32, type Interactable, type Obstacle } from '../world';
 import type { FolkActor, FolkCtx, FolkDef, FolkGroup } from './types';
 
@@ -28,6 +28,8 @@ export interface FolkHost {
   daylight(): number;
   free(): boolean;
   stopTraffic(at: THREE.Vector3, radius: number, seconds: number): void;
+  /** Placeholder buildings + how to clear them (a long 'green' stage that fits nowhere may take their place). */
+  room?: { buildings: Set<Obstacle>; clearArea(area: Obstacle, margin: number): void };
 }
 
 /** Which characters live in the city of this level. `?folk=a,b` (or `?folk=all`) overrides it, for testing. */
@@ -109,14 +111,33 @@ export class FolkTown {
   private findSite(def: FolkDef, rng: () => number): Site | null {
     for (let attempt = 0; attempt < 48; attempt++) {
       const site = this.pickSite(def, rng);
-      if (!site) return null;
+      if (!site) break;
       const px = this.host.game.player.x;
       const pz = this.host.game.player.z;
       if (Math.hypot(site.x - px, site.z - pz) < FolkTown.FOLK_MIN_DIST) continue;
       if (this.placed.some((p) => Math.hypot(p.site.x - site.x, p.site.z - site.z) < FolkTown.FOLK_MIN_DIST)) continue;
       return site;
     }
-    return null;
+    // only long, thin stages (the running track): the others keep their old behaviour
+    return def.where === 'green' && !def.edge && def.depth >= 20 ? this.findLongSite(def, rng) : null;
+  }
+
+  /**
+   * Fallback for a long, thin 'green' stage (the 30 m running track) when no free circle is big enough: try the
+   * stage's own rectangle; if the city is still too full, placeholder buildings in the way are taken down.
+   */
+  private findLongSite(def: FolkDef, rng: () => number): Site | null {
+    const { obstacles, room } = this.host;
+    const px = this.host.game.player.x;
+    const pz = this.host.game.player.z;
+    const accept = (s: Site): boolean =>
+      Math.hypot(s.x - px, s.z - pz) >= FolkTown.FOLK_MIN_DIST &&
+      !this.placed.some((p) => Math.hypot(p.site.x - s.x, p.site.z - s.z) < FolkTown.FOLK_MIN_DIST);
+    const site = parkRectSite(obstacles, rng, def.hw, def.depth, { roadGap: 7, accept });
+    if (site || !room) return site;
+    const cleared = parkRectSite(obstacles, rng, def.hw, def.depth, { roadGap: 7, accept, ignore: room.buildings });
+    if (cleared) room.clearArea(siteBox(cleared, -def.hw, def.hw, -def.depth, 0), 3);
+    return cleared;
   }
 
   private pickSite(def: FolkDef, rng: () => number): Site | null {

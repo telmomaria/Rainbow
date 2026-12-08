@@ -19,6 +19,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AIRPORT_ZONE, onRunway } from './airport';
 import { tone } from './audio';
+import { feel } from './bus';
+import type { GameCtx } from './gamectx';
 import { meow } from './cattree';
 import { onReservedGround, openSpot } from './places';
 import { inNoSpawn, isFree, randomFreeSpot } from './spawn';
@@ -49,6 +51,30 @@ const WATER = new THREE.MeshStandardMaterial({ color: 0x4aa8e0, transparent: tru
 const RIPPLE = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false });
 const RIPPLE_GEO = new THREE.RingGeometry(0.16, 0.22, 16).rotateX(-Math.PI / 2);
 const LEASH = new THREE.LineBasicMaterial({ color: 0xd6336c });
+/** A pink heart (canvas texture, made once): rises from the dog while she pets it (Paris). */
+let HEART: THREE.SpriteMaterial | null = null;
+function heartMat(): THREE.SpriteMaterial {
+  if (HEART) return HEART;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ff4d8d';
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(32, 56);
+  g.bezierCurveTo(4, 36, 4, 10, 20, 10);
+  g.bezierCurveTo(28, 10, 32, 16, 32, 22);
+  g.bezierCurveTo(32, 16, 36, 10, 44, 10);
+  g.bezierCurveTo(60, 10, 60, 36, 32, 56);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  HEART = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+  return HEART;
+}
 
 type V3 = [number, number, number];
 const _m = new THREE.Matrix4();
@@ -489,6 +515,8 @@ interface ZooOpts {
   anchor?: { x: number; z: number } | null;
   /** USA: the rodeo arena (concert.interior). */
   rodeo?: Obstacle | null;
+  /** The game (Paris: she pets the little dog — hold, her arms, the narrator, mood). */
+  ctx?: GameCtx;
 }
 
 type CityBuild = (z: StreetAnimals) => void;
@@ -503,7 +531,7 @@ const CITY_ANIMALS: Record<string, CityBuild> = {
     z.squirrelTree(0x8f8f94, 0xe9e9ea);
     z.duckPond();
   },
-  Paris: (z) => z.walker('cãozinho-e-dona', dogRig('paris', { fur: 0xffffff, fur2: 0xf3f0ea, ear: 0xf1e4d4, fluffy: true, bow: 0xff5c9a }), { size: 0.75, bark: () => SOUND.bark(1.5), owner: 'lady' }),
+  Paris: (z) => z.walker('cãozinho-e-dona', dogRig('paris', { fur: 0xffffff, fur2: 0xf3f0ea, ear: 0xf1e4d4, fluffy: true, bow: 0xff5c9a }), { size: 0.75, bark: () => SOUND.bark(1.5), owner: 'lady', pet: true }),
   Varsóvia: (z) => {
     z.storkNest();
     z.duckPond();
@@ -550,6 +578,8 @@ export class StreetAnimals {
   private readonly group = new THREE.Group();
   private readonly rng: () => number;
   private readonly failed: string[] = [];
+  /** Undo anything half-done when the city changes (Paris: petting the dog holds her). */
+  private readonly cleanups: (() => void)[] = [];
   private readonly onPoke = (e: Event): void => {
     const kind = (e as CustomEvent<{ kind?: string } | undefined>).detail?.kind;
     for (const b of this.beasts) if (!kind || b.kind.includes(kind)) b.poke();
@@ -681,7 +711,7 @@ export class StreetAnimals {
 
   /* ---------------------------------------------------------------- walkers (dogs, with or without an owner) */
 
-  walker(kind: string, dog: THREE.Group, o: { size: number; bark: () => void; owner?: 'man' | 'lady'; speed?: number }): void {
+  walker(kind: string, dog: THREE.Group, o: { size: number; bark: () => void; owner?: 'man' | 'lady'; speed?: number; pet?: boolean }): void {
     const home = this.find(1.5);
     if (!home) return void this.failed.push(kind);
     const rng = this.rng;
@@ -731,6 +761,171 @@ export class StreetAnimals {
       }
       return null;
     };
+    /* -- Paris: she pets the little dog (click / tap it, or Enter next to it) — Telmo 2026-12-08 --
+     * She steps up to ~0.85 m from it (on her side, away from the owner), crouches and strokes its head; the dog wags
+     * fast, lifts its head into her hand, hops and hearts rise; the owner turns her head and waves. ~2.6 s, then she
+     * stands up and the two walk on. First time in the city: the narrator + mood. Everything held with ctx.hold(). */
+    const ctx = o.pet && owner ? this.opts.ctx : undefined;
+    const PET_D = 0.85;
+    const PET_LEN = 2.6; // crouched, petting (s)
+    let petT = -1; // time since she started (−1 = not petting)
+    let walkT = 0; // how long her step up to the dog takes
+    let petCool = 0;
+    let walkOn = false; // after the pets: they walk on even though she is still near
+    let petHop = false;
+    let petBark = 0;
+    let nextHeart = 0;
+    const petFrom = new THREE.Vector3();
+    const petAt = new THREE.Vector3();
+    const armLz = owner ? owner.armL.rotation.z : 0;
+    let pose: { body: THREE.Object3D; arms: THREE.Object3D[]; pos: THREE.Vector3; rot: THREE.Euler; armRot: THREE.Euler[] } | null = null;
+    const hearts: { s: THREE.Sprite; t: number; vx: number }[] = [];
+    if (ctx) {
+      for (let i = 0; i < 5; i++) {
+        const s = new THREE.Sprite(heartMat());
+        s.visible = false;
+        this.group.add(s);
+        hearts.push({ s, t: 1, vx: 0 });
+      }
+    }
+    const unpose = (): void => {
+      if (!pose) return;
+      pose.body.position.copy(pose.pos);
+      pose.body.rotation.copy(pose.rot);
+      pose.arms.forEach((a, i) => a.rotation.copy(pose!.armRot[i]));
+      pose = null;
+    };
+    const endPet = (): void => {
+      unpose();
+      if (owner) owner.armL.rotation.z = armLz;
+      petT = -1;
+      petCool = 1;
+      walkOn = true; // the dog and the lady walk on
+      target = null;
+      wait = 0; // (no pause: a pause turns the lady to her and swings the dog round)
+      ctx?.walkAnim(0);
+      ctx?.hold(false);
+    };
+    if (ctx) this.cleanups.push(() => petT >= 0 && endPet());
+    const startPet = (): boolean => {
+      if (!ctx || !owner || petT >= 0 || petCool > 0 || ctx.isPaused() || ctx.isDriving()) return false;
+      const her = ctx.player;
+      const ow = owner.group.position;
+      // a spot PET_D from the dog, free ground, not too near the owner. Beside it as seen from where she came (the
+      // camera is behind her): she and the dog side by side on screen, not the dog hidden behind her back.
+      const base = Math.atan2(her.x - dog.position.x, her.z - dog.position.z);
+      const side = Math.sin(base + Math.PI / 2) * (ow.x - dog.position.x) + Math.cos(base + Math.PI / 2) * (ow.z - dog.position.z) > 0 ? -1 : 1;
+      let found = false;
+      for (let i = 0; i < 24 && !found; i++) {
+        // the side away from the owner (±90°) first, then the other side, then all round
+        const a = base + side * (Math.PI / 2) * 0.8 + (((i % 2 ? 1 : -1) * Math.ceil(i / 2)) * TAU) / 24;
+        const x = dog.position.x + Math.sin(a) * PET_D;
+        const z = dog.position.z + Math.cos(a) * PET_D;
+        if (Math.hypot(x - ow.x, z - ow.z) < 1.35 || !isFree(x, z, 0.35, this.obstacles) || onRoad(x, z, 0.3)) continue;
+        petAt.set(x, 0, z);
+        found = true;
+      }
+      if (!found) {
+        if (flat(dog.position, her) > 1.4) return false;
+        petAt.set(her.x, 0, her.z); // no room round it: she pets it from where she is
+      }
+      ctx.hold(true);
+      petFrom.set(her.x, 0, her.z);
+      walkT = Math.max(0.12, flat(petFrom, petAt) / 2.4);
+      petT = 0;
+      petHop = false;
+      petBark = 0;
+      nextHeart = 0;
+      walkOn = false;
+      target = null;
+      wag = 2.5;
+      const key = `pet:${this.city}`;
+      if (ctx.flag(key) <= 0) {
+        ctx.setFlag(key, 1);
+        feel('play'); // mood +1, the first time in the city
+        ctx.say([ctx.isBoy() ? 'Que cão tão fofinho! Ele gosta de ti.' : 'Que cão tão fofinho!']);
+      }
+      return true;
+    };
+    /** Her step up to the dog, the sounds and the hearts (before the dog's own animation). */
+    const petStep = (dt: number): void => {
+      if (!ctx) return;
+      petT += dt;
+      if (petT < walkT) {
+        const k = petT / walkT;
+        const x = THREE.MathUtils.lerp(petFrom.x, petAt.x, k);
+        const z = THREE.MathUtils.lerp(petFrom.z, petAt.z, k);
+        ctx.player.set(x, this.gy(x, z), z);
+        ctx.walkAnim(2.4, dog.position.x, dog.position.z);
+        return;
+      }
+      const p = petT - walkT; // time crouched
+      if (ctx.player.x !== petAt.x || ctx.player.z !== petAt.z) {
+        ctx.player.set(petAt.x, this.gy(petAt.x, petAt.z), petAt.z);
+        ctx.walkAnim(0, dog.position.x, dog.position.z); // stop, facing the dog
+      }
+      if (petBark === 0 && p > 0.35) {
+        petBark = 1;
+        o.bark();
+        tone(880, 0.14, 0.07, 'square', 0.035); // a happy little yip
+      }
+      if (petBark === 1 && p > 1.5) {
+        petBark = 2;
+        tone(760, 0, 0.06, 'square', 0.035);
+        tone(980, 0.09, 0.08, 'square', 0.035);
+        [784, 988, 1175].forEach((f, i) => tone(f, 0.2 + i * 0.07, 0.12, 'sine', 0.025)); // a soft happy chime
+      }
+      if (!petHop && p > 1.1) {
+        petHop = true;
+        hop = 0.001;
+      }
+      if (p > 0.45 && p < PET_LEN - 0.4 && p >= nextHeart) {
+        nextHeart = p + 0.42;
+        const h = hearts.find((x) => x.t >= 1);
+        if (h) {
+          n.head.getWorldPosition(_v);
+          h.s.position.set(_v.x + (Math.random() - 0.5) * 0.3, _v.y + 0.25, _v.z + (Math.random() - 0.5) * 0.3);
+          h.t = 0;
+          h.vx = (Math.random() - 0.5) * 0.3;
+          h.s.visible = true;
+        }
+      }
+      if (p >= PET_LEN) endPet();
+    };
+    /** Her crouch + stroking hand, the dog's happy head and tail, the owner's wave (after everything else). */
+    const petPose = (her: THREE.Vector3): void => {
+      if (!ctx || !owner) return;
+      const p = petT - walkT;
+      // the dog: head up into her hand, nuzzling; tail a blur
+      n.tail.rotation.y = Math.sin(t * 34) * 0.7;
+      if (p > 0) {
+        n.head.rotation.x = 0.5 + Math.sin(t * 7) * 0.1;
+        n.head.rotation.y = Math.sin(t * 5) * 0.15;
+      }
+      // the lady: looks at her, smiles, waves (first half)
+      owner.head.rotation.y = lookYaw(owner.group, her.x, her.z, 0.9);
+      owner.armL.rotation.z = p > 0 && p < 1.6 ? -2.5 + Math.sin(t * 9) * 0.4 : armLz;
+      // her: lean down and stroke its head (bipeds; the unicorn just stands with it)
+      const arms = ctx.herArms?.() ?? [];
+      if (!arms.length || !arms[0].parent) return;
+      if (pose && pose.arms[0] !== arms[0]) pose = null; // her model was rebuilt
+      if (!pose) {
+        const body = arms[0].parent;
+        pose = { body, arms: arms.slice(), pos: body.position.clone(), rot: body.rotation.clone(), armRot: arms.map((a) => a.rotation.clone()) };
+      }
+      const k = p <= 0 ? 0 : Math.min(1, p / 0.3, (PET_LEN - p) / 0.3);
+      const lean = -0.5 * k;
+      const HIP_Y = 0.75;
+      pose.body.rotation.set(pose.rot.x + lean, pose.rot.y, pose.rot.z);
+      // turn about the hips (not the feet) and sink a little: bent knees
+      pose.body.position.set(pose.pos.x, pose.pos.y + HIP_Y - 0.2 * k - HIP_Y * Math.cos(lean), pose.pos.z - HIP_Y * Math.sin(lean));
+      const stroke = Math.sin(p * 10);
+      arms.forEach((a, i) => {
+        const r = pose!.armRot[i];
+        if (i === 1) a.rotation.set(r.x + k * (0.75 + stroke * 0.12), r.y + k * stroke * 0.18, r.z * (1 - k * 0.8)); // right hand on its head
+        else a.rotation.set(r.x + k * 0.3, r.y, r.z * (1 - k * 0.3));
+      });
+    };
     const b: Beast = {
       kind,
       root: dog,
@@ -738,6 +933,16 @@ export class StreetAnimals {
       state: 'walk',
       update: (dt, her, paused) => {
         t += dt;
+        if (petCool > 0) petCool -= dt;
+        if (petT >= 0) petStep(dt);
+        for (const h of hearts) {
+          if (h.t >= 1) continue;
+          h.t = Math.min(1, h.t + dt / 1.2);
+          h.s.position.y += dt * 0.7;
+          h.s.position.x += h.vx * dt;
+          h.s.scale.setScalar(0.34 * Math.min(1, h.t * 5) * (1 - Math.max(0, h.t - 0.7) / 0.3));
+          if (h.t >= 1) h.s.visible = false;
+        }
         const d = flat(dog.position, her);
         if (!paused && d < NOTICE && !greeted) {
           greeted = true;
@@ -745,10 +950,13 @@ export class StreetAnimals {
           wait = 3;
           wag = 1.5;
         }
-        if (d > NOTICE + 3) greeted = false;
+        if (d > NOTICE + 3) {
+          greeted = false;
+          walkOn = false;
+        }
         let walking = false;
         if (!paused) {
-          if (greeted && d < NOTICE) wait = Math.max(wait, 0.6); // stays to look at her while she is near
+          if (greeted && d < NOTICE && !walkOn) wait = Math.max(wait, 0.6); // stays to look at her while she is near
           if (wait > 0) {
             wait -= dt;
             turnTo(lead, her.x - lead.position.x, her.z - lead.position.z, d < NOTICE ? dt * 4 : 0);
@@ -825,6 +1033,10 @@ export class StreetAnimals {
         dog.position.y = this.gy(dog.position.x, dog.position.z) + y;
         spot.set(dog.position.x, 0, dog.position.z);
         b.state = walking ? 'walk' : greeted ? 'looking' : 'sniff';
+        if (petT >= 0) {
+          petPose(her);
+          b.state = 'pet';
+        }
       },
       poke: () => {
         o.bark();
@@ -836,7 +1048,21 @@ export class StreetAnimals {
         target = null;
       },
     };
-    this.add(b, 1.5, 0.9);
+    if (ctx) {
+      // pets only when she asks for it (click / tap on the dog, or Enter next to it): not just by walking past.
+      // radius > PERSON_CLEAR + ARRIVE_DIST (main.ts: where a click walks her to) so arriving starts it; keepClear < PET_D.
+      this.beasts.push(b);
+      this.things.push({
+        object: dog,
+        position: spot,
+        radius: 2.6, // she stops PERSON_CLEAR (1.7) + up to ARRIVE_DIST (0.6) short of it, and it may shift a little
+        requiresClick: true,
+        keepClear: 0.7,
+        interact: () => {
+          if (!startPet() && petT < 0 && petCool <= 0) b.poke();
+        },
+      });
+    } else this.add(b, 1.5, 0.9);
     if (owner) {
       const ow = owner;
       this.beasts.push({ kind: `${kind}:dono`, root: ow.group, spot: ow.group.position, state: 'walk', update() {}, poke() {} });
@@ -2114,6 +2340,7 @@ export class StreetAnimals {
   }
 
   dispose(): void {
+    for (const c of this.cleanups) c();
     window.removeEventListener('rainbow-animals-poke', this.onPoke);
     this.group.removeFromParent();
     this.group.traverse((o) => {

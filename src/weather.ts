@@ -424,6 +424,13 @@ const PUFFS = 6;
 const CLOUD_AREA = 130; // half-size of the square of sky (around the camera) clouds wrap in
 const RAIN_MAX = 1400;
 const SNOW_MAX = 1000;
+/**
+ * Cities where a few flakes fall now and then even without real snow (Nuuk, Telmo 2026-12-08: "mais neve").
+ * Share of the snow pool at the top of a gust; a slow cycle (~80 s) goes from a handful of flakes to this.
+ * Never while it rains or storms (the real weather wins).
+ */
+const FLURRIES: Record<string, number> = { Nuuk: 0.2 };
+const FLURRY_PERIOD = 80;
 const PART_HALF = 20; // half-size (x/z) of the particle box around the camera
 const PART_BELOW = 8;
 const PART_HEIGHT = 24;
@@ -1043,7 +1050,9 @@ export class Weather {
   }
 
   private updateSnow(dt: number, L: Look, camY: number, wx: number, wz: number): void {
-    const n = Math.round(L.snow * SNOW_MAX);
+    const fl = FLURRIES[this.cityName] ?? 0;
+    const gust = fl > 0 && L.rain < 0.05 ? fl * (0.2 + 0.8 * Math.max(0, Math.sin((this.time * Math.PI * 2) / FLURRY_PERIOD))) : 0;
+    const n = Math.round(Math.max(L.snow, gust) * SNOW_MAX);
     this.snowPts.geometry.setDrawRange(0, n);
     this.snowPts.visible = n > 0;
     if (n === 0) return;

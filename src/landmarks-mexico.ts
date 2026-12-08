@@ -4,6 +4,7 @@ import { AIRPORT_ZONE } from './airport';
 import { tone } from './audio';
 import type { GameCtx } from './gamectx';
 import type { towerClimb } from './landmarks';
+import { buildPinata } from './pinata';
 import { gemMesh, openSpot } from './places';
 import { inNoSpawn, isFree } from './spawn';
 import { buildFolk } from './venue';
@@ -27,6 +28,7 @@ import { onRoad, ROADS, SPAWN, type Interactable, type Obstacle, type World } fr
  *    nem dentro de obstáculos) — antes corriam num circuito fixo que parecia uma pista (Telmo, 2026-12-08). Ficam aqui
  *    (e não em src/folk/) porque se movem em grupo e não são sólidas. Quando ela chega perto param, viram-se para ela,
  *    saltam, acenam e riem-se; uns segundos depois voltam a brincar.
+ *  - Pinhata de 7 bicos pendurada numa trave (src/pinata.ts): 10 pancadas com o pau = parte-se e caem 10 moedas.
  *
  * Sem UI: nada de ícones, setas ou texto no mundo; feedback = som, movimento, luz e a voz da narradora.
  * Desempenho: cada construção é uma só malha com cores por vértice (mergeGeometries), materiais partilhados.
@@ -1352,7 +1354,14 @@ export function buildMexico(
     spots.tula = { x: tu.x, z: tu.z };
   } else (debug.failed = [...((debug.failed as string[]) ?? []), 'tula']);
 
-  // 4. children playing (open grass, not on any plot)
+  // 4. the pinata (open grass, off the plots; src/pinata.ts)
+  const pin = buildPinata(scene, obstacles, rng, ctx);
+  if (pin) {
+    things.push(...pin.things);
+    debug.pinata = pin.debug;
+  } else (debug.failed = [...((debug.failed as string[]) ?? []), 'pinata']);
+
+  // 5. children playing (open grass, not on any plot)
   const kids = buildChildren(scene, obstacles, rng, ctx);
   if (kids) {
     things.push(...kids.things);
@@ -1364,7 +1373,7 @@ export function buildMexico(
     if (i >= 0) obstacles.splice(i, 1);
   }
 
-  // 5. papel picado between the remaining buildings
+  // 6. papel picado between the remaining buildings
   const bunting = buildBunting(scene, world, obstacles);
   if (bunting) {
     let tt = 0;

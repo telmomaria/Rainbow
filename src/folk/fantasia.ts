@@ -651,23 +651,27 @@ class PlaneTrail {
  * slower than her) and whoever reaches the finish first breaks the ribbon. She wins = 5 coins (cool-down).
  */
 const RACE_START = -1.2;
-const RACE_FINISH = -14.4;
+const RACE_FINISH = -29.4; // 30 m track (Telmo 2026-12-08: double length)
+const TRACK_LEN = 30;
+const TRACK_MID = -(TRACK_LEN / 2) - 0.1;
 registerFolk({
   id: 'corredor',
   ref: 'I09',
   group: 'fantasia',
   hw: 2.6,
-  depth: 15.5,
+  depth: 30.5,
   where: 'green',
+  // Telmo 2026-12-08: no running track in these cities
+  notIn: ['Nuuk', 'Vilnius', 'Cidade do México'],
   build(ctx) {
     const g = ctx.root;
     // track: red-brown strip, lane lines, start line, finish arch with a ribbon
-    const track = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 15), mat(0xc0583a));
+    const track = new THREE.Mesh(new THREE.PlaneGeometry(4.2, TRACK_LEN), mat(0xc0583a));
     track.rotation.x = -Math.PI / 2;
-    track.position.set(0, 0.02, -7.6);
+    track.position.set(0, 0.02, TRACK_MID);
     track.receiveShadow = true;
     g.add(track);
-    for (const x of [-2.05, 0, 2.05]) box(g, mat(0xffffff), 0.07, 0.01, 15, x, 0.035, -7.6);
+    for (const x of [-2.05, 0, 2.05]) box(g, mat(0xffffff), 0.07, 0.01, TRACK_LEN, x, 0.035, TRACK_MID);
     box(g, mat(0xffffff), 4.2, 0.01, 0.18, 0, 0.04, RACE_START);
     // finish line: black and white squares
     for (let i = 0; i < 12; i++) {
@@ -821,7 +825,7 @@ registerFolk({
           }
         } else if (mode === 'back') {
           // walks back to the start
-          p.z = Math.min(HOME.z, p.z + 2.0 * dt);
+          p.z = Math.min(HOME.z, p.z + 2.8 * dt);
           stride += dt * 7;
           legs[0].rotation.x = Math.sin(stride) * 0.45;
           legs[1].rotation.x = -Math.sin(stride) * 0.45;
