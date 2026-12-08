@@ -1988,6 +1988,7 @@ function tick(time: number): void {
       save.jewels += jewels;
       hud.set('jewels', save.jewels + save.diamonds);
       refreshBag();
+      moonPlay?.machine.gotJewels(jewels); // the time machine counts the jewels picked up on the Moon (moon:got)
     }
     addCoins(got.value);
     extras.collected(got.kinds);
@@ -2430,7 +2431,7 @@ async function showEnding(): Promise<void> {
   clearTarget();
   input.releaseAll();
   for (;;) {
-    await showGameEnd(characterPortrait(save.character ?? 'princesa'));
+    await showGameEnd(characterPortrait(save.character ?? 'princesa'), save.character ?? 'princesa');
     pickedLevel = null;
     const { id, mode } = await chooseCharacter(save.character ?? undefined, mainPageOptions(true));
     applyCharacter(id);

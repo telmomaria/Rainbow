@@ -497,7 +497,7 @@ document.head.appendChild(endStyle);
  * "Parabéns! Chegaste ao fim!" and "Brevemente: Rainbow 2". There is no way back to the Moon:
  * one button, "Voltar ao início" (resolves → the caller opens the main page). Enter/Space also press it.
  */
-export function showGameEnd(portrait: string): Promise<void> {
+export function showGameEnd(portrait: string, characterId?: string): Promise<void> {
   const box = document.createElement('div');
   box.className = 'game-end';
   const colours = ['#ef4444', '#fb923c', '#facc15', '#22c55e', '#3b82f6', '#8b5cf6', '#ff5fa8', '#ffffff'];
@@ -522,6 +522,25 @@ export function showGameEnd(portrait: string): Promise<void> {
   [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.14, 0.32, 'triangle', 0.07));
   void speak(['Parabéns! Chegaste ao fim!', 'Brevemente: Rainbow 2!']);
 
+  // DEV ONLY (npm run dev on localhost): preview of the time-travel transition to the Season 2. `import.meta.env.DEV`
+  // is a build-time false in production, so this block and the timewarp chunk are dropped from the published game.
+  let devBusy = false;
+  if (import.meta.env.DEV && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+    const dev = document.createElement('button');
+    dev.textContent = '🌀 Ver transição (dev)';
+    dev.style.cssText =
+      'position:absolute;right:12px;bottom:12px;z-index:3;padding:6px 12px;font:700 13px/1 system-ui,sans-serif;' +
+      'background:rgba(255,255,255,.55);color:#5b21b6;box-shadow:none;border-radius:999px';
+    dev.addEventListener('click', () => {
+      if (devBusy) return;
+      devBusy = true;
+      void import('./timewarp')
+        .then((m) => m.playTimewarp(characterId ?? 'princesa'))
+        .finally(() => (devBusy = false));
+    });
+    box.appendChild(dev);
+  }
+
   return new Promise((resolve) => {
     const go = () => {
       window.removeEventListener('keydown', onKey, true);
@@ -530,6 +549,7 @@ export function showGameEnd(portrait: string): Promise<void> {
       resolve();
     };
     const onKey = (e: KeyboardEvent) => {
+      if (devBusy) return; // the dev transition preview handles its own keys
       // nothing reaches the game underneath; Enter/Space press the only button
       e.preventDefault();
       e.stopImmediatePropagation();

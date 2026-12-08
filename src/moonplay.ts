@@ -6,21 +6,41 @@ import { Fireworks, FIREWORK_COLORS } from './fireworks';
 import type { GameCtx } from './gamectx';
 import { gemMesh, mat } from './places';
 import { ALTAR, LANDER, moonHeight } from './moon';
+import { addNoSpawnZone } from './spawn';
 import type { Interactable, Obstacle } from './world';
 
 /**
  * What happens on the Moon (Telmo, 2026-11-19):
- *  - TimeMachine — the end of the game. Buried in the sand where the goal is (ALTAR); only its antenna light pokes
- *    out. When she comes near, the wind blows the sand away and the machine rises. It needs her jewels (what she
- *    brought + MOON_EXTRA_JEWELS) to work; then it takes her away… to "Rainbow 2".
+ *  - TimeMachine — the end of the game. Buried deep in the sand where the goal is (ALTAR), nothing showing, until she
+ *    has picked up MOON_NEED jewels on the Moon (flag `moon:got`; Telmo 2026-12-08). Each jewel picked up on the
+ *    Moon before that: the narrator says how many are still missing. With all of them the antenna pops out of the sand
+ *    blinking (+ a hint); only then, when she comes near, the wind blows the sand away and the machine rises; then it
+ *    takes her away… to "Rainbow 2".
  *  - LanderFood — touching her spaceship gives a space-food capsule = full energy (the only food on the Moon).
  *  - Comets — one every 5 minutes, aimed near her with a glowing warning ring; if it hits she lies dizzy for 1 minute.
  */
 
+/**
+ * Jewels she must pick up ON THE MOON (since she arrived) for the time machine to work (Telmo 2026-12-08). Counted in
+ * the flag `moon:got`, which only ever goes up (spending jewels never "un-picks" them). In `npm run dev` on localhost
+ * 2 are enough, so the end can be tested quickly; the published game needs MOON_EXTRA_JEWELS (10).
+ */
+export const MOON_NEED =
+  import.meta.env.DEV && typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+    ? 2
+    : MOON_EXTRA_JEWELS;
+/** With all the jewels, the machine wakes up (lights flash, rings whirl, hum) when she is this close… */
+const AWAKE_DIST = 13;
+/** …and takes her away when she reaches it (walking into it or touching it). */
+const ENTER_DIST = 4.6;
 const REVEAL_DIST = 14;
 const REVEAL_S = 5;
 /** How deep the machine sits while buried (its antenna bulb still shows above the sand). */
-const BURIED_Y = -3.6;
+const BURIED_Y = -2.8; // bulb 1.7 m up, ~0.5 m of mast above the 1.15 m mound (at -3.6 the bulb was inside the mound)
+/** How deep it sits while hidden (before she has the jewels): the antenna bulb is well under the sand too. */
+const HIDDEN_Y = -5.4;
+/** The antenna pops out of the sand in this many seconds. */
+const RISE_S = 1.6;
 
 /** Wind: filtered noise that swells and fades (no audio file). */
 function windSound(seconds: number): void {
@@ -112,7 +132,15 @@ export class TimeMachine {
   private readonly bulb: THREE.Mesh;
   private readonly flying: { mesh: THREE.Mesh; from: THREE.Vector3; t: number; delay: number }[] = [];
   private sand: SandBlow | null = null;
-  private state: 'buried' | 'revealing' | 'ready' | 'leaving' | 'done' = 'buried';
+  /**
+   * hidden = she does not have the jewels yet: nothing shows, coming near does nothing ·
+   * rising = the antenna pops out of the sand · buried = only the blinking antenna (+ a little mound) shows ·
+   * revealing = the wind blows the sand away · ready = the machine is up.
+   */
+  private state: 'hidden' | 'rising' | 'buried' | 'revealing' | 'ready' | 'leaving' | 'done' = 'hidden';
+  private readonly block: Obstacle;
+  private awake = 0;
+  private hummed = false;
   private t = 0;
   private time = 0;
   private sputter = 0;
@@ -223,7 +251,10 @@ export class TimeMachine {
     this.mound.receiveShadow = true;
     this.root.add(this.mound);
 
-    obstacles.push({ minX: ALTAR.x - 2.2, maxX: ALTAR.x + 2.2, minZ: ALTAR.z - 2.2, maxZ: ALTAR.z + 2.2, height: 0.5 });
+    this.block = { minX: ALTAR.x - 2.2, maxX: ALTAR.x + 2.2, minZ: ALTAR.z - 2.2, maxZ: ALTAR.z + 2.2, height: 0.5 };
+    obstacles.push(this.block);
+    // while hidden the box is moved away (nothing to bump into): keep coins from being born where it will rise
+    addNoSpawnZone({ minX: ALTAR.x - 4.5, maxX: ALTAR.x + 4.5, minZ: ALTAR.z - 4.5, maxZ: ALTAR.z + 4.5 });
     this.things.push({
       object: this.root,
       position: new THREE.Vector3(ALTAR.x, 0, ALTAR.z),
@@ -232,29 +263,94 @@ export class TimeMachine {
       interact: () => this.touch(),
     });
 
-    // the goal is fixed once, on her first arrival: what she brought + MOON_EXTRA_JEWELS (persists across reloads)
-    if (ctx.flag('moon:need') <= 0) ctx.setFlag('moon:need', offer() + MOON_EXTRA_JEWELS);
+    // old saves (before 2026-12-08) kept an absolute goal `moon:need` = what she brought + 10, fixed on her 1st arrival:
+    // spending jewels (or arriving through the city picker with many) left her stuck. Convert it once into "jewels
+    // picked up here" (what she has above what she brought) and drop it.
+    const oldNeed = ctx.flag('moon:need');
+    if (oldNeed > 0) {
+      const brought = Math.max(0, oldNeed - MOON_EXTRA_JEWELS);
+      ctx.setFlag('moon:got', Math.max(ctx.flag('moon:got'), offer() - brought, 0));
+      ctx.setFlag('moon:need', 0);
+    }
     if (ctx.flag('moon:done') > 0) this.state = 'done';
     else if (ctx.flag('moon:revealed') > 0) this.state = 'ready';
+    else if (ctx.flag('moon:antenna') > 0) this.state = 'buried';
+    // (if she already has them all but the antenna never rose, update() makes it rise — with its hint — right away)
     this.pose();
   }
 
-  /** Static pose for the current state (buried / up). */
+  /** Jewels picked up on the Moon so far (never goes down). */
+  private got(): number {
+    return this.ctx.flag('moon:got');
+  }
+
+  private missing(): number {
+    return MOON_NEED - this.got();
+  }
+
+  /** main.ts: she picked up n jewels on the Moon. Counts them and, while some are still missing, says how many. */
+  gotJewels(n: number): void {
+    if (n <= 0 || this.state === 'leaving' || this.state === 'done') return;
+    const before = this.missing();
+    this.ctx.setFlag('moon:got', this.got() + n);
+    const missing = this.missing();
+    // only while some are still missing (reaching the goal: the antenna's own line, in rise())
+    if (before > 0 && missing > 0) this.ctx.say([missing === 1 ? 'Falta só uma joia!' : `Faltam ${missing} joias!`]);
+  }
+
+  /** Static pose for the current state (hidden / buried / up). */
   private pose(): void {
-    const up = this.state !== 'buried';
-    this.machine.position.y = up ? 0 : BURIED_Y;
-    this.mound.visible = !up;
+    const hidden = this.state === 'hidden';
+    const low = this.state === 'buried' || this.state === 'rising';
+    this.machine.position.y = hidden ? HIDDEN_Y : low ? BURIED_Y : 0;
+    this.mound.visible = low;
     this.mound.scale.set(1, 0.32, 1);
+    // hidden: nothing to see, bump into or tap (taps ray-cast the root's children, even invisible ones)
+    if (hidden) {
+      this.root.remove(this.machine, this.mound);
+    } else {
+      if (!this.machine.parent) this.root.add(this.machine);
+      if (!this.mound.parent) this.root.add(this.mound);
+    }
+    this.setSolid(!hidden);
+  }
+
+  /** The obstacle box around the machine; moved far away while it is hidden (nothing to bump into). */
+  private setSolid(on: boolean): void {
+    const far = on ? 0 : 1e6;
+    this.block.minX = ALTAR.x - 2.2 + far;
+    this.block.maxX = ALTAR.x + 2.2 + far;
+    this.block.minZ = ALTAR.z - 2.2 + far;
+    this.block.maxZ = ALTAR.z + 2.2 + far;
+  }
+
+  /** She has all the jewels: the antenna pops out of the sand, blinking, and the narrator gives a hint. */
+  private rise(d: number): void {
+    this.state = 'rising';
+    this.t = 0;
+    this.pose();
+    this.mound.scale.set(0.01, 0.01, 0.01);
+    this.machine.position.y = HIDDEN_Y;
+    this.ctx.setFlag('moon:antenna', 1);
+    // a little "boing" as it pops out
+    [392, 523, 784].forEach((f, i) => tone(f, i * 0.09, 0.16, 'triangle', 0.06));
+    tone(1568, 0.35, 0.25, 'sine', 0.05);
+    this.ctx.say(
+      d < 22
+        ? ['Já tens as joias todas! Olha ali uma antena a piscar!']
+        : ['Já tens as joias todas! Procura uma antena a piscar!'],
+    );
   }
 
   private touch(): void {
-    if (this.state === 'buried' || this.state === 'revealing') {
+    if (this.state === 'hidden') return;
+    if (this.state === 'rising' || this.state === 'buried' || this.state === 'revealing') {
       this.touchedEarly = true;
       return;
     }
     if (this.state !== 'ready') return;
-    const total = this.offer();
-    const missing = this.ctx.flag('moon:need') - total;
+    const total = Math.max(this.offer(), this.got());
+    const missing = this.missing();
     if (missing > 0) {
       this.sputter = 1.2;
       tone(140, 0, 0.25, 'square', 0.05);
@@ -297,6 +393,22 @@ export class TimeMachine {
     // blinking antenna bulb (the clue in the sand)
     (this.bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.6 + Math.max(0, Math.sin(this.time * 4)) * 1.4;
 
+    // enough jewels picked up on the Moon (gotJewels): the antenna pops out of the sand
+    if (this.state === 'hidden' && this.missing() <= 0 && !this.ctx.isPaused()) this.rise(d);
+
+    if (this.state === 'rising') {
+      this.t += dt;
+      const k = Math.min(1, this.t / RISE_S);
+      const e = 1 - (1 - k) * (1 - k) * (1 - k); // pops up quickly, then settles
+      this.machine.position.y = HIDDEN_Y + (BURIED_Y - HIDDEN_Y) * e + Math.sin(k * Math.PI) * 0.25;
+      const m = Math.max(0.01, e);
+      this.mound.scale.set(m, 0.32 * m, m);
+      if (k >= 1) {
+        this.state = 'buried';
+        this.pose();
+      }
+    }
+
     if (this.state === 'buried' && d < REVEAL_DIST && !this.ctx.isPaused()) {
       this.state = 'revealing';
       this.t = 0;
@@ -316,26 +428,42 @@ export class TimeMachine {
         this.mound.visible = false;
         this.ctx.setFlag('moon:revealed', 1);
         [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle', 0.07));
-        this.ctx.say(['Uma máquina do tempo! Traz-lhe as joias.']);
-        if (this.touchedEarly && d < 4.6) this.touch();
+        this.ctx.say(['Uma máquina do tempo! Entra nela!']);
+        if (this.touchedEarly && d < ENTER_DIST) this.touch();
       }
     }
     if (this.sand && !this.sand.update(dt, this.state === 'revealing')) this.sand = null;
     if (d > 5) this.touchedEarly = false;
 
+    // up, with all the jewels, and she is coming: it wakes up (lights chase fast, rings whirl, a rising hum)…
+    const ready = this.state === 'ready' && this.missing() <= 0;
+    const near = ready && d < AWAKE_DIST;
+    this.awake = Math.max(0, Math.min(1, this.awake + (near ? dt / 1.2 : -dt / 2)));
+    if (near && !this.hummed) {
+      this.hummed = true;
+      [196, 247, 294, 392].forEach((f, i) => tone(f, i * 0.18, 0.5, 'sine', 0.05));
+      tone(784, 0.8, 0.6, 'triangle', 0.04);
+    }
+    if (!ready || d > AWAKE_DIST + 6) this.hummed = false;
+    // …and when she reaches it (walking into it or touching it) it takes her away
+    if (ready && d < ENTER_DIST && !this.ctx.isPaused()) this.leave(Math.max(this.offer(), this.got()));
+
     // clock hands run backwards (it is a time machine); faster when it works
-    const fast = this.state === 'leaving' ? 14 : this.state === 'done' ? 3 : 1;
+    const fast = this.state === 'leaving' ? 14 : this.state === 'done' ? 3 : 1 + this.awake * 5;
     this.hands[0].rotation.z += dt * 1.2 * fast;
     this.hands[1].rotation.z += dt * 0.1 * fast;
-    const spin = this.state === 'leaving' ? 1 + this.t * 3 : this.state === 'buried' ? 0 : 0.6;
+    const idle = this.state === 'ready' || this.state === 'revealing' || this.state === 'done' ? 0.6 : 0;
+    const spin = this.state === 'leaving' ? 1 + this.t * 3 : idle + this.awake * 3;
     this.rings.forEach((r, i) => {
       r.rotation.z += dt * spin * (i % 2 ? -1 : 1);
       r.rotation.x += dt * spin * 0.4;
+      (r.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 + this.awake * (0.6 + Math.sin(this.time * 10 + i * 2) * 0.4);
     });
+    const period = this.awake > 0.3 ? 2 : 8;
     this.lights.forEach((l, i) => {
-      const on = this.state === 'leaving' || Math.floor(this.time * 3 + i) % 8 === i % 8 || this.state === 'done';
+      const on = this.state === 'leaving' || this.state === 'done' || Math.floor(this.time * (3 + this.awake * 9) + i) % period === i % period;
       const flicker = this.sputter > 0 ? (Math.random() < 0.5 ? 0 : 1) : 1;
-      (l.material as THREE.MeshStandardMaterial).emissiveIntensity = (on ? 1.4 : 0.2) * flicker;
+      (l.material as THREE.MeshStandardMaterial).emissiveIntensity = (on ? 1.4 + this.awake : 0.2) * flicker;
     });
     if (this.sputter > 0) this.sputter -= dt;
 
@@ -390,7 +518,15 @@ export class TimeMachine {
   }
 
   debug(): Record<string, unknown> {
-    return { state: this.state, need: this.ctx.flag('moon:need'), have: this.offer() };
+    return {
+      state: this.state,
+      need: MOON_NEED,
+      got: this.got(),
+      have: this.offer(),
+      awake: +this.awake.toFixed(2),
+      shown: !!this.machine.parent,
+      bulbY: +(this.bulb.getWorldPosition(new THREE.Vector3()).y - this.groundY).toFixed(2),
+    };
   }
 
   dispose(): void {

@@ -14,8 +14,12 @@ const LAYOUT = MOON_HALF / 90;
 const RADIUS_K = 0.8;
 /** Lander / "Casa" point (LUA2: the home button brings her back here). */
 export const LANDER = { x: -8, z: -6, h: -Math.PI / 2 } as const;
-/** Altar centre (the buried time machine). Kept where it was: still ≥25 m inside the smaller border. */
-export const ALTAR = { x: 35, z: 5 } as const;
+/**
+ * Altar centre (the buried time machine). Telmo 2026-12-08: was (35, 5), only 28 m in front of where she lands
+ * (SPAWN 7,7, facing +X); now ~35 m from it, ~51 m from the lander, 18 m inside the border, clear of the craters
+ * and hills (nearest crater rim ~11 m, nearest hill edge ~3 m) and ~85 m from the Apollo 11 site.
+ */
+export const ALTAR = { x: 42, z: 4 } as const;
 /**
  * Apollo 11 site (src/apollo.ts): the Eagle, the flag, footprints and Neil Armstrong + Buzz Aldrin. Flat, no boulders.
  * Telmo 2026-12-08: far from her lander, so she has to hop ~10 s to meet them (was x -20, z -1). ~38 m from the lander,
@@ -95,6 +99,28 @@ function moonRng(seed: number): () => number {
  * where she places her diamonds to finish the game. No martians (removed 2026-12-07, Telmo).
  */
 export function moonHeight(x: number, z: number): number {
+  let h = rawHeight(x, z);
+  // flatten landing pad + altar plaza
+  if (Math.hypot(x, z) < 10) h *= Math.hypot(x, z) / 10;
+  if (Math.hypot(x - ALTAR.x, z - ALTAR.z) < 8) {
+    // levelled at the ground's own height there (levelling it to 0 dug a pit: the ground is ~4.5 m up at the altar)
+    const t = Math.hypot(x - ALTAR.x, z - ALTAR.z) / 8;
+    h = ALTAR_Y + (h - ALTAR_Y) * t * t;
+  }
+  if (Math.hypot(x - LANDER.x, z - LANDER.z) < 6) {
+    const t = Math.hypot(x - LANDER.x, z - LANDER.z) / 6;
+    h *= t * t;
+  }
+  // Apollo 11 site: a flat plain for the Eagle's feet, the flag and the footprints
+  if (Math.hypot(x - APOLLO.x, z - APOLLO.z) < APOLLO.r) {
+    const t = Math.hypot(x - APOLLO.x, z - APOLLO.z) / APOLLO.r;
+    h *= t * t;
+  }
+  return h;
+}
+
+/** Rolling ground + hills + craters (before the pads are levelled). */
+function rawHeight(x: number, z: number): number {
   // rolling regolito — a few octaves so the ground is never a flat sheet
   let h =
     Math.sin(x * 0.032) * 2.4 +
@@ -125,23 +151,10 @@ export function moonHeight(x: number, z: number): number {
     }
   }
 
-  // flatten landing pad + altar plaza
-  if (Math.hypot(x, z) < 10) h *= Math.hypot(x, z) / 10;
-  if (Math.hypot(x - ALTAR.x, z - ALTAR.z) < 8) {
-    const t = Math.hypot(x - ALTAR.x, z - ALTAR.z) / 8;
-    h *= t * t;
-  }
-  if (Math.hypot(x - LANDER.x, z - LANDER.z) < 6) {
-    const t = Math.hypot(x - LANDER.x, z - LANDER.z) / 6;
-    h *= t * t;
-  }
-  // Apollo 11 site: a flat plain for the Eagle's feet, the flag and the footprints
-  if (Math.hypot(x - APOLLO.x, z - APOLLO.z) < APOLLO.r) {
-    const t = Math.hypot(x - APOLLO.x, z - APOLLO.z) / APOLLO.r;
-    h *= t * t;
-  }
   return h;
 }
+/** Ground height of the altar plaza (the time machine sits on it). */
+const ALTAR_Y = rawHeight(ALTAR.x, ALTAR.z);
 
 /** True inside a deep crater bowl (LUA6: martians stay out). */
 export function inDeepCrater(x: number, z: number): boolean {
