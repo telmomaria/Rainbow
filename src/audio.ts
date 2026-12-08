@@ -46,6 +46,8 @@ if ('speechSynthesis' in window) {
 const PRONOUNCE: [RegExp, string][] = [
   // "ex-líbris" diz-se [eiks-líbris]: "eiks" (k explícito, sem hífen) evita o "ex" lido como [ɐjʃ]/[ɛʃ].
   [/\bex[\s-]?l[ií]bris\b/gi, 'eiks líbris'],
+  // "Juntaste" diz-se [juntáste] (tónica no "tas"); o $1 guarda o J/j tal como estava.
+  [/\b(j)untaste\b/gi, '$1untáste'],
 ];
 
 /** O texto tal como deve ser dito pela voz (aplica a tabela PRONOUNCE). */
