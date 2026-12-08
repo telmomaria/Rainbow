@@ -13,7 +13,7 @@ export interface City {
   buildings: number[];
   /**
    * The two last levels are special: 'usa' has no flights out (a rocket leaves from Cabo Canaveral),
-   * 'moon' is the last level (craters, coins, martians and the place for the diamonds).
+   * 'moon' is the last level (craters, coins, comets and the place for the diamonds).
    */
   kind?: 'usa' | 'moon';
   /** How the narrator names it as a destination ("…para os Estados Unidos"). Default: the name. */

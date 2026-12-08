@@ -34,7 +34,7 @@ Aplicar no Session End Protocol.
   - ⬜ Serviços pagos: cabeleireiro (escolher penteado), sapatos, roupa, acessórios, massagem, SPA
   - ⬜ Escadas em edifícios onde os monstros não sobem · gatinho na árvore com escada (o unicórnio voa) · palco para cantar e ganhar moedas
   - ✅ Cidades com ex-líbris (2026-11-17): Porto Clérigos · Roma Trevi · Londres relógio+roda · Paris torre · Varsóvia×6 · Pequim muralha (~128 m, 7 torres) · Tóquio templo · Rio teleférico · Moscovo São Basílio · EUA×4. **2026-11-28/29:** México, Madrid, Vilnius, Nuuk e Reiquiavique feitos — todas as cidades têm ex-líbris, joia em cada atração (vale 3). Área a dobrar: por confirmar (Lua / Nuuk / não). Traçados de rua ainda partilhados
-  - 🔄 **Final do jogo (código existe):** Nuuk → EUA (Estátua, Ponte, Parque Arco-Íris, Hotel das Fontes; foguetão Cabo Canaveral) → Lua (altar + joias). Joias: as que tem + 10 (2026-11-19). Área a dobrar: ignorada. Morada/arranque: cancelada
+  - 🔄 **Final do jogo (código existe):** Nuuk → EUA (Estátua, Ponte, Niagara Falls, Hotel das Fontes; foguetão Cabo Canaveral) → Lua (altar + joias). Joias: as que tem + 10 (2026-11-19). Área a dobrar: ignorada. Morada/arranque: cancelada
   - ⬜ Casa mais alta e maior, vista também com a câmara normal (não só de cima)
 - ✅ Seleção de personagem: 12 originais (Emma · Estrela · Bia, Valentina, Inês · Zuca · Íris · Maria · Clara · Tomás · Vega · Alice)
 - 🔄 Personagens-NPC com perguntas — 227 perguntas (2026-11-19: ~65 por disciplina + 2–3 por cidade; polícia de Londres com 8 em inglês), voz, 3 opções; errar → volta em ~3 min sem revelar; falta voz pt-PT garantida

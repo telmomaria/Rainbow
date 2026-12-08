@@ -38,10 +38,18 @@ usam o `usa.ts`).
 | Cidade | Ex-líbris | O que acontece ao tocar | Sobe / usa | Joia (flag) |
 |---|---|---|---|---|
 | Porto | Torre dos Clérigos (igreja + torre + cúpula, escadas à volta) | sobe as escadas (`towerClimb`), vista a partir do varandim | ✅ sobe | ✅ `gem:Porto:clerigos` (no topo) |
+| Porto | Ponte D. Luís I sobre o Douro (arco de ferro, 2 tabuleiros, metro em cima; Gaia com armazéns e rabelos; `landmarks-porto.ts`) | atravessa-se a pé pelo tabuleiro de baixo (rampa); meio da ponte = rabelo passa por baixo + narradora | ✅ atravessa-se | ✅ `gem:Porto:ponte` (cais de Gaia) |
+| Porto | Igreja do Carmo (fachada barroca + parede de azulejos azuis e brancos; `landmarks-porto.ts`) | chegar à porta = sinos + narradora | — | ✅ `gem:Porto:carmo` |
+| Porto | Casa da Música (poliedro branco, praça ondulada; Sala Suggia com órgão, orquestra de 21 + maestro e público; `landmarks-porto.ts` + `casadamusica-score.ts`) | entra-se pela porta; concerto ao vivo de música clássica em ciclo pelo relógio (Mozart Eine kleine Nachtmusik → Vivaldi Primavera → Beethoven Ode à Alegria, notas do Mutopia; ~193 s); nítida dentro, abafada fora; 1.ª vez "É a Casa da Música!…" | — (entra-se) | ✅ `gem:Porto:casadamusica` (átrio) |
 | Roma | Fonte de Trevi (fachada, cascata, cavalos, jatos) | paga 1 moeda = "Faz um desejo!"; sem moedas avisa | — (usa: desejo) | ✅ `trevi` |
-| Paris | Torre de ferro (estilo Eiffel, ~26 m) | narradora "A torre de ferro!"; passa-se por baixo dos arcos | — | ✅ `torre` |
+| Roma | Coliseu (elipse de arcos, ático em ruína atrás-esquerda; `landmarks-roma.ts`) | entra-se a pé pelos túneis (frente/trás); no meio da arena = público aplaude + pombos voam + narradora; à porta "Entra pelo arco!" | — (entra-se) | ✅ `gem:Roma:coliseu` (arena) |
+| Roma | Escadaria de Espanha + igreja de 2 torres + obelisco; Barcaça em baixo (`landmarks-roma.ts`) | clique/Enter nos degraus = sobe (`towerClimb`), vista sobre a praça; borda da Barcaça = jatos sobem | ✅ sobe | ✅ `gem:Roma:escadaria` (terraço) |
+| Paris | Torre Eiffel (~26 m) | narradora "É a Torre Eiffel!"; passa-se por baixo dos arcos | — | ✅ `torre` |
+| Paris | Arco do Triunfo (praça redonda, chama por baixo; `landmarks-paris.ts`) | passar por baixo = chama aviva + fanfarra + "É o Arco do Triunfo!" | — (passa-se) | ✅ `gem:Paris:arco` |
+| Paris | Gioconda (quadro de Leonardo da Vinci num pavilhão com pirâmide de vidro; `landmarks-paris.ts`) | chegar ao cordão = luz acende + "É a Gioconda, pintada por Leonardo da Vinci!" | — (entra-se) | ✅ `gem:Paris:gioconda` |
+| Paris | Palácio de Versailles (fachada em U, portão dourado, jardins à francesa, fonte; `landmarks-paris.ts`) | chegar ao portão = abre + repuxos + "É o Palácio de Versailles!" | — (entra-se nos jardins) | ✅ `gem:Paris:versailles` |
 | Londres | Torre do Relógio | dá as horas (badaladas = hora, máx. 8) | — | ✅ `relogio` |
-| Londres | Roda gigante | dá uma volta completa na roda (grátis) | ✅ anda | ✅ `roda` |
+| Londres | London Eye | 1 moeda = uma volta completa (sem moedas a narradora avisa) | ✅ anda | ✅ `roda` |
 | Varsóvia | Barbacã (forte redondo) | "Que forte tão giro!" | — | ✅ `barbaca` |
 | Varsóvia | Palácio da Cultura | sobe (`towerClimb`) | ✅ sobe | ✅ `cultura` (no topo) |
 | Varsóvia | Catedral de São Miguel e São Floriano | sinos | — | ✅ `catedral` |
@@ -50,14 +58,15 @@ usam o `usa.ts`).
 | Varsóvia | Castelo Real (torreão) | sobe (`towerClimb`) | ✅ sobe | ✅ `castelo` (no topo) |
 | Moscovo | Catedral de São Basílio + Praça Vermelha | sinos, cúpulas "dançam", narradora | — | ✅ `basilica` |
 | Moscovo | Tanque antigo em exibição (Praça Vermelha) | tocar = torre roda, pomba pousa no canhão | — | — |
-| Pequim | Muralha em serpentina com torres + gongo | gongo toca; "A muralha!" (degraus só decorativos) | — | ✅ `muralha` |
+| Pequim | Muralha em serpentina com torres + gongo | gongo toca; "A Grande Muralha da China!" (degraus só decorativos) | — | ✅ `muralha` |
+| Pequim | Palácio Imperial (muralha vermelha, porta com 5 arcos, Rio da Água Dourada com 5 pontes, Salão da Harmonia Suprema; `landmarks-pequim.ts`) | passar a porta = gongo + "É o Palácio Imperial!"; pé da escadaria = lanternas acendem, portas abrem (trono); clique/Enter = sobe ao terraço | ✅ sobe | ✅ `gem:Pequim:palacio` (terraço) |
 | Tóquio | Templo (portão, sino, pétalas de cerejeira) | "O sino do templo!" | — | ✅ `templo` |
 | Rio de Janeiro | Pão de Açúcar (Urca baixa + Pão alto, 3 estações, bondinho) + músicos de samba | bondinho: entrar a andar / tocar / Enter; sobe 2 moedas, desce grátis | ✅ anda (bondinho) | ✅ `pao` (no cimo) |
 | Rio de Janeiro | Cristo Redentor no Corcovado | tocar no morro = carrilhão + narradora | — | — |
 | Rio de Janeiro | Praia comprida em todo o lado +Z (`beach.ts` + `beachlife.ts`, 2026-11-28): calçadão de ondas pretas e brancas (z 110–116), palmeiras, areia (116–138), mar animado até ao horizonte; 14 chapéus de sol + toalhas, 6 a apanhar sol, vólei de praia (rede + 4 jogadores), 4 a passear (calçadão e areia molhada), 5 no mar (2 em boias, 1 a chapinhar) | 1.ª vez na praia: "Que praia tão comprida! É como Copacabana!"; molha os pés à beira da água (salpicos); mais fundo não passa (onda + aviso falado); chegar ao lado do campo / tocar no campo = a bola vem até ela e volta ao jogo; quem passeia/está deitado acena quando ela chega perto | ✅ anda (areia, beira-mar) | — |
 | EUA | Estátua da Liberdade | sobe as escadas até ao terraço (`towerClimb`) | ✅ sobe | ✅ `gem:usa:liberdade` |
 | EUA | Ponte do Pacífico (suspensa, laranja) sobre um rio, entre dois montes (`usa.ts` `BRIDGE`) | sobe o monte pela estrada, atravessa a pé ou de carro, desce o outro; o rio não se pisa; 5 moedas no tabuleiro; a meio: "Estás em cima da ponte!…" | ✅ atravessa | — |
-| EUA | Parque Arco-Íris (castelo) | fogo de artifício à noite | — | — |
+| EUA | Niagara Falls (Horseshoe + American Falls, Goat Island, barco, arco-íris na névoa) | chegar ao miradouro = narradora "São as Niagara Falls!…" + névoa sobe | — | ✅ `gem:usa:niagara` |
 | EUA | Hotel das Fontes (lago + fontes dançantes) | "As fontes dançam no lago!" | — | ✅ `gem:usa:palace` |
 | Cidade do México | Teotihuacán (pirâmide em 5 patamares, ~18,5 m, escadaria central, templo no cimo) — `src/landmarks-mexico.ts` | sobe as escadas (`towerClimb`: clicar/Enter), vista no terraço, andar = descer | ✅ sobe | ✅ `gem:Cidade do México:teotihuacan` (no topo, pedestal ao lado dela) |
 | Cidade do México | Guerreiros de Tula (4 atlantes de pedra numa plataforma com escadas, pilares atrás) | chegar à frente das escadas = tambor de pedra, olhos brilham, narradora | — | — |
@@ -75,7 +84,7 @@ usam o `usa.ts`).
 | Reiquiavique | Sólfar / Viajante do Sol (barco-esqueleto de aço polido numa base de granito, à beira de um pequeno espelho de água; bancos) | chegar à frente = o aço brilha, faíscas, reflexo dourado na água + narradora; a água não se pisa | — | ✅ `gem:Reiquiavique:solfar` (pedestal ao lado) |
 | Reiquiavique | Cachoeira de Gullfoss (dois degraus num desfiladeiro de rocha com musgo, água animada, névoa) + mirante de madeira com vedação | chegar ao mirante = barulho de água + arco-íris na névoa (~9 s) + narradora; não se entra no desfiladeiro | — | ✅ `gem:Reiquiavique:gullfoss` (rocha no mirante) |
 | Reiquiavique | Harpa (sala de concertos, fachada de vidro em favo: hexágonos de vidro colorido com reflexos) | chegar à porta = acordes + os vidros piscam em onda; à noite os vidros acendem-se em cores (emissivo, sem luzes reais) | — | ✅ `gem:Reiquiavique:harpa` (pedestal na praça) |
-| Lua | (sem ex-líbris; o objetivo é a máquina do tempo, ver matriz 2) | — | — | — |
+| Lua | Apollo 11: módulo Eagle + bandeira dos EUA + pegadas; Neil Armstrong e Buzz Aldrin (`apollo.ts`) — o objetivo continua a ser a máquina do tempo | os astronautas apresentam-se e fazem perguntas sobre os planetas (+10); tocar no Eagle/bandeira = narradora | — | — |
 
 ---
 
@@ -87,7 +96,7 @@ Fontes: `addCityExtras()` e `spawnActors()` em `src/main.ts`, `CITY_WITHOUT`/`ci
 
 ### 2a. Iguais em todas as cidades (todas exceto a Lua, EUA incluídos)
 
-Casa com as cores da bandeira · parque infantil vedado · parede para pintar com 4 baldes (`paintwall.ts`) · brincadeiras de rua (`play.ts`: baliza (nos EUA não), balancé, macaca, piano
+Casa com as cores da bandeira · parque infantil vedado · parede para pintar com 4 baldes (`paintwall.ts`) · brincadeiras de rua (`play.ts`: baliza (só Porto, Roma, Paris, Rio — `GOAL_CITIES`), balancé, macaca, piano
 de rua, banco, biblioteca; o escorrega antigo só se não houver parque) · padaria + pombos · bancas de gelado, chocolate e
 chupa · sapataria, chapelaria/acessórios e loja de roupa com provador · cabeleireiro (corte + pintar) · cabina de
 massagem · consultório do médico · fotógrafo · correios (`postoffice.ts`: mesa para escrever cartas, balcão com selo = 1 moeda, marco do correio) · banco, joalheiro e baú do tesouro · hospital · trânsito + 4 autocarros
@@ -186,10 +195,10 @@ só existe em Londres (`onlyIn`); o pescador é extra só em Reiquiavique. Os EU
 | Rei (vénia + curiosidade da cidade) | — | — | — | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | 1 |
 | Feiticeiro (3 copos, achar a bola) | ✅ | ✅ | — | ✅ | — | ✅ | — | ✅ | ✅ | — | ✅ | — | ✅ | — | ✅ | — | 9 |
 | Aviador (avião de papel) | — | ✅ | — | ✅ | — | ✅ | ✅ | — | ✅ | — | ✅ | — | ✅ | ✅ | — | — | 8 |
-| Corredor (corrida até ao candeeiro) | — | ✅ | — | — | ✅ | — | ✅ | — | ✅ | — | ✅ | ✅ | — | ✅ | — | — | 7 |
-| Futebolista (passa a bola; nunca nos EUA, `notIn`) | — | — | ✅ | — | ✅ | — | ✅ | — | — | ✅ | — | ✅ | — | ✅ | — | — | 6 |
+| Corredor (pista com meta: linha branca ou tocar nele = corrida a sério; ganhar = 5) | — | ✅ | — | — | ✅ | — | ✅ | — | ✅ | — | ✅ | ✅ | — | ✅ | — | — | 7 |
+| Futebolista → guarda-redes (penáltis; só Porto, Roma, Paris, Rio — `onlyIn`) | ✅ | ✅ | — | — | ✅ | — | — | — | — | — | ✅ | — | — | — | — | — | 4 |
 | Padeiro (pão no forno) | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | — | 11 |
-| Pedreiro (constrói muro) | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — | 11 |
+| Pedreiro (monte de tijolos → muro; só Porto, Vilnius, México — `onlyIn`) | ✅ | — | — | — | — | — | ✅ | — | — | — | — | ✅ | — | — | — | — | 3 |
 | Cozinheiro (sopa) | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — | 11 |
 | Cabeleireira (penteia à porta) | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | 11 |
 | Massagista (cabina, marquesa) | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | 11 |
@@ -199,6 +208,8 @@ só existe em Londres (`onlyIn`); o pescador é extra só em Reiquiavique. Os EU
 | Engenheiro (ponte com tábuas) | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | — | 10 |
 | Bombeiro (mangueira no alvo) | — | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | — | 10 |
 | Pescador (extra) | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — | — | — | 1 |
+| Violinista (extra; 1 moeda no estojo = toca o Nocturno op. 9 n.º 2 de Chopin) | — | — | — | — | — | ✅ | — | — | — | — | — | — | — | — | — | — | 1 |
+| Pintor de rua (extra; pinta quadros de Roma; tocar = acaba e mostra o quadro) | — | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | 1 |
 
 `?folk=all` ou `?folk=a,b` no URL substitui esta rotação (testes).
 

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { speak, tone } from './audio';
 import { feel } from './bus';
-import { cityHas } from './cities';
 import type { GameCtx } from './gamectx';
 import { parkSite, reserveGround, roadsideSite, siteBox, siteGroup, siteHeading, siteToWorld } from './places';
 import { groundHeight } from './spawn';
@@ -1040,52 +1039,180 @@ function buildBench(scene: THREE.Scene, obstacles: Obstacle[], rng: () => number
   };
 }
 
-/** I32 — Bola + baliza: kick rolls the ball. Interior do quarteirão, longe da rua. */
+/** Ball + goal only in these cities (Telmo, 2026-12-07). */
+const GOAL_CITIES = ['Porto', 'Roma', 'Paris', 'Rio de Janeiro'];
+
+/**
+ * I32 — Bola + baliza (rewritten 2026-12-07: before, it kicked only once, at the start spot, in the wrong direction).
+ * Walking into the ball / clicking it = a kick away from her (helped towards the goal when aimed roughly at it).
+ * Goal = "Golo!", the net shakes and the ball goes back to the penalty spot. Interior do quarteirão, longe da rua.
+ */
 function buildBallGoal(scene: THREE.Scene, obstacles: Obstacle[], rng: () => number, ctx: GameCtx): Interactable | null {
-  const site = parkSite(obstacles, rng, 3.5, 5, { minD: 35, maxD: 115, roadGap: 8 });
+  const OFF = -5; // the pitch (local z −4.6…4.6 below) sits in the middle of a 10 m deep site
+  const site = parkSite(obstacles, rng, 3.8, 10, { minD: 35, maxD: 115, roadGap: 8 });
   if (!site) return null;
-  const g = siteGroup(scene, site);
+  const g = new THREE.Group();
+  g.position.z = OFF;
+  siteGroup(scene, site).add(g);
   const post = mat(0xffffff);
   box(g, post, 0.12, 1.6, 0.12, -1.4, 0.8, -3.5);
   box(g, post, 0.12, 1.6, 0.12, 1.4, 0.8, -3.5);
   box(g, post, 2.9, 0.1, 0.1, 0, 1.55, -3.5);
-  const ballM = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mat(0xf8f9fa));
-  ballM.position.set(0, 0.28, -1.2);
+  // net (back, sides, top) — shakes on a goal
+  const netMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.7 });
+  const net = new THREE.Group();
+  net.position.set(0, 0, -3.5);
+  g.add(net);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.5, 12, 6), netMat);
+  back.position.set(0, 0.75, -0.9);
+  net.add(back);
+  for (const s of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.5, 4, 6), netMat);
+    side.rotation.y = Math.PI / 2;
+    side.position.set(s * 1.4, 0.75, -0.45);
+    net.add(side);
+    box(g, post, 0.08, 0.08, 0.9, s * 1.4, 0.04, -3.95); // ground frame
+  }
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.9, 12, 4), netMat);
+  top.rotation.x = -Math.PI / 2;
+  top.position.set(0, 1.5, -0.45);
+  net.add(top);
+  // penalty spot
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 10), mat(0xffffff));
+  spot.rotation.x = -Math.PI / 2;
+  spot.position.set(0, 0.03, 0.2);
+  g.add(spot);
+
+  const BALL_R = 0.28;
+  const ballM = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 14, 12), mat(0xf8f9fa));
+  for (let i = 0; i < 6; i++) {
+    // black patches so it reads as a football and the roll shows
+    const patch = new THREE.Mesh(new THREE.CircleGeometry(0.09, 5), mat(0x212529));
+    const n = new THREE.Vector3().setFromSphericalCoords(1, Math.acos(1 - (2 * (i + 0.5)) / 6), i * 2.4);
+    patch.position.copy(n).multiplyScalar(BALL_R + 0.003);
+    patch.lookAt(n.clone().multiplyScalar(2));
+    ballM.add(patch);
+  }
+  ballM.castShadow = true;
   g.add(ballM);
-  obstacles.push(siteBox(site, -1.7, 1.7, -3.8, -3.2, 1.7));
+  // goal frame + net: she can't walk into the goal
+  obstacles.push(siteBox(site, -1.6, 1.6, -4.5 + OFF, -3.3 + OFF, 1.7));
+
+  // world ↔ site-local (siteToWorld inverse)
+  const c = Math.round(Math.cos(site.rot));
+  const si = Math.round(Math.sin(site.rot));
+  const toLocal = (wx: number, wz: number): [number, number] => {
+    const dx = wx - site.x;
+    const dz = wz - site.z;
+    return [dx * c - dz * si, dx * si + dz * c - OFF];
+  };
+  const HOME: [number, number] = [0, 0.2];
+  let [lx, lz] = HOME;
   let vx = 0;
   let vz = 0;
-  let lx = 0;
-  let lz = -1.2;
   let scored = false;
+  let resetIn = 0;
+  let shake = 0;
+  let t = 0;
+  const pos = siteToWorld(site, lx, lz + OFF);
+  const dbg = new URLSearchParams(location.search).has('debug');
+  let dbgT = 0;
+  const kick = () => {
+    // from her towards the ball, nudged towards the goal (7–8-year-olds: kind aim)
+    const [hx, hz] = toLocal(ctx.player.x, ctx.player.z);
+    let dx = lx - hx;
+    let dz = lz - hz;
+    const d = Math.hypot(dx, dz) || 1;
+    dx /= d;
+    dz /= d;
+    let gx = 0 - lx;
+    let gz = -3.9 - lz;
+    const gd = Math.hypot(gx, gz) || 1;
+    gx /= gd;
+    gz /= gd;
+    const towardGoal = dx * gx + dz * gz > 0.2; // kicking roughly at the goal: help it in
+    const k = towardGoal ? 0.6 : 0;
+    dx = dx * (1 - k) + gx * k;
+    dz = dz * (1 - k) + gz * k;
+    const n = Math.hypot(dx, dz) || 1;
+    vx = (dx / n) * 7.5;
+    vz = (dz / n) * 7.5;
+    feel('play');
+    tone(150, 0, 0.1, 'triangle', 0.09);
+    tone(90, 0, 0.12, 'sine', 0.08);
+  };
   return {
     object: g,
-    position: siteToWorld(site, 0, -1.0),
-    radius: 2.4,
+    position: pos, // follows the ball: walking into it / clicking it = a kick
+    radius: 0.95,
     interact() {
-      const h = ctx.heading();
-      vx = Math.sin(h) * 6;
-      vz = Math.cos(h) * 6;
-      scored = false;
-      feel('play');
-      tone(220, 0, 0.08, 'triangle', 0.05);
+      if (resetIn > 0) return false;
+      kick();
+      return true;
     },
     update(dt) {
+      t += dt;
+      if (resetIn > 0) {
+        resetIn -= dt;
+        if (resetIn <= 0) {
+          [lx, lz] = HOME;
+          vx = vz = 0;
+          scored = false;
+          tone(660, 0, 0.08, 'sine', 0.04);
+        }
+      }
       lx += vx * dt;
       lz += vz * dt;
-      vx *= Math.exp(-1.8 * dt);
-      vz *= Math.exp(-1.8 * dt);
-      if (lx < -2.5 || lx > 2.5) { vx *= -0.7; lx = THREE.MathUtils.clamp(lx, -2.5, 2.5); }
-      if (lz < -4.5 || lz > 0.5) { vz *= -0.7; lz = THREE.MathUtils.clamp(lz, -4.5, 0.5); }
-      // Golo só quando a bola atravessa a linha entre os postes (z≈-3.5, |x|<1.3)
-      if (!scored && lz <= -3.35 && Math.abs(lx) < 1.3) {
-        scored = true;
-        ctx.say(['Golo!']);
-        [523, 659, 784].forEach((f, i) => tone(f, i * 0.09, 0.2, 'triangle', 0.07));
+      vx *= Math.exp(-1.4 * dt);
+      vz *= Math.exp(-1.4 * dt);
+      if (Math.hypot(vx, vz) < 0.05) vx = vz = 0;
+      // the pitch: invisible boards round it so the ball never rolls away into the street
+      if (lx < -3.2 || lx > 3.2) {
+        vx *= -0.6;
+        lx = THREE.MathUtils.clamp(lx, -3.2, 3.2);
       }
-      ballM.position.set(lx, 0.28, lz);
-      ballM.rotation.x += vz * dt * 2;
-      ballM.rotation.z -= vx * dt * 2;
+      if (lz > 4.6) {
+        vz *= -0.6;
+        lz = 4.6;
+      }
+      const inMouth = Math.abs(lx) < 1.3;
+      if (inMouth && lz < -4.25) {
+        vz = Math.abs(vz) * 0.15; // the net catches it
+        vx *= 0.3;
+        lz = -4.25;
+      } else if (!inMouth && lz < -3.2 && lz > -3.8 && vz < 0 && Math.abs(lx) < 1.7) {
+        vz *= -0.6; // off the post / side of the goal
+        lz = -3.2;
+        tone(1200, 0, 0.06, 'square', 0.04);
+      } else if (lz < -4.6) {
+        vz *= -0.6;
+        lz = -4.6;
+      }
+      // goal: the ball crosses the line between the posts
+      if (!scored && lz <= -3.5 && inMouth) {
+        scored = true;
+        shake = 1.2;
+        resetIn = 3;
+        ctx.say(['Golo!']);
+        feel('play');
+        [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.22, 'triangle', 0.07));
+      }
+      if (shake > 0) {
+        shake = Math.max(0, shake - dt);
+        back.position.z = -0.9 - Math.sin(t * 30) * 0.12 * shake;
+      }
+      ballM.position.set(lx, BALL_R, lz);
+      ballM.rotation.x += (vz * dt) / BALL_R;
+      ballM.rotation.z -= (vx * dt) / BALL_R;
+      pos.copy(siteToWorld(site, lx, lz + OFF));
+      if (dbg) {
+        dbgT += dt;
+        if (dbgT > 0.5) {
+          dbgT = 0;
+          const gl = siteToWorld(site, 0, -3.5 + OFF);
+          document.body.dataset.goal = JSON.stringify({ ball: [+pos.x.toFixed(2), +pos.z.toFixed(2)], goal: [+gl.x.toFixed(2), +gl.z.toFixed(2)], local: [+lx.toFixed(2), +lz.toFixed(2)], scored });
+        }
+      }
     },
   };
 }
@@ -1165,17 +1292,22 @@ export function createPlaygrounds(
   const out: Interactable[] = [];
   const builders: Array<(scene: THREE.Scene, obstacles: Obstacle[], rng: () => number, ctx: GameCtx) => Interactable | null> = [
     ...(hasPark ? [] : [buildSlide]),
-    ...(cityHas(ctx.city(), 'goal') ? [buildBallGoal] : []), // no ball + goal in the USA (CITY_WITHOUT)
+    ...(GOAL_CITIES.includes(ctx.city()) ? [buildBallGoal] : []),
     buildSeesaw,
     buildHopscotch,
     buildStreetPiano,
     buildBench,
     buildLibrary,
   ];
+  const placed: [string, number, number][] = [];
   for (const b of builders) {
     const it = b(scene, obstacles, rng, ctx);
-    if (it) out.push(it);
+    if (it) {
+      out.push(it);
+      placed.push([b.name, +it.position.x.toFixed(1), +it.position.z.toFixed(1)]);
+    }
   }
+  if (new URLSearchParams(location.search).has('debug')) document.body.dataset.play = JSON.stringify(placed);
   // I69 terrace stairs REMOVED from spawn (2026-11-15 review): grey steps onto a flat roof box,
   // "Chegaste ao telhado!" with nothing to see — a child just sees escadas a lado nenhum.
   // Landmark tower climbs (Clérigos, castelo, cultura…) stay in landmarks.ts.

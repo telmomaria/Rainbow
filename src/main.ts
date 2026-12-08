@@ -15,7 +15,8 @@ import { Flight } from './flight';
 import { Launch } from './launch';
 import { Spaceport } from './spaceport';
 import { UsaLandmarks } from './usa';
-import { LANDER, createMoonWorld, inDeepCrater, moonHeight, seedMoonLoot } from './moon';
+import { LANDER, createMoonWorld, moonHeight, seedMoonLoot } from './moon';
+import { Astronauts, buildApolloSite } from './apollo';
 import { Comets, DizzyStars, HopDust, LanderFood, TimeMachine } from './moonplay';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
@@ -52,6 +53,7 @@ import { createPlaygrounds } from './play';
 import { buildPlayground } from './playground';
 import { createServices, type ServiceTown } from './services';
 import { createLandmarks, landmarksDebug } from './landmarks';
+import { casaDaMusicaInside } from './landmarks-porto';
 import { setCityLampClearer } from './places';
 import { Aurora } from './aurora';
 import { Birds, hasBirds } from './birds';
@@ -66,11 +68,11 @@ const LANDMARK_JEWELS = 3;
 if (!import.meta.env.DEV) fetch('/api/visit', { method: 'POST', keepalive: true }).catch(() => {});
 
 const WALK_SPEED = 6.5; // m/s
-/** On the Moon she walks slower, in big slow hops (Telmo 2026-11-21); martians chase at 2.6 (monsters.ts). */
+/** On the Moon she walks slower, in big slow hops (Telmo 2026-11-21). */
 const MOON_WALK_SPEED = 3.5; // m/s
 /** No energy in a city: a touch faster than the creatures (CHASE_SPEED 4.6) so she can still get away (Telmo, 2026-11-22). */
 const TIRED_WALK_SPEED = 4.7; // m/s
-/** No energy on the Moon: a touch faster than the martians (MARTIAN_CHASE_SPEED 2.6) — Telmo, 2026-11-22. */
+/** No energy on the Moon: slow, careful hops (no martians since 2026-12-07) — Telmo, 2026-11-22. */
 const TIRED_MOON_SPEED = 2.7; // m/s
 const MOON_HOP_S = 1.0; // one hop (= one step) lasts this long
 const MOON_HOP_H = 1.0; // m, top of each hop
@@ -356,6 +358,9 @@ const gameCtx: GameCtx = {
       if (dx * dx + dz * dz > 0.002) player.heading = Math.atan2(-dx, -dz);
     }
   },
+  cameraBehind() {
+    camYaw = player.heading;
+  },
   shielded: () => extras.shield.on,
   async ask(q, reward, lang) {
     if (paused || driving || flight || onBus() || document.querySelector('.quiz') || document.querySelector('.photo-view')) return false;
@@ -495,19 +500,21 @@ spawnActors();
 function spawnActors(): void {
   collectibles = new Collectibles(scene, world.obstacles);
   if (city.kind === 'moon') {
-    // LUA2/LUA4: no question characters or street cat — only coins and martians
+    // LUA2/LUA4: no question characters or street cat — only coins (no martians since 2026-12-07)
     collectibles.heightAt = moonHeight;
     collectibles.floatAmp = 0.35; // LUA5: coins float a little more
     seedMoonLoot(collectibles, world.obstacles); // crater rims, hilltops, path to the altar
-    npcs = { list: [], update: () => null, dismiss() {} } as unknown as Npcs;
-    monsters = new Monsters(scene, world.obstacles, { martian: true, heightAt: moonHeight, blocked: inDeepCrater });
+    // Neil Armstrong + Buzz Aldrin (apollo.ts): the Moon's question-givers — planets and space (QUESTIONS city 'Lua')
+    npcs = new Astronauts(scene, world.obstacles, questionAvailable, questionRecyclable) as unknown as Npcs;
+    monsters = new Monsters(scene, world.obstacles, { none: true }); // no martians on the Moon (Telmo, 2026-12-07)
     monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
     wanderCat = { update() {}, debug: () => ({}) } as unknown as WanderCat;
     return;
   }
   npcs = new Npcs(scene, world.obstacles, questionAvailable, player.position, questionRecyclable, city.name);
   // USA: creatures and coins follow the hills / bridge deck; a few coins wait along the deck
-  const usaGround = city.kind === 'usa' && world.heightAt ? (x: number, z: number) => world.heightAt?.(x, z) ?? 0 : undefined;
+  // Porto too: the deck of the Ponte D. Luís (landmarks-porto.ts) — creatures and coins stand on it, not under it
+  const usaGround = (city.kind === 'usa' || city.name === 'Porto') && world.heightAt ? (x: number, z: number) => world.heightAt?.(x, z) ?? 0 : undefined;
   if (usaGround) {
     collectibles.heightAt = usaGround;
     for (const p of usaLandmarks?.deckCoins ?? []) collectibles.placeAt('coin', p.x, p.z);
@@ -622,6 +629,7 @@ function addCityExtras(): Car {
     const comets = new Comets(scene, gameCtx, knockDown);
     moonPlay = { machine, food, comets, dizzy: new DizzyStars(scene), dust: new HopDust(scene) };
     world.interactables.push(...machine.things, ...food.things);
+    world.interactables.push(...buildApolloSite(scene, world.obstacles)); // Apollo 11: Eagle, flag, footprints (before coins)
     // a comet hit survives a reload (she keeps lying for what is left of the minute)
     const downLeft = gameCtx.flag('moon:down') - Date.now() / 1000;
     if (downLeft > 0) knocked = Math.min(60, downLeft); // the frame loop lays her down (main.ts may still be loading here)
@@ -761,7 +769,7 @@ function addCityExtras(): Car {
   // bus stops along the bus lines — after venues so they keep clear of stadium / fair / pool walls
   const busStops = createBusStops(scene, world.obstacles, mulberry32(city.seed * 67 + 19));
   const c = new Car(scene, world.obstacles, new THREE.Vector3(-16, 0, 7), Math.PI / 2, city.buildings[0], () => enterCar());
-  if (city.kind === 'usa') c.heightAt = (x, z) => world.heightAt?.(x, z) ?? 0; // up the hills and over the bridge (usa.ts)
+  if (city.kind === 'usa' || city.name === 'Porto') c.heightAt = (x, z) => world.heightAt?.(x, z) ?? 0; // up the hills and over the bridge (usa.ts)
   world.interactables.push(c.interactable);
   // I42 kick scooter (real vehicle) — Londres (index 3) onward; park/pavement pad with setback
   scooter = (cityHas(city, 'scooter') ? createScooter(scene, world.obstacles, world, city.seed, save.level, () => enterScooter()) : null) ?? noScooter();
@@ -855,6 +863,7 @@ function addCityExtras(): Car {
     ...(services?.zones() ?? []), // walk-in try-on shops (tryon.ts)
     bakeryZone(), // walk-in bakery (shops.ts)
     usaLandmarks?.zone ?? null, // USA: hills + river of the Ponte do Pacífico (usa.ts)
+    usaLandmarks?.niagaraZone ?? null, // USA: Niagara Falls, the river below and the overlook (usa.ts)
   ].filter((z): z is Obstacle => !!z);
   setNoSpawnZones(venueZones);
   // Keep venue footprints in obstacles while landmarks pick plots (soft pads were only temporary earlier).
@@ -881,8 +890,10 @@ function addCityExtras(): Car {
   if (city.kind === 'usa') {
     spaceport = new Spaceport(scene, world.obstacles);
     // the valley of the bridge was kept free while the city was built: she walks / drives on it from now on
-    const gi = usaLandmarks ? world.obstacles.indexOf(usaLandmarks.guard) : -1;
-    if (gi >= 0) world.obstacles.splice(gi, 1);
+    for (const guard of usaLandmarks ? [usaLandmarks.guard, usaLandmarks.niagaraGuard] : []) {
+      const gi = world.obstacles.indexOf(guard);
+      if (gi >= 0) world.obstacles.splice(gi, 1);
+    }
   }
   if (!save.visited.includes(city.name)) save.visited.push(city.name);
   return c;
@@ -1904,8 +1915,8 @@ function tick(time: number): void {
   }
 
   // --- idle for 30 s → pause (so the creatures don't eat all the coins) ---
-  // (not while she's watching the concert — standing still is the whole point there)
-  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && performance.now() - lastActivity > IDLE_MS) void idlePause();
+  // (not while she's watching the concert or listening in the Casa da Música — standing still is the whole point there)
+  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && performance.now() - lastActivity > IDLE_MS) void idlePause();
   for (const it of world.interactables) it.update?.(dt);
   // the tower climbs' "never leave her floating" safety (landmarks / play / usa) drops anyone high up to y = 0:
   // a ride (slide, roller coaster…) keeps the height it set this frame
@@ -2182,6 +2193,7 @@ function tick(time: number): void {
         flying: !!flight,
         character: save.character,
         things: world.interactables.map((i) => [+i.position.x.toFixed(1), +i.position.z.toFixed(1), i.radius]),
+        apollo: (npcs as unknown) instanceof Astronauts ? (npcs as unknown as Astronauts).debug() : null,
         moon: moonPlay ? { ...moonPlay.machine.debug(), knocked: +knocked.toFixed(1), energy: save.energy } : null,
         driving: !!driving,
         car: [+car.position.x.toFixed(1), +car.position.z.toFixed(1), +car.speed.toFixed(1)],

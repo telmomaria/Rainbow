@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { feel } from '../bus';
-import { tone } from '../audio';
+import { speak, tone } from '../audio';
 import { CITY_FACT, giftable, greetSpot, personClick } from './common';
 import { registerFolk } from './folk';
 import {
@@ -644,144 +644,348 @@ class PlaneTrail {
 /** I08 — Guardião das Estrelas: REMOVIDO (2026-11-15, pedido do Telmo).
  *  Geometria das «estrelas» + fala «Boa tarde… estrelas do céu» — aberração; não repor. */
 
-/** I09 — Corredor: race to the next lamp (G25 = 5). */
+/**
+ * I09 — Corredor (rewritten 2026-12-07: he used to stay put and the finish was an invisible spot on the road).
+ * A little running track on open ground: two lanes, a white start line and a chequered finish arch with a ribbon.
+ * She walks onto the start line beside him (or taps him) → "Um, dois, três… já!" → he really runs (4.4 m/s, a bit
+ * slower than her) and whoever reaches the finish first breaks the ribbon. She wins = 5 coins (cool-down).
+ */
+const RACE_START = -1.2;
+const RACE_FINISH = -14.4;
 registerFolk({
   id: 'corredor',
   ref: 'I09',
   group: 'fantasia',
-  hw: 2.2,
-  depth: 3.5,
-  where: 'street',
+  hw: 2.6,
+  depth: 15.5,
+  where: 'green',
   build(ctx) {
-    const runner = new Puppet(ctx, { shirt: 0xff922b, pants: 0x212529, hair: 0x5c3d2e }, 0, -1.4);
-    cyl(ctx.root, mat(0xffffff), 0.08, 1.2, -1.2, 0.6, -0.5); // start post
-    cyl(ctx.root, mat(0xe03131), 0.08, 1.2, 1.2, 0.6, -0.5);
-    let racing = false;
+    const g = ctx.root;
+    // track: red-brown strip, lane lines, start line, finish arch with a ribbon
+    const track = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 15), mat(0xc0583a));
+    track.rotation.x = -Math.PI / 2;
+    track.position.set(0, 0.02, -7.6);
+    track.receiveShadow = true;
+    g.add(track);
+    for (const x of [-2.05, 0, 2.05]) box(g, mat(0xffffff), 0.07, 0.01, 15, x, 0.035, -7.6);
+    box(g, mat(0xffffff), 4.2, 0.01, 0.18, 0, 0.04, RACE_START);
+    // finish line: black and white squares
+    for (let i = 0; i < 12; i++) {
+      for (let j = 0; j < 2; j++) box(g, mat((i + j) % 2 ? 0x212529 : 0xffffff), 0.35, 0.01, 0.2, -1.925 + i * 0.35, 0.04, RACE_FINISH - 0.1 + j * 0.2);
+    }
+    for (const s of [-1, 1]) {
+      cyl(g, mat(0xffffff), 0.07, 2.6, s * 2.3, 1.3, RACE_FINISH);
+      ctx.block(s * 2.3 - 0.15, s * 2.3 + 0.15, RACE_FINISH - 0.15, RACE_FINISH + 0.15, 2.6);
+    }
+    for (let i = 0; i < 8; i++) box(g, mat(i % 2 ? 0x212529 : 0xffffff), 0.575, 0.4, 0.05, -2.01 + i * 0.575, 2.45, RACE_FINISH);
+    const ribbon = [-1, 1].map((s) => {
+      const half = box(g, mat(0xe03131), 2.2, 0.08, 0.02, s * 1.1, 1.0, RACE_FINISH);
+      return { m: half, s };
+    });
+    let ribbonDown = 0;
+
+    const HOME = new THREE.Vector3(-1.0, 0, RACE_START + 0.4);
+    const runner = new Puppet(ctx, { shirt: 0xff922b, pants: 0x212529, hair: 0x5c3d2e }, HOME.x, HOME.z);
+    runner.face(0); // looks down the track (local -Z)
+    const legs = [runner.folk.legL, runner.folk.legR];
+    const arms = [runner.folk.armL, runner.folk.armR];
+    let mode: 'idle' | 'count' | 'run' | 'done' | 'back' = 'idle';
     let t = 0;
-    let herStart = new THREE.Vector3();
-    const goal = new THREE.Vector3();
-    const start = (): boolean => {
-      if (racing || !ctx.free()) return false;
-      racing = true;
+    let stride = 0;
+    let herWon = false;
+    const seq = new Seq();
+
+    /*
+     * Countdown (Telmo 2026-12-08: "virada para a meta… 3-2-1 e partida, senão não dá tempo para se preparar").
+     * She is put on the start line in the free lane, facing the finish, camera behind her, and held still.
+     * Each line waits for the voice to finish (at least `min` s, never more than `max` s if speech is missing),
+     * one beep per number, a high beep on "Partida!" — only then he runs and she is let go.
+     */
+    const COUNT: { line: string; min: number; max: number; beep: number }[] = [
+      { line: 'Vamos correr até à meta! Prepara-te…', min: 2.2, max: 5.0, beep: 0 },
+      { line: 'Três…', min: 1.1, max: 2.4, beep: 660 },
+      { line: 'Dois…', min: 1.1, max: 2.4, beep: 660 },
+      { line: 'Um…', min: 1.1, max: 2.4, beep: 660 },
+    ];
+    let step = 0;
+    let stepT = 0;
+    let spoken = false;
+    let voiceGen = 0;
+    let holding = false;
+    const sayStep = (line: string): void => {
+      spoken = false;
+      const gen = ++voiceGen;
+      void speak([line]).then(() => {
+        if (gen === voiceGen) spoken = true;
+      });
+    };
+    const startStep = (i: number): void => {
+      step = i;
+      stepT = 0;
+      const s = COUNT[i];
+      if (s) {
+        sayStep(s.line);
+        if (s.beep) tone(s.beep, 0, 0.14, 'square', 0.05);
+        return;
+      }
+      // "Partida!"
+      sayStep('Partida!');
+      tone(1320, 0, 0.35, 'square', 0.07);
+      mode = 'run';
       t = 0;
-      herStart.copy(ctx.game.player);
-      // race ~18 m along the pavement in front of the stage
-      const front = ctx.at(0, 8);
-      goal.set(front.x, 0, front.z);
-      runner.cheer(1.2);
-      ctx.say(['À minha marca… já! Corre até ao posto vermelho!']);
-      tone(880, 0, 0.1, 'square', 0.06);
-      tone(1320, 0.15, 0.15, 'square', 0.06);
+      if (holding) ctx.game.hold(false);
+      holding = false;
+    };
+    const begin = (): boolean => {
+      if (mode !== 'idle' || !ctx.free()) return false;
+      mode = 'count';
+      t = 0;
+      runner.face(0);
+      runner.lookAt(null);
+      // her: on the start line in the free lane, facing the finish (local -Z), camera behind her
+      ctx.game.hold(true);
+      holding = true;
+      const spot = ctx.at(1.0, RACE_START + 0.3);
+      ctx.player.position.x = spot.x;
+      ctx.player.position.z = spot.z;
+      ctx.player.heading = ctx.heading(0);
+      ctx.game.cameraBehind?.();
+      startStep(0);
       return true;
     };
+    const finish = (sheWon: boolean): void => {
+      mode = 'done';
+      herWon = sheWon;
+      ribbonDown = 1.5;
+      t = 0;
+      for (const l of legs) l.rotation.x = 0;
+      for (const a of arms) a.rotation.x = 0;
+      runner.lookAt(ctx.game.player.clone());
+      if (sheWon) {
+        runner.cheer(1.6);
+        feel('play');
+        [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.22, 'triangle', 0.07));
+        if (ctx.ready('race', 120)) ctx.pay(5, ctx.at(0, RACE_FINISH, 1.2));
+        ctx.say(['Ganhaste! És muito rápida!']);
+      } else {
+        runner.hop(1.4);
+        ctx.say(['Cheguei primeiro! Queres outra?']);
+      }
+    };
+
     return {
-      things: [greetSpot(ctx, runner, 0, -1.4, 'Queres uma corrida?'), personClick(ctx, runner, 0, -1.4, start)],
-      people: [giftable(runner, 0, -1.4, ctx)],
+      things: [
+        greetSpot(ctx, runner, HOME.x, HOME.z, 'Queres uma corrida? Põe-te na linha branca, ao meu lado!'),
+        personClick(ctx, runner, HOME.x, HOME.z, begin),
+        // she steps onto the start line in the free lane = ready, steady, go
+        touchSpot(ctx, track, 1.0, RACE_START + 0.3, 1.1, () => void begin()),
+      ],
+      people: [giftable(runner, HOME.x, HOME.z, ctx)],
       update(dt) {
         runner.update(dt);
-        if (!racing) return;
-        t += dt;
-        runner.work('reach', 0.3);
-        // he jogs in place facing the goal
-        runner.lookAt(goal);
-        const d = Math.hypot(ctx.game.player.x - goal.x, ctx.game.player.z - goal.z);
-        if (d < 2.2) {
-          racing = false;
-          runner.hop(1.5);
-          feel('play');
-          if (t < 12 && ctx.ready('race')) {
-            ctx.pay(5, goal.clone().setY(1));
-            ctx.say(['Ganhaste a corrida! Muito bem!']);
-          } else ctx.say(['Boa corrida!']);
-        } else if (t > 20) {
-          racing = false;
-          runner.wave(1.2);
-          ctx.say(['Outra vez? Eu espero!']);
+        seq.update(dt);
+        if (ribbonDown > 0) {
+          ribbonDown -= dt;
+          // the two halves of the ribbon swing down
+          for (const r of ribbon) r.m.rotation.z = r.s * Math.min(1.4, (1.5 - ribbonDown) * 4);
+          if (ribbonDown <= 0) for (const r of ribbon) r.m.rotation.z = 0;
+        }
+        const p = runner.group.position;
+        if (mode === 'run') {
+          t += dt;
+          p.z -= 4.4 * dt;
+          stride += dt * 14;
+          legs[0].rotation.x = Math.sin(stride) * 0.9;
+          legs[1].rotation.x = -Math.sin(stride) * 0.9;
+          arms[0].rotation.x = -Math.sin(stride) * 0.8;
+          arms[1].rotation.x = Math.sin(stride) * 0.8;
+          const herAtLine = Math.min(ctx.herDist(1.0, RACE_FINISH), ctx.herDist(0, RACE_FINISH), ctx.herDist(-1.0, RACE_FINISH)) < 1.0;
+          if (herAtLine) finish(true);
+          else if (p.z <= RACE_FINISH - 0.4) {
+            p.z = RACE_FINISH - 0.4;
+            finish(false);
+          }
+        } else if (mode === 'count') {
+          stepT += dt;
+          const s = COUNT[step];
+          if (s && stepT >= s.min && (spoken || stepT >= s.max)) startStep(step + 1);
+          // jogging on the spot
+          stride += dt * 8;
+          legs[0].rotation.x = Math.max(0, Math.sin(stride)) * 0.5;
+          legs[1].rotation.x = Math.max(0, -Math.sin(stride)) * 0.5;
+        } else if (mode === 'done') {
+          t += dt;
+          if (t > 2.5) {
+            mode = 'back';
+            runner.face(Math.PI);
+          }
+        } else if (mode === 'back') {
+          // walks back to the start
+          p.z = Math.min(HOME.z, p.z + 2.0 * dt);
+          stride += dt * 7;
+          legs[0].rotation.x = Math.sin(stride) * 0.45;
+          legs[1].rotation.x = -Math.sin(stride) * 0.45;
+          if (p.z >= HOME.z) {
+            mode = 'idle';
+            for (const l of legs) l.rotation.x = 0;
+            runner.face(0);
+          }
         }
       },
-      debug: () => ({ racing, t: +t.toFixed(1), goal: [+goal.x.toFixed(1), +goal.z.toFixed(1)] }),
+      dispose() {
+        if (holding) ctx.game.hold(false);
+        holding = false;
+      },
+      debug: () => ({ mode, step, herWon, runnerZ: +runner.group.position.z.toFixed(1), runner: [+ctx.at(HOME.x, HOME.z).x.toFixed(1), +ctx.at(HOME.x, HOME.z).z.toFixed(1)], wantH: +ctx.heading(0).toFixed(2), start: [+ctx.at(1, RACE_START + 0.3).x.toFixed(1), +ctx.at(1, RACE_START + 0.3).z.toFixed(1)], finish: [+ctx.at(1, RACE_FINISH).x.toFixed(1), +ctx.at(1, RACE_FINISH).z.toFixed(1)] }),
     };
   },
 });
 
-/** I10 — Futebolista: pass the ball back (G26 vibe). */
+/**
+ * I10 — Futebolista → guarda-redes (rewritten 2026-12-07: the old "pass" game left the ball at her feet with no
+ * way to kick it back). The ball sits on the penalty spot; she walks into it / taps it = penalty. The ball flies
+ * to a corner, he dives (usually the wrong way: ~2 in 3 go in). Goal = "Golo!" + 2 coins (cool-down); save = he
+ * hugs the ball and rolls it back. Only in Porto, Roma, Paris and Rio de Janeiro (Telmo, 2026-12-07).
+ */
 registerFolk({
   id: 'futebolista',
   ref: 'I10',
-  notIn: ['Estados Unidos'], // no football goal in the USA (Telmo, 2026-11-28)
+  onlyIn: ['Porto', 'Roma', 'Paris', 'Rio de Janeiro'],
   group: 'fantasia',
   hw: 2.4,
-  depth: 4,
+  depth: 6,
   where: 'green',
   build(ctx) {
     const g = ctx.root;
-    // small goal
-    box(g, mat(0xffffff), 2.2, 0.1, 0.1, 0, 0.05, -3.2);
-    box(g, mat(0xffffff), 0.1, 1.4, 0.1, -1.1, 0.7, -3.2);
-    box(g, mat(0xffffff), 0.1, 1.4, 0.1, 1.1, 0.7, -3.2);
-    box(g, mat(0xffffff), 2.2, 0.1, 0.1, 0, 1.4, -3.2);
-    ctx.block(-1.2, 1.2, -3.4, -3.0, 1.5);
-    const player = new Puppet(ctx, { shirt: 0x2f9e44, pants: 0xffffff, hair: 0x5c3d2e }, 0, -1.6);
-    const ballM = ball(g, mat(0xf8f9fa), 0.22, 0, 0.22, -0.8);
-    ball(ballM, mat(0x212529), 0.06, 0.12, 0.08, 0.1);
-    let mode: 'wait' | 'toHer' | 'toHim' = 'wait';
+    const GZ = -5.2; // goal line
+    const white = mat(0xffffff);
+    box(g, white, 0.1, 1.5, 0.1, -1.6, 0.75, GZ);
+    box(g, white, 0.1, 1.5, 0.1, 1.6, 0.75, GZ);
+    box(g, white, 3.3, 0.1, 0.1, 0, 1.5, GZ);
+    const netMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.7 });
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.5, 12, 6), netMat);
+    net.position.set(0, 0.75, GZ - 0.7);
+    g.add(net);
+    for (const s of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.5, 3, 6), netMat);
+      side.rotation.y = Math.PI / 2;
+      side.position.set(s * 1.6, 0.75, GZ - 0.35);
+      g.add(side);
+    }
+    ctx.block(-1.75, 1.75, GZ - 0.8, GZ + 0.1, 1.6);
+    // penalty spot + ball
+    const SPOT = new THREE.Vector3(0, 0.22, -1.4);
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 10), white);
+    spot.rotation.x = -Math.PI / 2;
+    spot.position.set(SPOT.x, 0.03, SPOT.z);
+    g.add(spot);
+    const ballM = ball(g, mat(0xf8f9fa), 0.22, SPOT.x, SPOT.y, SPOT.z);
+    ball(ballM, mat(0x212529), 0.07, 0.12, 0.08, 0.12);
+    ball(ballM, mat(0x212529), 0.07, -0.13, -0.05, 0.1);
+
+    const KEEP = new THREE.Vector3(0, 0, GZ + 0.6);
+    const keeper = new Puppet(ctx, { shirt: 0xffd43b, pants: 0x212529, hair: 0x5c3d2e }, KEEP.x, KEEP.z);
+    // gloves
+    for (const arm of [keeper.folk.armL, keeper.folk.armR]) {
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), mat(0x37b24d));
+      glove.position.set(0, -0.64, 0);
+      arm.add(glove);
+    }
+    let mode: 'ready' | 'shot' | 'after' = 'ready';
     let t = 0;
-    let from = new THREE.Vector3();
-    let to = new THREE.Vector3();
-    const pass = (): boolean => {
-      if (mode !== 'wait' || !ctx.free()) return false;
-      mode = 'toHer';
+    let goal = false;
+    let target = new THREE.Vector3();
+    let diveSide = 0;
+    const from = SPOT.clone();
+    const shoot = (): boolean => {
+      if (mode !== 'ready' || !ctx.free()) return false;
+      mode = 'shot';
       t = 0;
-      from.copy(ctx.at(0, -0.8, 0.22));
-      to.set(ctx.game.player.x, 0.22, ctx.game.player.z);
-      player.work('reach', 0.8);
-      ctx.say(['Toma a bola! Chuta de volta!']);
-      tone(400, 0, 0.08, 'triangle', 0.06);
+      // aim from her side: the ball goes away from her, to a corner
+      const her = ctx.root.worldToLocal(ctx.game.player.clone());
+      const side = her.x > 0.25 ? -1 : her.x < -0.25 ? 1 : Math.random() < 0.5 ? -1 : 1;
+      target.set(side * (0.7 + Math.random() * 0.6), 0.3 + Math.random() * 0.8, GZ - 0.5);
+      goal = Math.random() < 0.67;
+      diveSide = goal ? -side : side; // wrong way = goal
+      feel('play');
+      tone(150, 0, 0.1, 'triangle', 0.09);
+      tone(90, 0, 0.12, 'sine', 0.08);
       return true;
-    };
-    const kickBack = (): void => {
-      if (mode !== 'toHer') return;
-      const d = Math.hypot(ctx.game.player.x - ballM.getWorldPosition(new THREE.Vector3()).x, ctx.game.player.z - ballM.getWorldPosition(new THREE.Vector3()).z);
-      if (d > 2.2) return;
-      mode = 'toHim';
-      t = 0;
-      from.copy(ballM.getWorldPosition(new THREE.Vector3()));
-      to.copy(ctx.at(0, -1.6, 0.22));
-      tone(360, 0, 0.1, 'triangle', 0.06);
     };
     return {
       things: [
-        greetSpot(ctx, player, 0, -1.6, 'Vamos passar a bola?'),
-        clickSpot(ctx, ballM, 0, -0.8, 2.2, () => (mode === 'wait' ? pass() : (kickBack(), true)), 5),
-        touchSpot(ctx, ballM, 0, -0.8, 2.0, kickBack),
+        greetSpot(ctx, keeper, KEEP.x, KEEP.z, 'Sou o guarda-redes! Chuta a bola à baliza!', 4),
+        // walking into the ball or tapping it = a penalty
+        touchSpot(ctx, ballM, SPOT.x, SPOT.z, 0.9, () => void shoot()),
+        clickSpot(ctx, ballM, SPOT.x, SPOT.z + 0.5, 1.2, shoot, 6),
       ],
-      people: [giftable(player, 0, -1.6, ctx)],
+      people: [giftable(keeper, KEEP.x, KEEP.z, ctx)],
       update(dt) {
-        player.update(dt);
-        if (mode === 'wait') {
-          ballM.position.set(0, 0.22, -0.8);
+        keeper.update(dt);
+        const kp = keeper.group.position;
+        if (mode === 'ready') {
+          ballM.position.copy(SPOT);
+          // bouncing on his toes, arms a little open
+          kp.set(KEEP.x + Math.sin(performance.now() * 0.002) * 0.3, Math.abs(Math.sin(performance.now() * 0.006)) * 0.05, KEEP.z);
+          keeper.group.rotation.z = 0;
           return;
         }
         t += dt;
-        const k = Math.min(1, t / 0.7);
-        const a = Math.sin(k * Math.PI) * 1.2;
-        const p = from.clone().lerp(to, k);
-        p.y = 0.22 + a;
-        // convert world to local for ball under root
-        const local = ctx.root.worldToLocal(p.clone());
-        ballM.position.copy(local);
-        ballM.rotation.x += dt * 8;
-        if (k >= 1) {
-          if (mode === 'toHim') {
-            mode = 'wait';
-            player.hop(1.2);
-            feel('play');
-            if (ctx.ready('ball')) ctx.pay(2, ctx.at(0, -1.6, 1));
-            ctx.say(['Que belo passe!']);
+        if (mode === 'shot') {
+          const k = Math.min(1, t / 0.6);
+          // the dive: he throws himself sideways
+          const dk = Math.min(1, t / 0.4);
+          kp.x = KEEP.x + diveSide * 1.1 * dk;
+          kp.y = Math.sin(dk * Math.PI) * 0.4;
+          keeper.group.rotation.z = -diveSide * 1.2 * dk;
+          if (goal) {
+            const p = from.clone().lerp(target, k);
+            p.y = SPOT.y + (target.y - SPOT.y) * k + Math.sin(k * Math.PI) * 0.5;
+            ballM.position.copy(p);
+          } else {
+            // straight into his gloves
+            const hands = new THREE.Vector3(KEEP.x + diveSide * 1.0, 0.7, KEEP.z + 0.2);
+            ballM.position.copy(from.clone().lerp(hands, k));
+          }
+          ballM.rotation.x -= dt * 12;
+          if (k >= 1) {
+            mode = 'after';
+            t = 0;
+            if (goal) {
+              ctx.say(['Golo! Que grande remate!']);
+              [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.22, 'triangle', 0.07));
+              if (ctx.ready('penalty', 90)) ctx.pay(2, ctx.at(0, GZ, 1));
+            } else {
+              ctx.say(['Defendi! Tenta outra vez!']);
+              tone(300, 0, 0.15, 'sine', 0.06);
+            }
+          }
+        } else if (mode === 'after') {
+          if (goal) {
+            net.position.z = GZ - 0.7 - Math.sin(t * 30) * 0.1 * Math.max(0, 1 - t);
+            ballM.position.y = Math.max(0.22, ballM.position.y - dt * 3);
+          }
+          if (t > 0.6) {
+            // he gets up
+            const u = Math.min(1, (t - 0.6) / 0.5);
+            keeper.group.rotation.z = -diveSide * 1.2 * (1 - u);
+            kp.y = 0;
+          }
+          if (t > 1.8) {
+            // ball back on the spot (he rolls it back)
+            const u = Math.min(1, (t - 1.8) / 0.8);
+            const startP = goal ? target.clone().setY(0.22) : new THREE.Vector3(KEEP.x + diveSide, 0.22, KEEP.z + 0.2);
+            ballM.position.copy(startP.lerp(SPOT, u));
+            ballM.rotation.x += dt * 6;
+            kp.x = THREE.MathUtils.lerp(kp.x, KEEP.x, Math.min(1, dt * 3));
+            if (u >= 1) {
+              mode = 'ready';
+              keeper.wave(1.0);
+            }
           }
         }
       },
-      debug: () => ({ mode }),
+      debug: () => ({ mode, goal }),
     };
   },
 });

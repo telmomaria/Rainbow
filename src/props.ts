@@ -4,6 +4,7 @@ import { AIRPORT_ZONE } from './airport';
 import { tone } from './audio';
 import { feel } from './bus';
 import { letterHooks, letterPlaces } from './letters';
+import { reserveGround } from './places';
 
 /**
  * Playful props scattered around the placeholder world (swing, fountain, floor xylophone, cat, dog…).
@@ -283,6 +284,13 @@ export function createProps(scene: THREE.Scene, obstacles: Obstacle[], rng: () =
     }
     margin = ROOM;
     const p = placed ?? { x: -12, z: 20, dx: 0, dz: gap };
+    // walkable tiles are no obstacle: reserve the strip so nothing placed later (seesaw, bench…) lands on it
+    // (Telmo, 2026-12-07: «atrações não se podem sobrepor»)
+    {
+      const xs = [p.x, p.x + p.dx * (n - 1)];
+      const zs = [p.z, p.z + p.dz * (n - 1)];
+      reserveGround(obstacles, { minX: Math.min(...xs) - 0.7, maxX: Math.max(...xs) + 0.7, minZ: Math.min(...zs) - 0.7, maxZ: Math.max(...zs) + 0.7 }, 2.5);
+    }
     for (let k = 0; k < n; k++) {
       const x = p.x + p.dx * k;
       const z = p.z + p.dz * k;

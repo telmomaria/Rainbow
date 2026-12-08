@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { tone } from './audio';
-import { Fireworks, FIREWORK_COLORS } from './fireworks';
+import { audioContext, tone } from './audio';
+import { flagTexture } from './flags';
 import type { GameCtx } from './gamectx';
 import { clearCityLamps, gemMesh, mat } from './places';
 import { towerClimb } from './landmarks';
@@ -11,7 +11,7 @@ import type { Interactable, Obstacle, World } from './world';
  * Estados Unidos landmarks (original names — never ship real brand names):
  *  - Estátua da Liberdade — pedestal + figura verde com coroa e tocha (US1)
  *  - Ponte do Pacífico — ponte suspensa laranja sobre um rio, entre dois montes; passa-se a pé ou de carro (US2)
- *  - Parque Arco-Íris — castelo de contos + fogo de artifício à noite (US3)
+ *  - Niagara Falls — Horseshoe Falls (ferradura) + American Falls, névoa, arco-íris, barco de passeio, miradouro (US3)
  *  - Hotel das Fontes — lago + fontes dançantes + fachada de hotel (US4)
  *    Inspired by Bellagio fountains (Las Vegas) but original IP — not Caesars / Bellagio brands.
  *
@@ -23,7 +23,7 @@ import type { Interactable, Obstacle, World } from './world';
 export const USA_SPOTS = {
   statue: { x: 50, z: -115 },
   bridge: { x: -115, z: 36 },
-  castle: { x: 115, z: -105 },
+  niagara: { x: 112, z: -104 }, // the overlook (the falls stand on the north edge of the map, behind it)
   palace: { x: -45, z: -120 },
 } as const;
 
@@ -103,6 +103,167 @@ function softBlobTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
+/**
+ * Niagara Falls (US3) on the north edge, east of the statue: lips at z = lipZ (American Falls x amX0..amX1, Horseshoe =
+ * U of radius hsR round (hsX, hsZ)); the plateau behind is `top` m high; the river below runs to the bank at bankZ;
+ * the overlook deck juts out over the water; nothing is built / spawns between the edge and plazaZ.
+ */
+const NIAGARA = {
+  x0: 78,
+  x1: 150,
+  top: 12,
+  lipZ: -124,
+  amX0: 90,
+  amX1: 106,
+  hsX: 124,
+  hsZ: -131,
+  hsR: 9,
+  bankZ: -100,
+  plazaZ: -93,
+  deck: { minX: 107, maxX: 117, minZ: -108, maxZ: -100 },
+  overlook: { x: 112, z: -104 },
+  boatA: { x: 141, z: -108.5 },
+  boatB: { x: 126, z: -118.5 },
+} as const;
+const NIAGARA_GEM = 'gem:usa:niagara';
+
+type V2 = { x: number; z: number };
+
+/** Unit normal of a lip polyline at point i, pointing to the right of the walking direction (into the basin). */
+function lipNormal(pts: V2[], i: number): V2 {
+  const a = pts[Math.max(0, i - 1)];
+  const b = pts[Math.min(pts.length - 1, i + 1)];
+  const nx = -(b.z - a.z);
+  const nz = b.x - a.x;
+  const l = Math.hypot(nx, nz) || 1;
+  return { x: nx / l, z: nz / l };
+}
+
+/** A curtain of falling water hanging from a lip: rolls over the brink, bulges out a little, lands in the river. */
+function curtainGeometry(pts: V2[], top: number): THREE.BufferGeometry {
+  const rows = [
+    { y: top + 0.08, o: 0.1, v: 1 },
+    { y: top - 0.9, o: 0.8, v: 0.92 },
+    { y: top * 0.5, o: 1.4, v: 0.5 },
+    { y: 0.15, o: 1.8, v: 0 },
+  ];
+  const pos: number[] = [];
+  const uv: number[] = [];
+  let u = 0;
+  pts.forEach((p, i) => {
+    if (i > 0) u += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+    const n = lipNormal(pts, i);
+    for (const r of rows) {
+      pos.push(p.x + n.x * r.o, r.y, p.z + n.z * r.o);
+      uv.push(u / 5, (r.v * top) / 6);
+    }
+  });
+  const idx: number[] = [];
+  const R = rows.length;
+  for (let i = 0; i < pts.length - 1; i++) {
+    for (let r = 0; r < R - 1; r++) {
+      const a = i * R + r;
+      const b = (i + 1) * R + r;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** A flat band of foam on the river along a lip, from d0 to d1 m out from it. */
+function foamGeometry(pts: V2[], d0: number, d1: number, y: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  let u = 0;
+  pts.forEach((p, i) => {
+    if (i > 0) u += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+    const n = lipNormal(pts, i);
+    pos.push(p.x + n.x * d0, y, p.z + n.z * d0, p.x + n.x * d1, y, p.z + n.z * d1);
+    uv.push(u / 4, 0, u / 4, (d1 - d0) / 4);
+  });
+  const idx: number[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = i * 2;
+    idx.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Vertical white / pale-blue streaks (scrolled down every frame). */
+function fallingTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(200,236,255,0.92)';
+  g.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 46; i++) {
+    const x = (i * 37) % 64;
+    const w = 1 + (i % 3);
+    const y = (i * 53) % 128;
+    const h = 30 + ((i * 29) % 70);
+    g.fillStyle = i % 3 === 0 ? 'rgba(130,200,240,0.85)' : 'rgba(255,255,255,0.95)';
+    g.fillRect(x, y, w, h);
+    if (y + h > 128) g.fillRect(x, y - 128, w, h);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** Bubbly white foam with see-through gaps. */
+function foamTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fillRect(0, 0, 64, 64);
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = `rgba(255,255,255,${0.55 + (i % 4) * 0.1})`;
+    g.beginPath();
+    g.arc((i * 23) % 64, (i * 41) % 64, 2 + (i % 5), 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** Canada's flag (red–white–red, simplified red maple leaf) — only used at the falls. */
+function canadaFlag(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 300;
+  c.height = 150;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 300, 150);
+  g.fillStyle = '#d52b1e';
+  g.fillRect(0, 0, 75, 150);
+  g.fillRect(225, 0, 75, 150);
+  // maple leaf: 11 points (simplified), centred at (150, 75)
+  const leaf = [
+    [0, -52], [10, -32], [24, -38], [20, -12], [40, -22], [34, -6], [48, 2], [22, 14], [26, 30], [4, 24], [4, 50],
+    [-4, 50], [-4, 24], [-26, 30], [-22, 14], [-48, 2], [-34, -6], [-40, -22], [-20, -12], [-24, -38], [-10, -32],
+  ];
+  g.beginPath();
+  leaf.forEach(([x, y], i) => (i ? g.lineTo(150 + x, 75 + y) : g.moveTo(150 + x, 75 + y)));
+  g.closePath();
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function addBox(
   g: THREE.Object3D,
   m: THREE.Material,
@@ -147,14 +308,6 @@ function addCone(g: THREE.Object3D, m: THREE.Material, r: number, h: number, x: 
   return mesh;
 }
 
-function claim(world: World, at: { x: number; z: number }, hw: number, hd: number, height?: number): Obstacle {
-  const ob: Obstacle = { minX: at.x - hw, maxX: at.x + hw, minZ: at.z - hd, maxZ: at.z + hd };
-  if (height !== undefined) ob.height = height;
-  world.clearArea(ob, 2.5);
-  world.obstacles.push(ob);
-  return ob;
-}
-
 function diamondPickup(ctx: GameCtx, key: string, at: THREE.Vector3, mesh: THREE.Object3D): Interactable {
   const taken = () => ctx.flag(key) > 0;
   if (taken()) mesh.visible = false;
@@ -176,10 +329,18 @@ function diamondPickup(ctx: GameCtx, key: string, at: THREE.Vector3, mesh: THREE
 export class UsaLandmarks {
   readonly things: Interactable[] = [];
   readonly spots = { ...USA_SPOTS };
-  private readonly fireworks: Fireworks;
   private time = 0;
-  private readonly castleTop = new THREE.Vector3();
   private readonly fountainJets: THREE.Mesh[] = [];
+  // Niagara Falls (buildNiagara / updateNiagara)
+  private readonly niagaraTex: { fall?: THREE.Texture; foam?: THREE.Texture; upper?: THREE.Texture; lower?: THREE.Texture } = {};
+  private readonly mist: { s: THREE.Sprite; base: THREE.Vector3; ph: number; rate: number; big: number }[] = [];
+  private readonly rainbowMats: THREE.MeshBasicMaterial[] = [];
+  private rainbow: THREE.Group | null = null;
+  private boat: THREE.Group | null = null;
+  private boatHeading = Math.atan2(-(NIAGARA.boatB.x - NIAGARA.boatA.x), -(NIAGARA.boatB.z - NIAGARA.boatA.z));
+  private mistBurst = 0;
+  private roar: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private niagaraGem = { x: 0, z: 0 };
   private fogSheets: THREE.Mesh[] = [];
   private bridgeGroup: THREE.Group | null = null;
   private waterTex: THREE.Texture | null = null;
@@ -188,6 +349,10 @@ export class UsaLandmarks {
   readonly guard: Obstacle = { minX: -152, maxX: -86, minZ: 4.5, maxZ: 70.5 };
   /** No-spawn zone: no coins / question people / cats walk on the hills or the river (only the deck coins). */
   readonly zone: Obstacle = { minX: -152, maxX: -86, minZ: 4, maxZ: 68 };
+  /** Niagara Falls: keeps later plots off the falls, the river and the plaza in front of the overlook (main drops it after). */
+  readonly niagaraGuard: Obstacle = { minX: NIAGARA.x0 - 2, maxX: 152, minZ: -152, maxZ: NIAGARA.plazaZ };
+  /** No-spawn zone over the falls, the river and the overlook deck. */
+  readonly niagaraZone: Obstacle = { minX: NIAGARA.x0 - 2, maxX: 152, minZ: -152, maxZ: NIAGARA.bankZ + 1 };
   /** A few coins along the bridge deck (placed by main once the coins exist). */
   readonly deckCoins = [-6, -3, 0, 3, 6].map((dz) => ({ x: BRIDGE.x, z: BRIDGE.riverZ + dz }));
 
@@ -198,10 +363,9 @@ export class UsaLandmarks {
     private readonly ctx: GameCtx,
     private readonly daylight: () => number,
   ) {
-    this.fireworks = new Fireworks(scene);
     this.buildStatue(scene, world);
     this.buildBridge(scene, world);
-    this.buildCastle(scene, world);
+    this.buildNiagara(scene, world);
     this.buildPalace(scene, world);
   }
 
@@ -587,92 +751,338 @@ export class UsaLandmarks {
       position: new THREE.Vector3(B.x, 0, B.riverZ),
       radius: 4,
       interact: () => {
-        this.ctx.say(['Estás em cima da ponte! Lá em baixo passa o rio.']);
+        this.ctx.say(['Estás na Ponte Golden Gate! Lá em baixo passa o rio.']);
       },
     });
   }
 
-  /** Parque Arco-Íris: castelo de contos (rosa + torres pontiagudas + bandeiras) — grande, legível de longe. */
-  private buildCastle(scene: THREE.Scene, world: World): void {
-    const at = USA_SPOTS.castle;
-    claim(world, at, 18, 18);
+  /**
+   * Niagara Falls (Telmo 2026-12-07, no lugar do antigo parque do castelo): na borda norte do mapa, um planalto de
+   * rocha com o rio de cima a correr para a frente; a água cai pela Horseshoe Falls (ferradura larga) e pela American
+   * Falls (queda reta, com rochedos em baixo), separadas pela Goat Island. Em baixo: espuma, névoa a subir, arco-íris
+   * de dia e o rio verde-esmeralda a correr para leste. Um barco de passeio com passageiros de capas azuis vai e vem
+   * até perto da ferradura. Miradouro com gradeamento sobre a água: chegar lá = narradora + a névoa sobe. A água é
+   * obstáculo (nunca cai lá dentro). Joia no miradouro.
+   */
+  private buildNiagara(scene: THREE.Scene, world: World): void {
+    const N = NIAGARA;
+    const top = N.top;
+    world.clearArea({ minX: N.x0 - 2, maxX: N.x1, minZ: -150, maxZ: N.plazaZ + 7 }, 2);
+    clearCityLamps({ minX: N.x0 - 2, maxX: N.x1, minZ: -150, maxZ: N.plazaZ + 2 }, world.obstacles);
+    world.obstacles.push(this.niagaraGuard);
     const g = new THREE.Group();
-    g.position.set(at.x, 0, at.z);
-    g.userData.landmark = 'castle';
+    g.userData.landmark = 'niagara';
     scene.add(g);
+    const falls = new THREE.Group(); // tapping the falls / cliffs walks her to the overlook
+    g.add(falls);
 
-    const pink = mat(0xffa8e8);
-    const pinkDeep = mat(0xf783ac);
-    const roof = mat(0x9775fa);
-    const gold = mat(0xffd43b);
-    const cream = mat(0xfff0f6);
-
-    // forecourt
-    addCyl(g, mat(0xffdeeb), 16, 16, 0.25, 0, 0.1, 0, 24);
-    // main keep
-    addBox(g, pink, 14, 11, 12, 0, 5.6, -1.5);
-    addBox(g, cream, 14.6, 0.6, 12.6, 0, 11.3, -1.5);
-    // central taller keep
-    addBox(g, pinkDeep, 6.5, 9, 6.5, 0, 15.5, -1.5);
-    addCone(g, roof, 4.8, 6.5, 0, 23.2, -1.5, 10);
-    addCyl(g, gold, 0.15, 0.15, 1.8, 0, 26.8, -1.5, 6);
-    addBox(g, mat(0xff6b6b), 1.2, 0.7, 0.08, 0.7, 27.2, -1.5);
-
-    // four corner turrets with bright roofs
-    const turrets: [number, number, number][] = [
-      [-7.5, -7, 0xffa94d],
-      [7.5, -7, 0x74c0fc],
-      [-7.5, 4.5, 0x69db7c],
-      [7.5, 4.5, 0xffd43b],
-    ];
-    for (const [x, z, tip] of turrets) {
-      addCyl(g, pink, 2.1, 2.4, 14, x, 7.2, z, 12);
-      addCone(g, mat(tip), 2.9, 4.5, x, 16.5, z, 10);
-      addCyl(g, gold, 0.12, 0.12, 1.3, x, 19.0, z, 6);
+    // —— lips (world x, z): the straight American Falls and the U of the Horseshoe Falls ——
+    const american: V2[] = [];
+    for (let x = N.amX0; x <= N.amX1 + 0.01; x += 2) american.push({ x, z: N.lipZ });
+    const horseshoe: V2[] = [{ x: N.hsX - N.hsR, z: N.lipZ }];
+    for (let k = 0; k <= 18; k++) {
+      const a = Math.PI - (k / 18) * Math.PI;
+      horseshoe.push({ x: N.hsX + Math.cos(a) * N.hsR, z: N.hsZ - Math.sin(a) * N.hsR });
     }
-    // gate + rainbow arch
-    addBox(g, pinkDeep, 4.5, 5.5, 0.8, 0, 2.9, 6.0);
-    const rainbow = [0xe03131, 0xfd7e14, 0xfcc419, 0x40c057, 0x228be6, 0x7950f2];
-    rainbow.forEach((c, i) => {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(2.2 + i * 0.22, 0.14, 6, 20, Math.PI),
-        new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.3 }),
-      );
-      ring.position.set(0, 5.4, 6.5);
-      ring.rotation.x = Math.PI / 2;
-      ring.rotation.z = Math.PI;
-      g.add(ring);
+    horseshoe.push({ x: N.hsX + N.hsR, z: N.lipZ });
+
+    // —— the rock plateau (extruded outline, the U cut into its front) + the upper river on top ——
+    const outline: V2[] = [{ x: N.x0, z: -150 }, { x: N.x0, z: N.lipZ }, ...horseshoe, { x: N.x1, z: N.lipZ }, { x: N.x1, z: -150 }];
+    const shape = new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, -p.z)));
+    const rockGeo = new THREE.ExtrudeGeometry(shape, { depth: top, bevelEnabled: false });
+    rockGeo.rotateX(-Math.PI / 2);
+    const rock = new THREE.Mesh(rockGeo, mat(0x8a7f72));
+    rock.receiveShadow = true;
+    falls.add(rock);
+    const upperTex = waterTexture();
+    upperTex.repeat.set(1 / 7, 1 / 7);
+    this.niagaraTex.upper = upperTex;
+    const upperGeo = new THREE.ShapeGeometry(shape);
+    upperGeo.rotateX(-Math.PI / 2);
+    const upper = new THREE.Mesh(upperGeo, new THREE.MeshStandardMaterial({ color: 0x4fb8c9, map: upperTex, roughness: 0.3, metalness: 0.1 }));
+    upper.position.y = top + 0.03;
+    falls.add(upper);
+    // land on top: the US side (west), Goat Island between the two falls, the Canadian side (east) — with trees
+    const grass = mat(0x6fbf5a);
+    const land = (x0: number, x1: number, z0: number, z1: number) => addBox(falls, grass, x1 - x0, 0.5, z1 - z0, (x0 + x1) / 2, top + 0.25, (z0 + z1) / 2);
+    land(N.x0, N.amX0 - 0.4, -150, N.lipZ);
+    land(N.amX1 + 0.4, N.hsX - N.hsR - 0.5, -147, N.lipZ - 0.2);
+    land(N.hsX + N.hsR + 0.6, N.x1, -150, N.lipZ);
+    const leaf = mat(0x2f8f3a);
+    const trunk = mat(0x8b5a2b);
+    for (const [x, z] of [[81, -130], [85, -140], [80, -146], [108, -129], [112, -136], [109, -143], [137, -129], [144, -134], [139, -144], [147, -127]] as const) {
+      addCyl(falls, trunk, 0.2, 0.28, 1.2, x, top + 1.1, z, 6);
+      addCone(falls, leaf, 1.4, 3.4, x, top + 3.3, z, 7);
+    }
+    // the border: the US flag on the west bank, the Canadian flag on the east bank (the falls are between them)
+    const flagPole = (x: number, z: number, tex: THREE.Texture | null) => {
+      addCyl(falls, mat(0xdee2e6), 0.08, 0.1, 6, x, top + 3.5, z, 6);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.8), new THREE.MeshStandardMaterial({ map: tex ?? undefined, color: tex ? 0xffffff : 0xe03131, side: THREE.DoubleSide }));
+      f.position.set(x + 1.4, top + 5.5, z);
+      falls.add(f);
+    };
+    flagPole(86, -125.5, flagTexture('Estados Unidos'));
+    flagPole(136, -125.5, canadaFlag());
+
+    // —— the falling water: a curtain along each lip, streaks sliding down ——
+    const fallTex = fallingTexture();
+    this.niagaraTex.fall = fallTex;
+    const fallMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: fallTex,
+      emissive: 0x8fd3ff,
+      emissiveIntensity: 0.25,
+      roughness: 0.55,
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+      depthWrite: false,
     });
-    // windows
-    for (const [x, y] of [
-      [-3.5, 6],
-      [3.5, 6],
-      [-3.5, 9],
-      [3.5, 9],
-      [0, 14],
-      [0, 17],
-    ] as const) {
-      addBox(g, mat(0xffe066), 1.0, 1.4, 0.15, x, y, 4.6);
+    falls.add(new THREE.Mesh(curtainGeometry(american, top), fallMat));
+    falls.add(new THREE.Mesh(curtainGeometry(horseshoe, top), fallMat));
+    // foam where the water lands
+    const foamTex = foamTexture();
+    this.niagaraTex.foam = foamTex;
+    const foamMat = new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: 0.85, depthWrite: false });
+    g.add(new THREE.Mesh(foamGeometry(american, 1.2, 4.5, 0.2), foamMat));
+    g.add(new THREE.Mesh(foamGeometry(horseshoe, 1.2, 6, 0.21), foamMat));
+    // talus boulders at the foot of the American Falls (as the real one)
+    const boulder = mat(0x9c958a);
+    for (let i = 0; i < 10; i++) {
+      const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + (i % 3) * 0.45, 0), boulder);
+      r.position.set(N.amX0 + 0.8 + i * 1.65, 0.3, N.lipZ + 2.2 + (i % 2) * 1.1);
+      r.rotation.set(i, i * 1.7, 0);
+      r.castShadow = true;
+      g.add(r);
     }
 
-    this.castleTop.set(at.x, 26, at.z);
+    // —— the river below (emerald green), flowing east off the map ——
+    const lowerTex = waterTexture();
+    const lw = N.x1 - N.x0;
+    const ld = N.bankZ - (N.hsZ - N.hsR - 1);
+    lowerTex.repeat.set(lw / 7, ld / 7);
+    this.niagaraTex.lower = lowerTex;
+    const lower = new THREE.Mesh(new THREE.PlaneGeometry(lw, ld), new THREE.MeshStandardMaterial({ color: 0x2fa58f, map: lowerTex, roughness: 0.3, metalness: 0.1 }));
+    lower.rotation.x = -Math.PI / 2;
+    lower.position.set((N.x0 + N.x1) / 2, 0.06, N.bankZ - ld / 2);
+    lower.receiveShadow = true;
+    g.add(lower);
+    // stone parapet along the bank (both sides of the overlook) + rocks at the west end
+    const stone = mat(0xb9b2a6);
+    const D = N.deck;
+    addBox(g, stone, D.minX - N.x0, 0.7, 0.5, (N.x0 + D.minX) / 2, 0.35, N.bankZ);
+    addBox(g, stone, N.x1 - D.maxX, 0.7, 0.5, (D.maxX + N.x1) / 2, 0.35, N.bankZ);
+    addBox(g, stone, 0.5, 0.7, N.bankZ - N.lipZ, N.x0 - 0.25, 0.35, (N.bankZ + N.lipZ) / 2);
+    for (let i = 0; i < 6; i++) {
+      const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8 + (i % 2) * 0.5, 0), boulder);
+      r.position.set(N.x0 + 1, 0.2, N.lipZ + 3 + i * 3.6);
+      r.rotation.set(i * 2, i, 0);
+      g.add(r);
+    }
 
+    // —— the overlook: a deck over the water with a dark railing, a paved plaza on the bank ——
+    const deckMat = mat(0xa0a7b0);
+    addBox(g, deckMat, D.maxX - D.minX, 0.64, D.maxZ - D.minZ, (D.minX + D.maxX) / 2, -0.2, (D.minZ + D.maxZ) / 2).castShadow = false; // top at 0.12, above the river
+    addBox(g, mat(0xced4da), 18, 0.06, N.plazaZ - N.bankZ, (D.minX + D.maxX) / 2, 0.03, (N.bankZ + N.plazaZ) / 2).castShadow = false;
+    const rail = mat(0x34403a);
+    const railRun = (x0: number, z0: number, x1: number, z1: number) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const n = Math.max(2, Math.round(len / 1.2));
+      for (let i = 0; i <= n; i++) addCyl(g, rail, 0.05, 0.05, 1.05, x0 + ((x1 - x0) * i) / n, 0.55, z0 + ((z1 - z0) * i) / n, 5).castShadow = false;
+      for (const y of [0.5, 1.05]) {
+        const b = addBox(g, rail, Math.abs(x1 - x0) + 0.1, 0.07, Math.abs(z1 - z0) + 0.1, (x0 + x1) / 2, y, (z0 + z1) / 2);
+        b.castShadow = false;
+      }
+    };
+    railRun(D.minX + 0.1, D.minZ + 0.1, D.maxX - 0.1, D.minZ + 0.1);
+    railRun(D.minX + 0.1, D.minZ + 0.1, D.minX + 0.1, D.maxZ);
+    railRun(D.maxX - 0.1, D.minZ + 0.1, D.maxX - 0.1, D.maxZ);
+
+    // the water (and the parapet) can't be entered — only the deck juts out over it; the cliffs are solid
+    const low = 0.3;
+    world.obstacles.push(
+      { minX: N.x0 - 0.5, maxX: N.x1 + 5, minZ: -160, maxZ: N.lipZ }, // plateau
+      { minX: N.x0 - 0.5, maxX: D.minX, minZ: N.lipZ, maxZ: N.bankZ + 0.25, height: low },
+      { minX: D.maxX, maxX: N.x1 + 5, minZ: N.lipZ, maxZ: N.bankZ + 0.25, height: low },
+      { minX: D.minX, maxX: D.maxX, minZ: N.lipZ, maxZ: D.minZ, height: low },
+    );
+
+    // —— jewel on a little plinth on the open plaza beside the deck (Telmo, 2026-12-07: in the deck corner it was
+    // jammed against the railing and she could hardly move round it) — ≥3 m free on every side ——
+    const gx = (D.minX + D.maxX) / 2 + 5.5;
+    const gz = (N.bankZ + N.plazaZ) / 2;
+    addBox(g, stone, 0.7, 0.8, 0.7, gx, 0.4, gz);
+    world.obstacles.push({ minX: gx - 0.35, maxX: gx + 0.35, minZ: gz - 0.35, maxZ: gz + 0.35, height: 0.8 });
+    const gem = gemMesh(0x63e6be, 1.4);
+    gem.position.set(gx, 1.35, gz);
+    g.add(gem);
+    this.things.push(diamondPickup(this.ctx, NIAGARA_GEM, new THREE.Vector3(gx, 0, gz), gem));
+    this.niagaraGem = { x: gx, z: gz };
+
+    // —— mist rising at the foot of both falls ——
+    const blob = softBlobTexture();
+    const along = (pts: V2[], f: number, off: number): THREE.Vector3 => {
+      const i = Math.min(pts.length - 2, Math.floor(f * (pts.length - 1)));
+      const a = pts[i];
+      const b = pts[i + 1];
+      const t = f * (pts.length - 1) - i;
+      const nx = -(b.z - a.z);
+      const nz = b.x - a.x;
+      const l = Math.hypot(nx, nz) || 1;
+      return new THREE.Vector3(a.x + (b.x - a.x) * t + (nx / l) * off, 0.4, a.z + (b.z - a.z) * t + (nz / l) * off);
+    };
+    for (let i = 0; i < 28; i++) {
+      const hs = i < 20;
+      const pts = hs ? horseshoe : american;
+      const base = along(pts, ((i * 0.618) % 1) * 0.96 + 0.02, 2 + (i % 3) * 1.3);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob, color: 0xf8fbff, transparent: true, opacity: 0, depthWrite: false }));
+      s.position.copy(base);
+      g.add(s);
+      this.mist.push({ s, base, ph: (i * 0.37) % 1, rate: 0.09 + (i % 4) * 0.02, big: hs ? 1.25 : 0.9 });
+    }
+
+    // —— rainbow in the mist (daytime), facing the overlook ——
+    const bow = new THREE.Group();
+    bow.position.set(N.hsX - 2, -1.2, N.lipZ + 7);
+    bow.rotation.y = Math.atan2(N.overlook.x - bow.position.x, N.overlook.z - bow.position.z);
+    [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa].forEach((c, i) => {
+      const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      bow.add(new THREE.Mesh(new THREE.TorusGeometry(8.2 - i * 0.3, 0.15, 4, 40, Math.PI), m));
+      this.rainbowMats.push(m);
+    });
+    bow.visible = false;
+    g.add(bow);
+    this.rainbow = bow;
+
+    // —— the sightseeing boat (no brand name): white double hull, passengers in blue rain capes ——
+    const boat = new THREE.Group();
+    const hullShape = new THREE.Shape([new THREE.Vector2(-1.5, -3.3), new THREE.Vector2(1.5, -3.3), new THREE.Vector2(1.5, 1.9), new THREE.Vector2(0, 3.7), new THREE.Vector2(-1.5, 1.9)]);
+    const hull = (y: number, h: number, color: number) => {
+      const geo = new THREE.ExtrudeGeometry(hullShape, { depth: h, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2); // shape +y → local −Z (the bow points to −Z)
+      const m = new THREE.Mesh(geo, mat(color));
+      m.position.y = y;
+      m.castShadow = true;
+      boat.add(m);
+    };
+    hull(-0.35, 0.55, 0x1c5fa8);
+    hull(0.2, 0.6, 0xf8f9fa);
+    addBox(boat, mat(0xf1f3f5), 2.6, 1.3, 2.4, 0, 1.45, 2.0); // cabin at the stern
+    addBox(boat, mat(0x74c0fc), 2.62, 0.45, 1.6, 0, 1.6, 2.0).castShadow = false; // its windows
+    addBox(boat, mat(0x1c5fa8), 2.9, 0.12, 2.8, 0, 2.15, 2.0);
+    for (const x of [-1.45, 1.45]) addBox(boat, mat(0xdee2e6), 0.06, 0.45, 4.6, x, 1.05, -0.9).castShadow = false;
+    const cape = mat(0x339af0);
+    const skin = [0xf5d0b0, 0xc68e64, 0x8d5a3b, 0xf0c8a0];
+    for (let i = 0; i < 10; i++) {
+      const x = (i % 2 === 0 ? -0.85 : 0.85) + (i % 3 === 0 ? 0.15 : 0);
+      const z = -2.6 + Math.floor(i / 2) * 0.95;
+      addCone(boat, cape, 0.36, 1.15, x, 1.38, z, 7);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat(skin[i % skin.length]));
+      head.position.set(x, 2.05, z - 0.04);
+      boat.add(head);
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), cape);
+      hood.position.set(x, 2.08, z + 0.03);
+      boat.add(hood);
+    }
+    boat.position.set(N.boatA.x, 0.1, N.boatA.z);
+    g.add(boat);
+    this.boat = boat;
+    // a small landing stage on the east bank where the boat waits
+    addBox(g, mat(0x9c7a54), 3, 0.3, 5.5, N.boatA.x + 2.6, 0.2, N.bankZ - 2.6).castShadow = false;
+
+    // arriving at the overlook (or tapping the falls) — the narrator, and the mist puffs up
     this.things.push({
-      object: g,
-      position: new THREE.Vector3(at.x, 0, at.z + 9),
-      radius: 8,
-      requiresClick: true,
+      object: falls,
+      position: new THREE.Vector3(N.overlook.x, 0, N.overlook.z),
+      radius: 3.6,
       interact: () => {
-        if (this.ctx.isPaused()) return false;
-        const c = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
-        const p = this.castleTop.clone();
-        p.x += (Math.random() - 0.5) * 8;
-        this.fireworks.burst(p, c, 1.2);
-        tone(880, 0, 0.15, 'triangle', 0.06);
-        this.ctx.say(['Fogo de artifício no Parque Arco-Íris!']);
-        return true;
+        this.mistBurst = 3.5;
+        const lines = ['São as Niagara Falls! Ficam entre os Estados Unidos e o Canadá.'];
+        if (this.daylight() > 0.45) lines.push('Olha o arco-íris na névoa!');
+        this.ctx.say(lines);
       },
     });
+  }
+
+  private updateNiagara(dt: number): void {
+    const N = NIAGARA;
+    const T = this.niagaraTex;
+    if (T.fall) T.fall.offset.y += dt * 1.1;
+    if (T.foam) T.foam.offset.y -= dt * 0.25;
+    if (T.upper) T.upper.offset.y += dt * 0.35;
+    if (T.lower) T.lower.offset.x -= dt * 0.12;
+    if (this.mistBurst > 0) this.mistBurst = Math.max(0, this.mistBurst - dt);
+    const burst = Math.min(1, this.mistBurst / 1.5);
+    for (const q of this.mist) {
+      const k = (this.time * q.rate * (1 + burst) + q.ph) % 1;
+      q.s.position.set(q.base.x + Math.sin(this.time * 0.6 + q.ph * 6) * 0.6, q.base.y + k * (7 + burst * 4) * q.big, q.base.z + k * 2);
+      q.s.scale.setScalar((3 + k * 6) * q.big * (1 + burst * 0.4));
+      (q.s.material as THREE.SpriteMaterial).opacity = Math.sin(k * Math.PI) * (0.42 + burst * 0.3);
+    }
+    if (this.rainbow) {
+      const a = THREE.MathUtils.clamp((this.daylight() - 0.45) / 0.25, 0, 1) * (0.32 + burst * 0.25);
+      this.rainbow.visible = a > 0.01;
+      for (const m of this.rainbowMats) m.opacity = a;
+    }
+    // the boat: waits at the landing, goes to the foot of the Horseshoe, lingers in the spray, comes back
+    if (this.boat) {
+      const c = this.time % 64;
+      const ease = (t: number) => t * t * (3 - 2 * t);
+      const s = c < 6 ? 0 : c < 24 ? ease((c - 6) / 18) : c < 34 ? 1 : c < 52 ? 1 - ease((c - 34) / 18) : 0;
+      const x = N.boatA.x + (N.boatB.x - N.boatA.x) * s;
+      const z = N.boatA.z + (N.boatB.z - N.boatA.z) * s;
+      const out = c < 28 || c >= 58; // facing the falls (turns round in the spray and at the landing)
+      const tx = out ? N.boatB.x - N.boatA.x : N.boatA.x - N.boatB.x;
+      const tz = out ? N.boatB.z - N.boatA.z : N.boatA.z - N.boatB.z;
+      const want = Math.atan2(-tx, -tz);
+      let d = want - this.boatHeading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.boatHeading += d * Math.min(1, dt * 0.8);
+      this.boat.position.set(x, 0.1 + Math.sin(this.time * 1.6) * 0.07, z);
+      this.boat.rotation.set(Math.sin(this.time * 1.1) * 0.025, this.boatHeading, Math.sin(this.time * 1.4) * 0.04);
+    }
+    // the roar of the water, louder as she comes closer (filtered noise, looping)
+    const ac = audioContext();
+    if (ac && !this.roar) {
+      const n = ac.sampleRate * 2;
+      const buf = ac.createBuffer(1, n, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < n; i++) {
+        last = last * 0.6 + (Math.random() * 2 - 1) * 0.4; // a little brown → deeper rumble
+        d[i] = last * 1.6;
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 900;
+      const gain = ac.createGain();
+      gain.gain.value = 0;
+      src.connect(f).connect(gain).connect(ac.destination);
+      src.start();
+      this.roar = { src, gain };
+    }
+    if (this.roar && ac) {
+      const p = this.ctx.player;
+      const dist = Math.hypot(p.x - N.hsX + 6, p.z - N.lipZ);
+      const near = THREE.MathUtils.clamp(1 - (dist - 14) / 75, 0, 1);
+      const target = this.ctx.isPaused() || document.hidden ? 0 : 0.2 * near * near + burst * 0.05;
+      this.roar.gain.gain.setTargetAtTime(target, ac.currentTime, 0.4);
+    }
+  }
+
+  private stopRoar(): void {
+    if (!this.roar) return;
+    try {
+      this.roar.src.stop();
+    } catch {
+      /* already stopped */
+    }
+    this.roar.src.disconnect();
+    this.roar.gain.disconnect();
+    this.roar = null;
   }
 
   /**
@@ -871,16 +1281,7 @@ export class UsaLandmarks {
 
   update(dt: number): void {
     this.time += dt;
-    this.fireworks.update(dt);
-    // night fireworks over the castle
-    if (this.daylight() < 0.25 && Math.random() < dt * 0.35) {
-      const c = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
-      const p = this.castleTop.clone();
-      p.x += (Math.random() - 0.5) * 10;
-      p.z += (Math.random() - 0.5) * 10;
-      p.y = 14 + Math.random() * 8;
-      this.fireworks.burst(p, c, 0.9 + Math.random() * 0.4);
-    }
+    this.updateNiagara(dt);
     // fountain dance — wave across the lake (Hotel das Fontes)
     for (let i = 0; i < this.fountainJets.length; i++) {
       const jet = this.fountainJets[i];
@@ -906,11 +1307,24 @@ export class UsaLandmarks {
   }
 
   debug(): Record<string, unknown> {
-    return { spots: this.spots };
+    const p = this.ctx.player;
+    return {
+      spots: this.spots,
+      niagara: {
+        overlook: [NIAGARA.overlook.x, NIAGARA.overlook.z],
+        deck: NIAGARA.deck,
+        gem: [this.niagaraGem.x, this.niagaraGem.z],
+        gemTaken: this.ctx.flag(NIAGARA_GEM) > 0,
+        boat: this.boat ? [+this.boat.position.x.toFixed(1), +this.boat.position.z.toFixed(1)] : null,
+        rainbow: this.rainbow?.visible ?? false,
+        roar: this.roar ? +this.roar.gain.gain.value.toFixed(3) : null,
+        onDeck: p.x > NIAGARA.deck.minX && p.x < NIAGARA.deck.maxX && p.z > NIAGARA.deck.minZ && p.z < NIAGARA.deck.maxZ,
+      },
+    };
   }
 
   dispose(): void {
-    this.fireworks.clear();
+    this.stopRoar();
     setGroundHeight(null);
   }
 }

@@ -5,6 +5,10 @@ import { tone } from './audio';
 import { FIREWORK_COLORS, Fireworks } from './fireworks';
 import type { GameCtx } from './gamectx';
 import { buildMadrid } from './landmarks-madrid';
+import { buildPortoExtras } from './landmarks-porto';
+import { buildRomaExtras } from './landmarks-roma';
+import { buildParisExtras } from './landmarks-paris';
+import { buildPequimExtras } from './landmarks-pequim';
 import { buildMexico } from './landmarks-mexico';
 import { buildMoscovo } from './landmarks-moscovo';
 import { buildNuuk } from './landmarks-nuuk';
@@ -634,9 +638,13 @@ const BY_CITY: Record<string, Builder> = {
       lookY: 2,
     };
 
-    landmarkDebug = { spots: { clerigos: { x: at.x, z: at.z } }, facing: f, prefs: { clerigos: { ...PORTO_CLERIGOS } }, count: 1, foot: { x: foot.x, z: foot.z } };
+    // Ponte D. Luís I + Igreja do Carmo (src/landmarks-porto.ts, 2026-12-07) — after the Clérigos, away from it
+    const extra = buildPortoExtras(scene, obstacles, rng, ctx, world, cityKit(), [{ x: at.x, z: at.z }]);
+    const spots = { clerigos: { x: at.x, z: at.z }, ...extra.spots };
+    landmarkDebug = { ...extra.debug, spots, facing: f, prefs: { clerigos: { ...PORTO_CLERIGOS } }, count: Object.keys(spots).length, foot: { x: foot.x, z: foot.z } };
 
     return [
+      ...extra.things,
       towerClimb({
         ctx,
         object: g,
@@ -660,7 +668,7 @@ const BY_CITY: Record<string, Builder> = {
    * cascata em degraus e bacia semicircular à frente. Praça aberta: só a fachada/rochas
    * bloqueiam; dá para chegar à beira da água. Moeda = desejo; joia no rebordo.
    */
-  Roma(scene, obstacles, rng, ctx) {
+  Roma(scene, obstacles, rng, ctx, world) {
     const at = place(obstacles, rng, 9);
     const g = new THREE.Group();
     g.position.copy(at);
@@ -938,16 +946,20 @@ const BY_CITY: Record<string, Builder> = {
         },
       },
     ];
-    landmarkDebug = { spots: { trevi: { x: at.x, z: at.z }, main: { x: at.x, z: at.z } }, count: 1 };
+    // Coliseu + Escadaria de Espanha (src/landmarks-roma.ts, 2026-12-07) — after the Trevi, away from it
+    const extra = buildRomaExtras(scene, obstacles, rng, ctx, world, cityKit(), { x: at.x, z: at.z });
+    things.push(...extra.things);
+    const spots = { trevi: { x: at.x, z: at.z }, main: { x: at.x, z: at.z }, ...extra.spots };
+    landmarkDebug = { ...extra.debug, spots, count: Object.keys(spots).length - 1 };
     return things;
   },
 
   /**
-   * Paris — torre de ferro (estilo Eiffel, original / sem marca):
+   * Paris — Torre Eiffel (a narradora diz o nome real — o jogo é didático):
    * base bem larga + 4 arcos abertos, 1.º e 2.º andar, treliça em X, agulha com farol.
    * Obstáculos só nas pernas → dá para passar por baixo / à volta.
    */
-  Paris(scene, obstacles, rng, ctx) {
+  Paris(scene, obstacles, rng, ctx, world) {
     const at = place(obstacles, rng, 11);
     const g = new THREE.Group();
     g.position.copy(at);
@@ -1225,9 +1237,14 @@ const BY_CITY: Record<string, Builder> = {
       position: at.clone(),
       radius: 6.5,
       interact() {
-        ctx.say(['A torre de ferro!']);
+        ctx.say(['É a Torre Eiffel!']);
       },
     });
+    // Arco do Triunfo + Gioconda + Palácio de Versailles (src/landmarks-paris.ts, 2026-12-07) — after the tower, away from it
+    const extra = buildParisExtras(scene, obstacles, rng, ctx, world, cityKit(), [{ x: at.x, z: at.z, d: 32 }]);
+    things.push(...extra.things);
+    const spots = { torre: { x: at.x, z: at.z }, main: { x: at.x, z: at.z }, ...extra.spots };
+    landmarkDebug = { ...extra.debug, spots, count: Object.keys(spots).length - 1 };
     return things;
   },
 
@@ -1368,7 +1385,7 @@ const BY_CITY: Record<string, Builder> = {
         interact() {
           const h = new Date().getHours() % 12 || 12;
           for (let i = 0; i < Math.min(h, 8); i++) tone(200, i * 0.35, 0.3, 'sine', 0.08);
-          ctx.say(['O relógio dá as horas!']);
+          ctx.say(['É o Big Ben!', 'O relógio dá as horas!']);
         },
       });
     }
@@ -1603,8 +1620,16 @@ const BY_CITY: Record<string, Builder> = {
         requiresClick: true,
         interact() {
           if (ctx.isPaused()) return false;
+          // a ride costs 1 coin (Telmo, 2026-12-07)
+          if (ctx.coins() < 1) {
+            tone(220, 0, 0.18, 'triangle', 0.05);
+            ctx.say(['Para andar na London Eye precisas de uma moeda.']);
+            return false;
+          }
+          ctx.addCoins(-1);
+          tone(1200, 0, 0.12, 'sine', 0.05);
           ctx.hold(true);
-          ctx.say(['Uma volta na roda!']);
+          ctx.say(['Uma volta na London Eye!']);
           let t = 0;
           const rideR = R * 0.78;
           const spin = setInterval(() => {
@@ -1708,7 +1733,7 @@ const BY_CITY: Record<string, Builder> = {
         radius: 3.5,
         interact() {
           [220, 277, 330, 392].forEach((f, i) => tone(f, i * 0.2, 0.35, 'triangle', 0.07));
-          ctx.say(['Que forte tão giro!']);
+          ctx.say(['É a Barbacã de Varsóvia!']);
         },
       });
     }
@@ -1941,7 +1966,7 @@ const BY_CITY: Record<string, Builder> = {
           steps: climbSteps,
           gem,
           gemKey: `gem:${city}:cultura`,
-          sayTop: ['No terraço do Palácio!'],
+          sayTop: ['No terraço do Palácio da Cultura!'],
           sayGem: ['Três joias do ex-líbris! Guarda-as bem!'],
           interactAt: foot,
           radius: 5.5,
@@ -1987,7 +2012,7 @@ const BY_CITY: Record<string, Builder> = {
         radius: 3.5,
         interact() {
           [180, 220, 180, 147].forEach((f, i) => tone(f, i * 0.55, 0.7, 'sine', 0.1));
-          ctx.say(['Ding-dong! Os sinos!']);
+          ctx.say(['Ding-dong! A Catedral de São Floriano!']);
         },
       });
     }
@@ -2029,7 +2054,7 @@ const BY_CITY: Record<string, Builder> = {
         radius: 4,
         interact() {
           [880, 990, 1100].forEach((f, i) => tone(f, i * 0.25, 0.3, 'sine', 0.05));
-          ctx.say(['Os pavões do parque!']);
+          ctx.say(['Os pavões do Parque Lazienki!']);
         },
       });
     }
@@ -2089,7 +2114,7 @@ const BY_CITY: Record<string, Builder> = {
         radius: 3,
         interact() {
           [392, 494, 587, 659].forEach((f, i) => tone(f, i * 0.35, 0.4, 'sine', 0.06));
-          ctx.say(['A sereia canta na praça!']);
+          ctx.say(['A Sereia de Varsóvia canta na praça!']);
         },
       });
     }
@@ -2279,7 +2304,7 @@ const BY_CITY: Record<string, Builder> = {
           gemKey: `gem:${city}:castelo`,
           fireworks: fw,
           flags,
-          sayTop: ['No torreão do castelo!'],
+          sayTop: ['No torreão do Castelo Real!'],
           sayGem: ['Três joias do ex-líbris! Guarda-as bem!'],
           interactAt: foot,
           radius: 5.5,
@@ -2714,9 +2739,18 @@ const BY_CITY: Record<string, Builder> = {
       position: new THREE.Vector3(mid.x, 0, mid.z),
       radius: 4,
       interact() {
-        ctx.say(['A muralha!']);
+        ctx.say(['A Grande Muralha da China!']);
       },
     });
+    // Palácio Imperial (src/landmarks-pequim.ts, 2026-12-07) — after the wall, away from it and the gong
+    const extra = buildPequimExtras(scene, obstacles, rng, ctx, world, cityKit(), [
+      { x: mid.x, z: mid.z, d: 30 },
+      { x: gw.x, z: gw.z, d: 14 },
+    ]);
+    things.push(...extra.things);
+    const dbg0 = landmarkDebug ?? {};
+    const spots = { ...(dbg0.spots as Record<string, unknown>), ...extra.spots };
+    landmarkDebug = { ...dbg0, ...extra.debug, spots, count: 2 };
     return things;
   },
 

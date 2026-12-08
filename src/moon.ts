@@ -16,6 +16,8 @@ const RADIUS_K = 0.8;
 export const LANDER = { x: -8, z: -6, h: -Math.PI / 2 } as const;
 /** Altar centre (the buried time machine). Kept where it was: still ≥25 m inside the smaller border. */
 export const ALTAR = { x: 35, z: 5 } as const;
+/** Apollo 11 site (src/apollo.ts): the Eagle, the flag, footprints and Neil Armstrong + Buzz Aldrin. Flat, no boulders. */
+export const APOLLO = { x: -20, z: -1, r: 10 } as const;
 
 type Bump = [number, number, number, number];
 
@@ -85,7 +87,7 @@ function moonRng(seed: number): () => number {
 
 /**
  * The last level: grey rolling ground with craters, a lander near spawn, and a stone circle (altar)
- * where she places her diamonds to finish the game. Martians reuse Monsters with a martian look.
+ * where she places her diamonds to finish the game. No martians (removed 2026-12-07, Telmo).
  */
 export function moonHeight(x: number, z: number): number {
   // rolling regolito — a few octaves so the ground is never a flat sheet
@@ -126,6 +128,11 @@ export function moonHeight(x: number, z: number): number {
   }
   if (Math.hypot(x - LANDER.x, z - LANDER.z) < 6) {
     const t = Math.hypot(x - LANDER.x, z - LANDER.z) / 6;
+    h *= t * t;
+  }
+  // Apollo 11 site: a flat plain for the Eagle's feet, the flag and the footprints
+  if (Math.hypot(x - APOLLO.x, z - APOLLO.z) < APOLLO.r) {
+    const t = Math.hypot(x - APOLLO.x, z - APOLLO.z) / APOLLO.r;
     h *= t * t;
   }
   return h;
@@ -342,6 +349,7 @@ function scatterRocks(scene: THREE.Scene, obstacles: Obstacle[]): void {
       const ox = spot.x + (rng() - 0.5) * 5;
       const oz = spot.z + (rng() - 0.5) * 5;
       if (Math.hypot(ox - ALTAR.x, oz - ALTAR.z) < 9 || Math.hypot(ox - LANDER.x, oz - LANDER.z) < 7) continue;
+      if (Math.hypot(ox - APOLLO.x, oz - APOLLO.z) < APOLLO.r + 2) continue;
       const hy = moonHeight(ox, oz);
       if (spot.spire && i === 0) {
         const h = 2.2 + rng() * 2.4;
@@ -367,6 +375,7 @@ function scatterRocks(scene: THREE.Scene, obstacles: Obstacle[]): void {
     if (Math.hypot(x, z) < 14) continue;
     if (Math.hypot(x - ALTAR.x, z - ALTAR.z) < 11) continue;
     if (Math.hypot(x - LANDER.x, z - LANDER.z) < 9) continue;
+    if (Math.hypot(x - APOLLO.x, z - APOLLO.z) < APOLLO.r + 2) continue;
     if (inDeepCrater(x, z)) continue;
     const r = 0.25 + rng() * 1.1;
     const rock = rockMesh(rng, r);
@@ -384,6 +393,7 @@ function scatterRocks(scene: THREE.Scene, obstacles: Obstacle[]): void {
     const x = LANDER.x + Math.cos(a) * d;
     const z = LANDER.z + Math.sin(a) * d;
     if (Math.hypot(x - LANDER.x, z - LANDER.z) < 3.5) continue;
+    if (Math.hypot(x - APOLLO.x, z - APOLLO.z) < APOLLO.r) continue;
     const r = 0.12 + rng() * 0.28;
     const pebble = rockMesh(rng, r);
     const hy = moonHeight(x, z);

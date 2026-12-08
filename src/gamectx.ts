@@ -69,6 +69,8 @@ export interface GameCtx {
    * `(faceX, faceZ)` so she faces the step she's walking to. Call with 0 when the climb ends (hold(false) also clears it).
    */
   walkAnim(speed: number, faceX?: number, faceZ?: number): void;
+  /** While hold()'d: snap the third-person camera behind her, looking where she faces (after setting her heading). */
+  cameraBehind?(): void;
   /** Is a monster-free moment/place active? (jewel shield on) */
   shielded(): boolean;
   /**

@@ -257,6 +257,20 @@ export const QUESTIONS: Question[] = [
   { id: 'c-eua-1', city: 'Estados Unidos', subject: 'estudo-do-meio', text: 'Que língua se fala nos Estados Unidos?', answers: ['Inglês', 'Português', 'Japonês'] },
   { id: 'c-eua-2', city: 'Estados Unidos', subject: 'estudo-do-meio', text: 'Como se chama a estátua verde com uma tocha na mão?', answers: ['Estátua da Liberdade', 'Estátua do Sol', 'Estátua da Chuva'] },
   { id: 'c-eua-3', city: 'Estados Unidos', subject: 'estudo-do-meio', text: 'Que bandeira tem estrelas e riscas?', answers: ['A dos Estados Unidos', 'A de Portugal', 'A do Japão'] },
+  // Lua (2026-12-07): só o Neil Armstrong e o Buzz Aldrin as fazem (src/apollo.ts) — planetas e espaço
+  { id: 'c-lua-1', city: 'Lua', subject: 'estudo-do-meio', text: 'Qual é o planeta mais perto do Sol?', answers: ['Mercúrio', 'Marte', 'Júpiter'] },
+  { id: 'c-lua-2', city: 'Lua', subject: 'estudo-do-meio', text: 'Qual é o maior planeta do Sistema Solar?', answers: ['Júpiter', 'Terra', 'Mercúrio'] },
+  { id: 'c-lua-3', city: 'Lua', subject: 'estudo-do-meio', text: 'Quantos planetas tem o Sistema Solar?', answers: ['8', '5', '12'] },
+  { id: 'c-lua-4', city: 'Lua', subject: 'estudo-do-meio', text: 'A Lua anda à volta de que planeta?', answers: ['Terra', 'Marte', 'Júpiter'] },
+  { id: 'c-lua-5', city: 'Lua', subject: 'estudo-do-meio', text: 'Qual é o planeta vermelho?', answers: ['Marte', 'Vénus', 'Neptuno'] },
+  { id: 'c-lua-6', city: 'Lua', subject: 'estudo-do-meio', text: 'O Sol é uma…', answers: ['Estrela', 'Planeta', 'Lua'] },
+  { id: 'c-lua-7', city: 'Lua', subject: 'estudo-do-meio', text: 'Em que planeta vivemos?', answers: ['Terra', 'Marte', 'Saturno'] },
+  { id: 'c-lua-8', city: 'Lua', subject: 'estudo-do-meio', text: 'Que planeta tem uns anéis grandes e bonitos à sua volta?', answers: ['Saturno', 'Marte', 'Mercúrio'] },
+  { id: 'c-lua-9', city: 'Lua', subject: 'estudo-do-meio', text: 'Quanto tempo demora a Terra a dar uma volta ao Sol?', answers: ['Um ano', 'Um dia', 'Uma semana'] },
+  { id: 'c-lua-10', city: 'Lua', subject: 'estudo-do-meio', text: 'Qual é o planeta mais longe do Sol?', answers: ['Neptuno', 'Terra', 'Marte'] },
+  { id: 'c-lua-11', city: 'Lua', subject: 'estudo-do-meio', text: 'Quem foi a primeira pessoa a pisar a Lua?', answers: ['Neil Armstrong', 'Buzz Aldrin', 'Cristóvão Colombo'] },
+  { id: 'c-lua-12', city: 'Lua', subject: 'estudo-do-meio', text: 'Como se chamava a missão que trouxe os primeiros astronautas à Lua?', answers: ['Apollo 11', 'Arco-Íris 3', 'Caravela 5'] },
+  { id: 'c-lua-13', city: 'Lua', subject: 'estudo-do-meio', text: 'Porque é que os astronautas usam capacete na Lua?', answers: ['Porque na Lua não há ar', 'Porque está a chover', 'Porque faz muito barulho'] },
 ];
 
 /** Easy English questions (1.º ano) for the London police officer — spoken with the English voice. */

@@ -6,7 +6,7 @@ import { HeartCheck, attachStethoscope, buildClinicCabin, buildExamBed } from '.
 import { MASSEUSE_SPOT, MassageSession, buildMassageCabin, buildMassageTable, kneadPose, restPose } from '../massage';
 import { giftable, greetSpot, personClick } from './common';
 import { registerFolk } from './folk';
-import { Puppet, Seq, Sparkles, apron, box, chefHat, clickSpot, cyl, mat } from './kit';
+import { Puppet, Seq, Sparkles, apron, box, chefHat, clickSpot, cyl, mat, touchSpot } from './kit';
 
 /** I11 — Padeiro: put bread in the oven (G12 = 3). */
 registerFolk({
@@ -63,68 +63,132 @@ registerFolk({
   },
 });
 
-/** I12 — Pedreiro: three taps, one course each → short straight wall (G13 = 3). */
+/**
+ * I12 — Pedreiro (rewritten 2026-12-07: "não funciona" — the click target was the whole stage and the wall was
+ * never undone). A pile of bricks beside a low footing. She touches the pile / the wall, or taps them (Enter beside)
+ * → the mason carries one course of three bricks from the pile to the wall (they fly over one by one, tap-tap).
+ * Three courses = a straight little wall, 3 coins (cool-down). A few seconds later he takes it apart again (bricks
+ * back on the pile), so it can be built again. Only in Porto, Vilnius and Cidade do México (Telmo, 2026-12-07).
+ */
 registerFolk({
   id: 'pedreiro',
   ref: 'I12',
+  onlyIn: ['Porto', 'Vilnius', 'Cidade do México'],
   group: 'profissao',
   hw: 2.6,
   depth: 4,
   where: 'street',
   build(ctx) {
     const g = ctx.root;
-    // Wall in the middle; mason stands to the right so the face reads clearly from the front.
-    const wall = new THREE.Group();
-    wall.position.set(-0.2, 0, -2.15);
-    g.add(wall);
+    const WX = 0.2; // wall centre (x)
+    const WZ = -2.3;
     const COLS = 3;
     const ROWS = 3;
-    const BW = 0.7;
-    const BH = 0.34;
-    const BD = 0.42;
+    const BW = 0.62;
+    const BH = 0.3;
+    const BD = 0.38;
     const GAP = 0.03;
     const span = COLS * BW + (COLS - 1) * GAP;
-    box(wall, mat(0x868e96), span + 0.2, 0.16, 0.55, 0, 0.08, 0); // footing
-    ctx.block(-span / 2 - 0.2, span / 2 + 0.2, -2.5, -1.8, 1.4);
+    box(g, mat(0x868e96), span + 0.2, 0.16, 0.55, WX, 0.08, WZ); // footing
+    ctx.block(WX - span / 2 - 0.15, WX + span / 2 + 0.15, WZ - 0.3, WZ + 0.3, 1.3);
+    // the pile on a pallet (front left)
+    const PX = -1.85;
+    const PZ = -1.4;
+    box(g, mat(0x9c6b3c), 1.1, 0.14, 0.9, PX, 0.07, PZ);
+    ctx.block(PX - 0.55, PX + 0.55, PZ - 0.45, PZ + 0.45, 0.9);
     const mats = [mat(0xc92a2a), mat(0xa61e4d)];
-    const bricks: THREE.Mesh[] = [];
+    const brickGeo = new THREE.BoxGeometry(BW, BH, BD);
+    type Brick = { m: THREE.Mesh; pile: THREE.Vector3; wall: THREE.Vector3; from: THREE.Vector3; to: THREE.Vector3; t: number };
+    const bricks: Brick[] = [];
     for (let row = 0; row < ROWS; row++) {
-      const y = 0.16 + BH / 2 + row * (BH + GAP);
       for (let col = 0; col < COLS; col++) {
-        const x = -span / 2 + BW / 2 + col * (BW + GAP);
-        const b = box(wall, mats[(row + col) % 2], BW, BH, BD, x, y, 0);
-        b.visible = false;
-        bricks.push(b);
+        const i = row * COLS + col;
+        const m = new THREE.Mesh(brickGeo, mats[(row + col) % 2]);
+        m.castShadow = true;
+        // pile: three layers of three, turned across the pallet
+        const pile = new THREE.Vector3(PX + (i % 3 - 1) * 0.33, 0.14 + BH / 2 + Math.floor(i / 3) * (BH + 0.01), PZ);
+        const wall = new THREE.Vector3(WX - span / 2 + BW / 2 + col * (BW + GAP), 0.16 + BH / 2 + row * (BH + GAP), WZ);
+        m.position.copy(pile);
+        m.rotation.y = Math.PI / 2;
+        g.add(m);
+        bricks.push({ m, pile, wall, from: pile.clone(), to: pile.clone(), t: 1 });
       }
     }
-    const mason = new Puppet(ctx, { shirt: 0xffe066, pants: 0x495057, hair: 0x5c3d2e, cap: 0xffe066 }, 1.55, -1.55);
-    let n = 0;
+    // the pile is filled from the top: the bricks laid first come off the top of the pile
+    const order = bricks.map((_, i) => i).sort((a, b) => bricks[b].pile.y - bricks[a].pile.y || a - b);
+    const mason = new Puppet(ctx, { shirt: 0xffe066, pants: 0x495057, hair: 0x5c3d2e, cap: 0xffe066 }, 1.85, -1.3);
+    const seq = new Seq();
+    let n = 0; // courses laid
+    let busy = false;
+    let undoIn = 0;
+    const fly = (b: Brick, to: THREE.Vector3, toWall: boolean) => {
+      b.from.copy(b.m.position);
+      b.to.copy(to);
+      b.t = 0;
+      b.m.userData.toWall = toWall;
+    };
     const lay = (): boolean => {
-      if (n >= ROWS || !ctx.free()) return false;
-      // One tap = one full course (three bricks side by side).
-      const base = n * COLS;
-      for (let c = 0; c < COLS; c++) bricks[base + c].visible = true;
-      n++;
-      mason.work('hammer', 0.8);
-      tone(180 + n * 40, 0, 0.08, 'square', 0.05);
-      if (n >= ROWS) {
-        mason.hop(1.3);
-        feel('play');
-        if (ctx.ready('bricks')) ctx.pay(3, ctx.at(-0.2, -2.15, 1));
-        ctx.say(['Pronto — um muro bem direito!']);
-      } else ctx.say([`Mais ${ROWS - n}!`]);
+      if (busy || n >= ROWS || !ctx.free()) return false;
+      busy = true;
+      const row = n;
+      for (let c = 0; c < COLS; c++) {
+        seq.after(c * 0.45, () => {
+          const b = bricks[order[row * COLS + c]];
+          // brick i of the wall: row-major in `bricks`; take the next brick from the pile and send it to (row, c)
+          const target = bricks[row * COLS + c].wall;
+          fly(b, target, true);
+          mason.work('hammer', 0.5);
+          tone(520 + c * 60, 0.32, 0.06, 'square', 0.05);
+          tone(180, 0.36, 0.08, 'triangle', 0.05);
+        });
+      }
+      seq.after(COLS * 0.45 + 0.3, () => {
+        n++;
+        busy = false;
+        if (n >= ROWS) {
+          mason.hop(1.3);
+          feel('play');
+          if (ctx.ready('bricks')) ctx.pay(3, ctx.at(WX, WZ, 1));
+          ctx.say(['Pronto! Um muro bem direito!']);
+          undoIn = 9;
+        } else ctx.say([n === 1 ? 'Boa! Mais tijolos!' : 'Só mais uma fila!']);
+      });
       return true;
+    };
+    const undo = () => {
+      busy = true;
+      mason.work('reach', 2);
+      bricks.forEach((b, k) => seq.after(k * 0.18, () => fly(b, b.pile, false)));
+      seq.after(bricks.length * 0.18 + 0.6, () => {
+        n = 0;
+        busy = false;
+      });
     };
     return {
       things: [
-        greetSpot(ctx, mason, 1.55, -1.55, 'Sou o pedreiro! Ajuda-me a assentar tijolos!'),
-        clickSpot(ctx, g, -0.2, -1.4, 2.8, lay, 5),
+        greetSpot(ctx, mason, 1.85, -1.3, 'Sou o pedreiro! Toca nos tijolos e fazemos um muro!'),
+        // walking up to the pile = one course; tapping the pile or the wall (or Enter) = one course
+        touchSpot(ctx, bricks[0].m.parent!, PX, PZ + 0.9, 0.9, () => void lay()),
+        clickSpot(ctx, g, PX + 0.6, PZ + 0.9, 2.6, lay, 6),
       ],
-      people: [giftable(mason, 1.55, -1.55, ctx)],
+      people: [giftable(mason, 1.85, -1.3, ctx)],
       update(dt) {
         mason.update(dt);
+        seq.update(dt);
+        if (undoIn > 0) {
+          undoIn -= dt;
+          if (undoIn <= 0) undo();
+        }
+        for (const b of bricks) {
+          if (b.t >= 1) continue;
+          b.t = Math.min(1, b.t + dt / 0.4);
+          const k = b.t;
+          b.m.position.lerpVectors(b.from, b.to, k);
+          b.m.position.y += Math.sin(k * Math.PI) * 0.6;
+          b.m.rotation.y = b.m.userData.toWall ? (1 - k) * (Math.PI / 2) : k * (Math.PI / 2);
+        }
       },
-      debug: () => ({ n }),
+      debug: () => ({ n, busy }),
     };
   },
 });

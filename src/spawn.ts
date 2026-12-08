@@ -48,6 +48,10 @@ export function setNoSpawnZones(zones: Obstacle[]): void {
   noSpawn.length = 0;
   noSpawn.push(...zones);
 }
+/** One more no-spawn area for the current city (e.g. the Porto bridge deck); cleared by the next setNoSpawnZones. */
+export function addNoSpawnZone(zone: Obstacle): void {
+  noSpawn.push(zone);
+}
 /** True if (x, z) is inside a no-spawn area (with margin r). */
 export function inNoSpawn(x: number, z: number, r = 0): boolean {
   return noSpawn.some((o) => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r);

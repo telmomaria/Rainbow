@@ -12,17 +12,17 @@ const LIST_KEY = 'letters';
 
 /** Short PT-PT lines about the city the letter arrived in. */
 const CITY_LINES: Record<string, string> = {
-  Paris: 'Já viste a torre grandona de Paris? Acena-lhe por mim!',
+  Paris: 'Já viste a Torre Eiffel? Acena-lhe por mim!',
   Varsóvia: 'Em Varsóvia, bom dia diz-se «dzień dobry». Experimenta!',
   Vilnius: 'Dizem que em Vilnius há coelhos. Conta-me se vires um!',
   Moscovo: 'Em Moscovo faz muito frio. Põe o cachecol!',
-  Pequim: 'Em Pequim há uma muralha enorme. É maior que a nossa rua?',
+  Pequim: 'Em Pequim há a Grande Muralha da China. É maior que a nossa rua?',
   Tóquio: 'Em Tóquio come-se com pauzinhos. Consegues apanhar um bago de arroz?',
   'Rio de Janeiro': 'No Rio há praias lindas. Não te esqueças do chapéu!',
   'Cidade do México': 'No México há tacos deliciosos. Guarda um para mim!',
   Reiquiavique: 'Na Islândia há vulcões e gelo. Que terra tão engraçada!',
   Nuuk: 'Na Gronelândia há icebergues. Acena às baleias por mim!',
-  'Estados Unidos': 'Que país tão grande! Vê se encontras a estátua com a tocha.',
+  'Estados Unidos': 'Que país tão grande! Vê se encontras a Estátua da Liberdade.',
   Lua: 'Na Lua salta-se muito alto. Não vás parar às estrelas!',
 };
 
