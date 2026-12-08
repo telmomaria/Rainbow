@@ -400,6 +400,7 @@ const gameCtx: GameCtx = {
   flash() {
     cameraFlash();
   },
+  herArms: () => player.arms,
 };
 
 /** Everything from the 2026-11-15 brief (energy, mood, jewels with a use, picking and giving…): see extras.ts. */

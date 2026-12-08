@@ -257,6 +257,11 @@ export class Character {
     return this.model.arms?.[1] ?? null;
   }
 
+  /** Both arms (shoulder pivots, [left, right]); empty for characters without arms. */
+  get arms(): THREE.Object3D[] {
+    return this.model.arms ?? [];
+  }
+
   get position(): THREE.Vector3 {
     return this.root.position;
   }

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { chirp, sfx, tone } from './audio';
+import { audioContext, chirp, sfx, tone } from './audio';
+import { feel } from './bus';
 import type { GameCtx } from './gamectx';
+import type { SwingSeat } from './props';
 import { Flyers, coinMesh, roadsideSite, siteBox, siteGroup, siteToWorld, type Site } from './places';
 import { ball, box, buildFolk, cyl, mat, type Folk } from './venue';
 import type { Interactable, Obstacle, World } from './world';
@@ -40,6 +42,50 @@ function snowball(): THREE.Mesh {
 
 /** Heading (0 = facing −Z) of someone at (x, z) looking at (tx, tz), all in the same frame. */
 const look = (x: number, z: number, tx: number, tz: number): number => Math.atan2(-(tx - x), -(tz - z));
+
+/* ------------------------------------------------------------------ sleds */
+
+/** The snow ramp (site frame): two lanes on it — the sledging kid's and hers. */
+const KID_LANE = 9.4;
+const HER_LANE = 10.7;
+/** Where her red sled waits (and stops after each ride), facing down the field (+Z). */
+const SLED_PARK = new THREE.Vector3(HER_LANE, 0, -4.6);
+const SLED_TOP_Z = -17.0;
+/** Snow height under a point of the ramp lane (flat top 2 m · slope z −16 → −8 · field). */
+const rampY = (z: number): number => (z < -16 ? 2 : z < -8 ? (-8 - z) / 4 : 0);
+/** Smoothed over the sled's length (so it rolls over the kinks instead of poking through them). */
+const rampYs = (z: number): number => (rampY(z - 0.6) + rampY(z) * 2 + rampY(z + 0.6)) / 4;
+const rampPitch = (z: number): number => Math.atan((rampY(z + 0.6) - rampY(z - 0.6)) / 1.2);
+
+/** A little sled: front (with the curled runners and the rope bar) at local −Z. */
+function buildSled(color: number, rope: boolean): THREE.Group {
+  const sled = new THREE.Group();
+  const metal = mat(0x868e96);
+  box(sled, mat(color), 0.9, 0.08, 1.4, 0, 0.2, 0.05);
+  // wooden slats on the deck
+  for (const z of [-0.35, 0.05, 0.45]) box(sled, mat(0xc68642), 0.92, 0.03, 0.18, 0, 0.255, z);
+  for (const sx of [-0.4, 0.4]) {
+    box(sled, metal, 0.06, 0.05, 1.5, sx, 0.03, 0.05);
+    box(sled, metal, 0.06, 0.16, 0.06, sx, 0.1, -0.45);
+    box(sled, metal, 0.06, 0.16, 0.06, sx, 0.1, 0.55);
+    const curl = box(sled, metal, 0.06, 0.05, 0.42, sx, 0.15, -0.82);
+    curl.rotation.x = -0.75; // runners curl up at the front
+  }
+  if (rope) box(sled, mat(color), 0.9, 0.08, 0.08, 0, 0.3, -0.95); // front bar (the rope is tied to it)
+  return sled;
+}
+
+/** Point `len` metres along a polyline (and the index of the leg it is on). */
+function along(pts: THREE.Vector3[], len: number): { p: THREE.Vector3; i: number } {
+  let s = Math.max(0, len);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const d = pts[i].distanceTo(pts[i + 1]);
+    if (s <= d || i === pts.length - 2) return { p: pts[i].clone().lerp(pts[i + 1], d > 0 ? Math.min(1, s / d) : 1), i };
+    s -= d;
+  }
+  return { p: pts[pts.length - 1].clone(), i: Math.max(0, pts.length - 2) };
+}
+const polyLen = (pts: THREE.Vector3[]): number => pts.reduce((a, p, i) => (i ? a + p.distanceTo(pts[i - 1]) : 0), 0);
 
 /* ------------------------------------------------------------------ puffs */
 
@@ -234,6 +280,29 @@ export class SnowPlay {
   private sled: { kid: Kid; sled: THREE.Object3D; t: number } | null = null;
   private build: { kid: Kid; head: THREE.Object3D; t: number } | null = null;
   private onQa?: (e: Event) => void;
+  // her red sled (tap it / Enter beside it = ride: pull it up the steps, sit, whoosh down, stop, get up)
+  private her!: {
+    sled: THREE.Group;
+    ropes: THREE.Mesh[];
+    phase: 'off' | 'walk' | 'sit' | 'down' | 'rest';
+    t: number;
+    /** her walk up (site frame, feet) and the sled's path behind her on the rope */
+    path: THREE.Vector3[];
+    sledPath: THREE.Vector3[];
+    lead: number;
+    s: number;
+    z: number;
+    v: number;
+    decel: number;
+    sitFrom: THREE.Vector3;
+    sledFrom: THREE.Vector3;
+    sledFromYaw: number;
+    sledYaw: number;
+    puff: number;
+    rides: number;
+    cam: { pos: THREE.Vector3; look: THREE.Vector3 } | null;
+    hiss: { src: AudioBufferSourceNode; gain: GainNode } | null;
+  };
 
   private constructor(
     scene: THREE.Scene,
@@ -253,6 +322,7 @@ export class SnowPlay {
     this.buildPiles(obstacles);
     this.buildRamp(obstacles);
     this.buildKids(obstacles);
+    this.buildHerSled();
     if (QA) {
       document.body.dataset.snow = JSON.stringify(site);
       this.onQa = (e) => this.qa((e as CustomEvent).detail);
@@ -423,7 +493,7 @@ export class SnowPlay {
     const spots: [number, number, number, number, number, boolean][] = [
       // x, z, heading, hat, scarf, top hat
       [-10.5, -3.5, 0.5, 0x212529, 0xfa5252, true],
-      [9.5, -3.2, -0.4, 0x4dabf7, 0xfcc419, false],
+      [3.0, -2.8, -0.4, 0x4dabf7, 0xfcc419, false],
       [6.8, -18.8, 0.1, 0xcc5de8, 0x51cf66, false],
     ];
     for (const [x, z, h, hat, scarf, top] of spots) {
@@ -517,7 +587,7 @@ export class SnowPlay {
     ramp.receiveShadow = true;
     this.g.add(ramp);
     // blue slide track on the slope
-    const track = box(this.g, mat(0x74c0fc), 1.2, 0.04, Math.hypot(8, 2), 10, 1.02, -12);
+    const track = box(this.g, mat(0x74c0fc), 2.2, 0.04, Math.hypot(8, 2), 10.05, 1.02, -12);
     track.rotation.x = Math.atan2(2, 8);
     // side snow steps on the back
     for (let i = 0; i < 4; i++) box(this.g, mat(0xe9f3fb), 1.2, 0.5 * (i + 1), 0.6, 11.8, 0.25 * (i + 1), -14.9 - i * 0.6);
@@ -539,7 +609,7 @@ export class SnowPlay {
       [4.0, -7.0, 'throw'],
       [0.5, -15.0, 'throw'],
       [5.5, -15.5, 'throw'],
-      [10, -7, 'sled'],
+      [KID_LANE, -7, 'sled'],
       [1.6, -18.2, 'build'],
     ];
     homes.forEach(([x, z, role], i) => {
@@ -557,14 +627,8 @@ export class SnowPlay {
     c.partner = d;
     d.partner = c;
     for (const k of [a, b, c, d]) k.f.group.rotation.y = look(k.home.x, k.home.z, k.partner!.home.x, k.partner!.home.z);
-    // sledger: a red sled that rides with her
-    const sled = new THREE.Group();
-    box(sled, mat(0xe03131), 0.9, 0.1, 1.5, 0, 0.18, 0);
-    for (const sx of [-0.4, 0.4]) {
-      box(sled, mat(0x868e96), 0.06, 0.06, 1.6, sx, 0.05, 0.05);
-      box(sled, mat(0x868e96), 0.06, 0.16, 0.06, sx, 0.11, -0.5);
-      box(sled, mat(0x868e96), 0.06, 0.16, 0.06, sx, 0.11, 0.5);
-    }
+    // sledger: a blue sled that rides with the kid (hers is the red one, parked at the foot of the ramp)
+    const sled = buildSled(0x339af0, false);
     this.g.add(sled);
     this.sled = { kid: this.kids[4], sled, t: 0 };
     // builder: a small snowman next to her; she carries its head and puts it on
@@ -728,8 +792,9 @@ export class SnowPlay {
     // her snowball melts if she walks far away, drives or takes something else in her hand
     if (this.held && (herD > 34 || this.ctx.isDriving() || this.ctx.carried())) this.drop();
     if (QA)
-      document.body.dataset.snowplay = JSON.stringify({ ...this.stats, holding: !!this.held, flying: this.shots.length });
+      document.body.dataset.snowplay = JSON.stringify({ ...this.stats, holding: !!this.held, flying: this.shots.length, sled: this.sledDebug() });
     this.puffs.update(dt);
+    this.updateRide(dt);
     if (herD > 90) return; // nobody to watch: keep the frame cheap
 
     // snowmen reactions
@@ -863,12 +928,12 @@ export class SnowPlay {
     const t = s.t;
     // waypoints (x, y, z) — walk legs at ~1.5 m/s
     const walk: [number, number, number][] = [
-      [10, 0, -6.2],
+      [KID_LANE, 0, -6.2],
       [12.9, 0, -8],
       [12.9, 0, -14.6],
       [11.8, 0, -15.2],
       [11.8, 2, -17.2],
-      [10, 2, -17.0],
+      [KID_LANE, 2, -17.0],
     ];
     let pos = new THREE.Vector3();
     let heading = 0;
@@ -885,13 +950,13 @@ export class SnowPlay {
       f.legL.rotation.x = Math.sin(t * 9) * 0.5;
       f.legR.rotation.x = -Math.sin(t * 9) * 0.5;
       // sled is pulled behind on the way back, ready at the top afterwards
-      s.sled.position.set(10, 2.0, -16.6);
+      s.sled.position.set(KID_LANE, 2.0, -16.6);
       s.sled.rotation.set(0, 0, 0);
     } else if (t < 8.8) {
-      pos.set(10, 2, -16.6);
+      pos.set(KID_LANE, 2, -16.6);
       heading = Math.PI;
       sitting = true;
-      s.sled.position.set(10, 2.0, -16.6);
+      s.sled.position.set(KID_LANE, 2.0, -16.6);
       s.sled.rotation.set(0, Math.PI, 0);
     } else {
       // whoosh down the slope (z −16 → −8, y 2 → 0) and glide on to −6
@@ -899,10 +964,10 @@ export class SnowPlay {
       const e = k * k;
       const z = -16.6 + e * 10.4;
       const y = z < -16 ? 2 : z < -8 ? 2 * (1 - (z + 16) / 8) : 0;
-      pos.set(10, y, z);
+      pos.set(KID_LANE, y, z);
       heading = Math.PI; // facing down the slope (+z)
       sitting = true;
-      s.sled.position.set(10, y + 0.02, z);
+      s.sled.position.set(KID_LANE, y + 0.02, z);
       s.sled.rotation.set(z > -16 && z < -8 ? Math.atan2(2, 8) : 0, Math.PI, 0);
       if (t - dt < 9.0 && t >= 9.0 && this.near()) tone(660, 0, 0.3, 'sine', 0.04);
     }
@@ -923,6 +988,328 @@ export class SnowPlay {
       f.group.rotation.x = 0;
     }
     f.group.rotation.y = heading;
+  }
+
+  /* ---------------------------------------------------------------- her sled */
+
+  private buildHerSled(): void {
+    const sled = buildSled(0xe03131, true);
+    sled.rotation.order = 'YXZ';
+    sled.position.copy(SLED_PARK);
+    sled.rotation.y = Math.PI; // front down the field (+Z), ready to be pulled up
+    this.g.add(sled);
+    const ropeM = mat(0xffd43b);
+    const ropes = [0, 1].map(() => {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 5), ropeM);
+      this.g.add(r);
+      return r;
+    });
+    this.her = {
+      sled,
+      ropes,
+      phase: 'off',
+      t: 0,
+      path: [],
+      sledPath: [],
+      lead: 0,
+      s: 0,
+      z: SLED_TOP_Z,
+      v: 0,
+      decel: 3,
+      sitFrom: new THREE.Vector3(),
+      sledFrom: new THREE.Vector3(),
+      sledFromYaw: 0,
+      sledYaw: Math.PI,
+      puff: 0,
+      rides: 0,
+      cam: null,
+      hiss: null,
+    };
+    this.layRope(null);
+    const seat: SwingSeat = {
+      take: () => {
+        this.startRide();
+        return 0;
+      },
+      pose: () => this.ridePose(),
+      done: () => this.her.phase === 'rest' && this.her.t > 1.4,
+      leave: () => this.endRide(),
+      getOff: () => this.rideGetOff(),
+    };
+    this.things.push({
+      object: sled,
+      position: this.w(SLED_PARK),
+      radius: 2.2,
+      requiresClick: true,
+      seat,
+      interact: () => !this.ctx.isPaused() && !this.ctx.isDriving() && this.her.phase === 'off',
+    });
+  }
+
+  private startRide(): void {
+    const h = this.her;
+    this.drop(); // a snowball in her hand melts: both hands on the rope
+    feel('play');
+    const start = this.herLocal().setY(0);
+    const front = SLED_PARK.clone().add(new THREE.Vector3(0, 0, 1.1)); // the end of the rope
+    // round the ramp on its free side, up the snow steps, onto the platform behind the start
+    const route = [
+      front,
+      new THREE.Vector3(11.6, 0, -6.8),
+      new THREE.Vector3(12.9, 0, -8.6),
+      new THREE.Vector3(12.9, 0, -14.6),
+      new THREE.Vector3(11.8, 0, -15.2),
+      new THREE.Vector3(11.8, 2, -17.2),
+      new THREE.Vector3(HER_LANE, 2, -17.7),
+    ];
+    h.path = [start, ...route];
+    h.sledPath = [SLED_PARK.clone(), ...route];
+    h.lead = start.distanceTo(front);
+    h.s = 0;
+    h.t = 0;
+    h.phase = 'walk';
+    h.cam = null;
+  }
+
+  private endRide(): void {
+    const h = this.her;
+    h.phase = 'off';
+    h.sled.position.copy(SLED_PARK);
+    h.sled.rotation.set(0, Math.PI, 0);
+    h.sledYaw = Math.PI;
+    this.layRope(null);
+    this.hissStop();
+    this.ctx.walkAnim(0);
+    if (h.cam) window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: null }));
+    h.cam = null;
+  }
+
+  /** Her feet / seat in the site frame for the current ride phase. */
+  private rideLocal(): { p: THREE.Vector3; dir: THREE.Vector3; sit: boolean; tilt: number } {
+    const h = this.her;
+    if (h.phase === 'walk') {
+      const a = along(h.path, h.s);
+      const d = h.path[a.i + 1].clone().sub(h.path[a.i]).setY(0);
+      return { p: a.p, dir: d.lengthSq() > 0.01 ? d : new THREE.Vector3(-1, 0, 0), sit: false, tilt: 0 };
+    }
+    if (h.phase === 'sit') {
+      const k = Math.min(1, h.t / 0.9);
+      const seatP = new THREE.Vector3(HER_LANE, 2 + 0.3, SLED_TOP_Z - 0.3);
+      const p = h.sitFrom.clone().lerp(seatP, k);
+      return { p, dir: new THREE.Vector3(0, 0, 1), sit: k > 0.45, tilt: 0 };
+    }
+    // down / rest: sitting on the sled, just behind its middle (legs forward on it)
+    const z = h.z - 0.3;
+    return {
+      p: new THREE.Vector3(h.sled.position.x, rampYs(z) + 0.3, z),
+      dir: new THREE.Vector3(0, 0, 1),
+      sit: true,
+      tilt: rampPitch(h.z),
+    };
+  }
+
+  private ridePose(): { pos: THREE.Vector3; heading: number; tilt: number; stand?: boolean } {
+    this.g.updateMatrixWorld(true);
+    const s = this.rideLocal();
+    const pos = this.g.localToWorld(s.p.clone());
+    const heading = this.site.rot + Math.atan2(-s.dir.x, -s.dir.z);
+    return s.sit ? { pos, heading, tilt: s.tilt } : { pos, heading, tilt: 0, stand: true };
+  }
+
+  private rideGetOff(): THREE.Vector3 {
+    const h = this.her;
+    const me = this.rideLocal().p;
+    let off: THREE.Vector3;
+    if (h.phase === 'rest' || (h.phase === 'down' && h.z > -8.6)) off = new THREE.Vector3(HER_LANE - 1.25, 0, Math.min(h.z - 0.4, -4.9)); // beside the sled
+    else if (me.y > 0.05 || (me.x > 8.4 && me.x < 12.7 && me.z < -9.2)) off = new THREE.Vector3(7.9, 0, THREE.MathUtils.clamp(me.z, -18, -9.8)); // beside the ramp
+    else off = me.setY(0);
+    return this.w(off);
+  }
+
+  private updateRide(dt: number): void {
+    const h = this.her;
+    if (h.phase === 'off') return;
+    h.t += dt;
+    const sled = h.sled;
+    if (h.phase === 'walk') {
+      h.s += dt * 1.9;
+      this.ctx.walkAnim(1.9);
+      // the sled follows on the rope (it starts moving once she has the rope in her hand)
+      const ss = h.s - h.lead;
+      const a = along(h.sledPath, ss);
+      sled.position.copy(a.p);
+      const d = h.sledPath[a.i + 1].clone().sub(h.sledPath[a.i]);
+      const flat = Math.hypot(d.x, d.z);
+      if (ss > 0 && flat > 0.01) {
+        const want = Math.atan2(-d.x, -d.z);
+        h.sledYaw += Math.atan2(Math.sin(want - h.sledYaw), Math.cos(want - h.sledYaw)) * Math.min(1, dt * 6);
+      }
+      sled.rotation.set(ss > 0 && flat > 0.01 ? Math.atan(d.y / flat) * 0.8 : 0, h.sledYaw, 0);
+      if (h.s >= polyLen(h.path)) {
+        h.phase = 'sit';
+        h.t = 0;
+        h.sitFrom.copy(h.path[h.path.length - 1]);
+        h.sledFrom.copy(sled.position);
+        h.sledFromYaw = h.sledYaw;
+        this.ctx.walkAnim(0);
+      }
+    } else if (h.phase === 'sit') {
+      // she turns the sled round at the top of the ramp and sits on it
+      const k = Math.min(1, h.t / 0.7);
+      const e = k * k * (3 - 2 * k);
+      sled.position.copy(h.sledFrom).lerp(new THREE.Vector3(HER_LANE, 2, SLED_TOP_Z), e);
+      const turn = Math.atan2(Math.sin(Math.PI - h.sledFromYaw), Math.cos(Math.PI - h.sledFromYaw));
+      h.sledYaw = h.sledFromYaw + turn * e;
+      sled.rotation.set(0, h.sledYaw, 0);
+      if (h.t >= 1.2) {
+        h.phase = 'down';
+        h.t = 0;
+        h.z = SLED_TOP_Z;
+        h.v = 0.7;
+        h.decel = 0;
+        h.rides++;
+        const first = !this.ctx.flag('snow:sled');
+        if (first) this.ctx.setFlag('snow:sled', 1);
+        this.ctx.say([first ? 'Uiii! Que rápido!' : 'Uiii!']);
+        [523, 659, 784].forEach((f, i) => tone(f, i * 0.08, 0.12, 'triangle', 0.05));
+        this.hissStart();
+      }
+    } else if (h.phase === 'down') {
+      if (h.z < -16) h.v += 1.2 * dt; // a little push on the flat top
+      else if (h.z < -8) h.v += 1.4 * dt; // downhill: faster and faster
+      else {
+        // on the flat: brake evenly so it glides to a gentle stop right at the parking spot
+        if (h.decel <= 0) h.decel = Math.max(1.2, (h.v * h.v) / (2 * Math.max(0.5, SLED_PARK.z - h.z)));
+        h.v = Math.max(0, h.v - h.decel * dt);
+      }
+      h.z = Math.min(SLED_PARK.z, h.z + h.v * dt);
+      const sp = Math.min(1, h.v / 3.5);
+      const sway = Math.sin(h.t * 2.2) * 0.13 * sp;
+      sled.position.set(HER_LANE + sway, rampYs(h.z), h.z);
+      sled.rotation.set(rampPitch(h.z), Math.PI + Math.cos(h.t * 2.2) * 0.06 * sp, Math.sin(h.t * 6.5) * 0.05 * sp);
+      h.sledYaw = Math.PI;
+      // powder from both sides
+      h.puff -= dt;
+      if (h.v > 1.2 && h.puff <= 0) {
+        h.puff = 0.06;
+        for (const sx of [-0.5, 0.5]) this.puffs.burst(new THREE.Vector3(sled.position.x + sx, sled.position.y + 0.08, h.z + 0.55), 2, 0xffffff, 0.9 + sp);
+      }
+      this.hissLevel(sp);
+      if (h.v <= 0 || h.z >= SLED_PARK.z) {
+        h.phase = 'rest';
+        h.t = 0;
+        h.z = SLED_PARK.z;
+        sled.position.copy(SLED_PARK);
+        sled.rotation.set(0, Math.PI, 0);
+        this.hissStop();
+        this.puffs.burst(new THREE.Vector3(HER_LANE, 0.15, SLED_PARK.z + 0.8), 10, 0xffffff, 1.6);
+        [784, 659, 988].forEach((f, i) => tone(f, i * 0.09, 0.12, 'triangle', 0.045));
+      }
+    }
+    this.layRope(h.phase);
+    this.rideCam(dt);
+  }
+
+  /** The rope: from the two front corners of the sled to her hand(s). */
+  private layRope(phase: string | null): void {
+    const h = this.her;
+    if (!phase || phase === 'off') {
+      // lying coiled on the sled
+      h.sled.updateMatrixWorld(true);
+      const a = h.sled.localToWorld(new THREE.Vector3(-0.35, 0.32, -0.95));
+      const b = h.sled.localToWorld(new THREE.Vector3(0, 0.29, -0.2));
+      const c = h.sled.localToWorld(new THREE.Vector3(0.35, 0.32, -0.95));
+      this.rope(h.ropes[0], this.g.worldToLocal(a), this.g.worldToLocal(b.clone()));
+      this.rope(h.ropes[1], this.g.worldToLocal(c), this.g.worldToLocal(b));
+      return;
+    }
+    this.g.updateMatrixWorld(true);
+    h.sled.updateMatrixWorld(true);
+    this.host.root.updateMatrixWorld(true);
+    const pulling = phase === 'walk' && h.s > h.lead;
+    const handLocal = pulling ? new THREE.Vector3(0.3, 0.85, 0.15) : phase === 'walk' ? HAND.clone() : new THREE.Vector3(0, 0.95, -0.3);
+    const hand = this.g.worldToLocal(this.host.root.localToWorld(handLocal));
+    if (phase === 'walk' && !pulling) {
+      // not holding it yet: still lying on the sled
+      this.layRope(null);
+      return;
+    }
+    for (const [i, sx] of [
+      [0, -0.4],
+      [1, 0.4],
+    ] as const) {
+      const a = this.g.worldToLocal(h.sled.localToWorld(new THREE.Vector3(sx, 0.32, -0.95)));
+      this.rope(h.ropes[i], a, hand);
+    }
+  }
+
+  private rope(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
+    const d = b.clone().sub(a);
+    const len = Math.max(0.01, d.length());
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.scale.set(1, len, 1);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(len));
+  }
+
+  /** Ride camera (like the playground slides): behind her on the way up, then from the side as she whooshes down. */
+  private rideCam(dt: number): void {
+    const h = this.her;
+    const me = this.rideLocal().p;
+    let want: THREE.Vector3;
+    if (h.phase === 'walk' && h.s < h.lead + 4) want = new THREE.Vector3(me.x - 5.5, me.y + 4.2, me.z + 6.5);
+    else if (h.phase === 'walk') want = new THREE.Vector3(5.2, me.y + 4.5, me.z + 3.5);
+    else want = new THREE.Vector3(HER_LANE - 6.8, Math.max(2.4, me.y + 2.8), me.z + 4.2);
+    const look = me.clone().setY(me.y + 0.7);
+    if (!h.cam) h.cam = { pos: want.clone(), look: look.clone() };
+    h.cam.pos.lerp(want, Math.min(1, dt * 2.2));
+    h.cam.look.lerp(look, Math.min(1, dt * 5));
+    const p = this.w(h.cam.pos);
+    const l = this.w(h.cam.look);
+    window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: { x: l.x, z: l.z, h: p.y, fromX: p.x, fromZ: p.z, lookY: l.y } }));
+  }
+
+  /** The swish of the runners on the snow (filtered noise, louder the faster she goes). */
+  private hissStart(): void {
+    const ac = audioContext();
+    if (!ac || this.her.hiss) return;
+    const len = ac.sampleRate;
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const f = ac.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 2400;
+    f.Q.value = 0.7;
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    src.connect(f).connect(gain).connect(ac.destination);
+    src.start();
+    this.her.hiss = { src, gain };
+  }
+  private hissLevel(k: number): void {
+    const ac = audioContext();
+    if (!ac || !this.her.hiss) return;
+    this.her.hiss.gain.gain.setTargetAtTime(0.09 * k, ac.currentTime, 0.08);
+  }
+  private hissStop(): void {
+    const hs = this.her?.hiss;
+    if (!hs) return;
+    this.her.hiss = null;
+    const ac = audioContext();
+    if (ac) {
+      hs.gain.gain.setTargetAtTime(0, ac.currentTime, 0.06);
+      hs.src.stop(ac.currentTime + 0.4);
+    } else hs.src.stop();
+  }
+
+  private sledDebug(): Record<string, unknown> {
+    const h = this.her;
+    if (!h) return {};
+    const p = this.w(h.sled.position.clone());
+    return { phase: h.phase, t: +h.t.toFixed(2), z: +h.z.toFixed(2), v: +h.v.toFixed(2), rides: h.rides, at: [+p.x.toFixed(1), +p.y.toFixed(2), +p.z.toFixed(1)], park: this.w(SLED_PARK).toArray().map((v) => +v.toFixed(1)) };
   }
 
   private near(): boolean {
@@ -999,11 +1386,13 @@ export class SnowPlay {
       piles: this.piles.map((p) => this.w(p.clone()).toArray().map((v) => +v.toFixed(1))),
       ...this.stats,
       holding: !!this.held,
+      sled: this.sledDebug(),
     };
   }
 
   dispose(): void {
     this.drop();
+    this.hissStop();
     this.flyers.clear();
     this.g.removeFromParent();
     if (this.onQa) window.removeEventListener('rainbow-snow', this.onQa);

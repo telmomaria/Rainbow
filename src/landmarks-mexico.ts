@@ -5,7 +5,7 @@ import { tone } from './audio';
 import type { GameCtx } from './gamectx';
 import type { towerClimb } from './landmarks';
 import { gemMesh, openSpot } from './places';
-import { inNoSpawn } from './spawn';
+import { inNoSpawn, isFree } from './spawn';
 import { buildFolk } from './venue';
 import { onRoad, ROADS, SPAWN, type Interactable, type Obstacle, type World } from './world';
 
@@ -23,9 +23,10 @@ import { onRoad, ROADS, SPAWN, type Interactable, type Obstacle, type World } fr
  *  - Bandeirinhas (papel picado) vermelhas, brancas e verdes em fios entre pares de edifícios próximos, acima da
  *    cabeça, nunca por cima das ruas; abanam com o vento (um InstancedMesh para todas).
  *  - Crianças com máscaras de caveirinha do Dia dos Mortos (coloridas, com flores, nada assustadoras) a brincar à
- *    apanhada num relvado. Ficam aqui (e não em src/folk/) porque correm por um círculo largo e não são sólidas —
- *    o palco fixo e o corpo sólido do Puppet não servem — e porque assim os ex-líbris já as evitam ao escolher sítio.
- *    Quando ela chega perto param, viram-se para ela, saltam, acenam e riem-se.
+ *    apanhada em grupo, a correr de sítio em sítio por um quarteirão inteiro (passeios, praças, relva; nunca a estrada
+ *    nem dentro de obstáculos) — antes corriam num circuito fixo que parecia uma pista (Telmo, 2026-12-08). Ficam aqui
+ *    (e não em src/folk/) porque se movem em grupo e não são sólidas. Quando ela chega perto param, viram-se para ela,
+ *    saltam, acenam e riem-se; uns segundos depois voltam a brincar.
  *
  * Sem UI: nada de ícones, setas ou texto no mundo; feedback = som, movimento, luz e a voz da narradora.
  * Desempenho: cada construção é uma só malha com cores por vértice (mergeGeometries), materiais partilhados.
@@ -877,37 +878,82 @@ interface Kid {
   legR: THREE.Group;
   armL: THREE.Group;
   armR: THREE.Group;
-  off: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  /** own pace (×), orbit angle/radius/speed round the group point, leg phase */
+  pace: number;
+  ang: number;
+  orbR: number;
+  orbW: number;
+  ph: number;
+  /** s left standing still (just got tagged: counts before chasing) */
+  hold: number;
 }
 
-function buildChildren(scene: THREE.Scene, obstacles: Obstacle[], rng: () => number, ctx: GameCtx): { things: Interactable[]; debug: Record<string, unknown> } | null {
-  const RX = 5;
-  const RZ = 3.4;
-  const spot = openSpot(obstacles, rng, 7.5, { minD: 28, maxD: 125, roadGap: 6 });
-  if (!spot) return null;
-  const C = new THREE.Vector3(spot.x, 0, spot.z);
-  const rot = rng() * Math.PI;
-  const group = new THREE.Group();
-  group.position.copy(C);
-  group.rotation.y = rot;
-  scene.add(group);
+/** Map edge the group never passes (the ground is ±140). */
+const KIDS_LIM = 130;
+/** Distance from a road's centre line the group keeps (road half 4 + pavement): they never step on the road. */
+const KIDS_PAD = ROADS.width / 2 + 2.2;
 
-  // a worn earth track where they always run, and marigolds (cempasúchil) round the edge
-  const track = new THREE.Mesh(new THREE.RingGeometry(0.88, 1.12, 40), new THREE.MeshStandardMaterial({ color: 0xb89a6a, roughness: 1 }));
-  track.rotation.x = -Math.PI / 2;
-  track.scale.set(RX, RZ, 1);
-  track.position.y = 0.02;
-  track.receiveShadow = true;
-  group.add(track);
-  const fl = new Painter();
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + 0.3;
-    const x = Math.cos(a) * (RX + 1.8);
-    const z = Math.sin(a) * (RZ + 1.8);
-    fl.ball(0x2f9e44, 0.28, x, 0.18, z, 0.6);
-    for (let k = 0; k < 4; k++) fl.ball(k % 2 ? 0xff922b : 0xfab005, 0.14, x + Math.cos(k * 1.6) * 0.2, 0.36, z + Math.sin(k * 1.6) * 0.2);
+/** The block (between roads / map edge) a point is in, shrunk so the edges stay on the pavement. */
+function kidsBlock(x: number, z: number): Obstacle {
+  const span = (v: number, roads: readonly number[]): [number, number] => {
+    let lo = -KIDS_LIM;
+    let hi = KIDS_LIM;
+    for (const r of roads) {
+      if (r < v) lo = Math.max(lo, r + KIDS_PAD);
+      else hi = Math.min(hi, r - KIDS_PAD);
+    }
+    return [lo, hi];
+  };
+  const [minX, maxX] = span(x, ROADS.xs);
+  const [minZ, maxZ] = span(z, ROADS.zs);
+  return { minX, maxX, minZ, maxZ };
+}
+
+/** Free area of a block (the airport doesn't count). */
+function kidsBlockRoom(b: Obstacle): number {
+  const a = AIRPORT_ZONE;
+  const ox = Math.max(0, Math.min(b.maxX, a.maxX) - Math.max(b.minX, a.minX));
+  const oz = Math.max(0, Math.min(b.maxZ, a.maxZ) - Math.max(b.minZ, a.minZ));
+  return (b.maxX - b.minX) * (b.maxZ - b.minZ) - ox * oz;
+}
+
+/**
+ * Children playing tag ("apanhada") all over one city block (Telmo, 2026-12-08: before they ran round a fixed loop
+ * and it looked like a running track). The group shares a moving "play point" that runs to a random free destination
+ * (pavement, plazas, grass — never the road, a building or another obstacle; the straight way there is checked once,
+ * when it is chosen), mills about there for a few seconds and picks another one, preferring places it hasn't been.
+ * Each child steers on its own: the chaser goes after the nearest friend, the others circle the play point at their
+ * own radius and pace and dodge away from the chaser; a tag = a little laugh and the new chaser counts for a moment.
+ * They keep apart from each other and from her and slide along obstacles. They stay on one block (no road crossing:
+ * there are no crossings in the generated city). When she comes close they stop, turn, hop and wave; after a few
+ * seconds they run off and play again. Per frame: 4 children × a short obstacle list (the ones near the current leg).
+ */
+function buildChildren(scene: THREE.Scene, obstacles: Obstacle[], rng: () => number, ctx: GameCtx): { things: Interactable[]; debug: Record<string, unknown> } | null {
+  // start: an open spot, on the roomiest block of a few tries
+  let spot: THREE.Vector3 | null = null;
+  let B: Obstacle | null = null;
+  let room = -1;
+  for (let k = 0; k < 6; k++) {
+    const s = openSpot(obstacles, rng, 3, { minD: 28, maxD: 125, roadGap: 4 });
+    if (!s) continue;
+    const b = kidsBlock(s.x, s.z);
+    const r = kidsBlockRoom(b);
+    if (r > room) {
+      room = r;
+      spot = s;
+      B = b;
+    }
   }
-  group.add(fl.mesh());
+  if (!spot || !B) return null;
+  const blk = B;
+  const A = AIRPORT_ZONE;
+
+  const group = new THREE.Group(); // at the origin: the children move in world coordinates
+  scene.add(group);
 
   const shirts = [0xff6b6b, 0x4dabf7, 0xcc5de8, 0x20c997, 0xfcc419];
   const skins = [0xe0ac69, 0xc68642, 0xf1c27d, 0x8d5524, 0xe0ac69];
@@ -933,23 +979,104 @@ function buildChildren(scene: THREE.Scene, obstacles: Obstacle[], rng: () => num
     root.scale.setScalar(0.6);
     root.add(f.group);
     group.add(root);
-    kids.push({ root, legL: legs[0], legR: legs[1], armL: f.armL, armR: f.armR, off: (i / N) * Math.PI * 2 * 0.78 });
+    const a = (i / N) * Math.PI * 2;
+    kids.push({
+      root, legL: legs[0], legR: legs[1], armL: f.armL, armR: f.armR,
+      x: spot.x + Math.cos(a) * 1.5, z: spot.z + Math.sin(a) * 1.5, vx: 0, vz: 0,
+      pace: 0.9 + rng() * 0.22, ang: a, orbR: 1.4 + rng() * 1.8, orbW: (0.5 + rng() * 0.5) * (i % 2 ? 1 : -1), ph: rng() * 6, hold: 0,
+    });
+    root.position.set(kids[i].x, 0, kids[i].z);
   }
 
-  let s = 0; // where the group is on the loop (radians)
-  let w = 0.75; // angular speed (rad/s); sign = direction
-  let dir = 1;
-  let flip = 7 + rng() * 4;
+  /** Obstacles near the current leg (refreshed with each new destination): the per-frame checks only look at these. */
+  let near: Obstacle[] = [];
+  const nearAround = (x0: number, z0: number, x1: number, z1: number, m: number): Obstacle[] => {
+    const lx = Math.min(x0, x1) - m, hx = Math.max(x0, x1) + m, lz = Math.min(z0, z1) - m, hz = Math.max(z0, z1) + m;
+    return obstacles.filter((o) => o.maxX > lx && o.minX < hx && o.maxZ > lz && o.minZ < hz);
+  };
+  /** Somewhere the group may be (r = clearance): inside the block, off the road/airport/venues, clear of obstacles. */
+  const okAt = (x: number, z: number, r: number, list: Obstacle[]): boolean =>
+    x > blk.minX + r && x < blk.maxX - r && z > blk.minZ + r && z < blk.maxZ - r &&
+    !onRoad(x, z, KIDS_PAD - ROADS.width / 2 - 0.4) &&
+    !(x + r > A.minX && x - r < A.maxX && z + r > A.minZ && z - r < A.maxZ) &&
+    !inNoSpawn(x, z, r * 0.5) &&
+    isFree(x, z, r, list);
+
+  // the shared play point and where it is heading
+  const L = { x: spot.x, z: spot.z };
+  const dest = { x: spot.x, z: spot.z };
+  const visited: { x: number; z: number }[] = [];
+  let mode: 'run' | 'mill' = 'mill';
+  let millT = 1.5;
+  let legCount = 0;
+  /** Choose the next destination: free, reachable in a straight line, preferably somewhere new (and away from `avoid`). */
+  const pickDest = (avoid?: { x: number; z: number }): boolean => {
+    const local = nearAround(L.x - 55, L.z - 55, L.x + 55, L.z + 55, 4);
+    let best: { x: number; z: number } | null = null;
+    let bestScore = -Infinity;
+    for (let i = 0, found = 0; i < 60 && found < 8; i++) {
+      // anywhere on the block within ~55 m (the block is long and narrow: sampling a circle wastes most tries)
+      const x0 = Math.max(blk.minX, L.x - 55);
+      const z0 = Math.max(blk.minZ, L.z - 55);
+      const x = x0 + Math.random() * (Math.min(blk.maxX, L.x + 55) - x0);
+      const z = z0 + Math.random() * (Math.min(blk.maxZ, L.z + 55) - z0);
+      const d = Math.hypot(x - L.x, z - L.z);
+      if (d < 14) continue;
+      if (!okAt(x, z, 2.6, local)) continue;
+      let clear = true;
+      const n = Math.ceil(d / 1.2);
+      for (let s = 1; s < n && clear; s++) clear = okAt(L.x + (x - L.x) * (s / n), L.z + (z - L.z) * (s / n), 1.9, local);
+      if (!clear) continue;
+      found++;
+      // somewhere it hasn't been lately, a bit of a run, and (after greeting her) away from her
+      let score = Math.min(...visited.map((v) => Math.hypot(v.x - x, v.z - z)), 60) * 1.5 + d * 0.3 + Math.random() * 8;
+      if (avoid) score += Math.hypot(x - avoid.x, z - avoid.z) - Math.hypot(L.x - avoid.x, L.z - avoid.z);
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, z };
+      }
+    }
+    if (!best) return false;
+    dest.x = best.x;
+    dest.z = best.z;
+    visited.push({ ...best });
+    if (visited.length > 5) visited.shift();
+    near = nearAround(L.x, L.z, dest.x, dest.z, 5);
+    legCount++;
+    return true;
+  };
+  near = nearAround(L.x, L.z, L.x, L.z, 8);
+
   let it = 0; // who is "it" (the chaser)
+  let lastIt = -1;
+  let lastTag = 0;
   let t = 0;
   let greet = 0; // 0..1: stopped to look at her
+  let greetT = 0; // s greeting this time
+  let armed = true; // greeting only once per approach
   let said = 0;
+  let lastSay = -1e9;
+  let dbgT = 0;
   const lines = ['Olha! Crianças com máscaras do Dia dos Mortos!', 'Estão a brincar à apanhada!', 'Que máscaras tão coloridas!'];
-  const R = Math.max(RX, RZ) + 3.5;
-  const local = new THREE.Vector3();
+  const R = 7;
+  const C = new THREE.Vector3(spot.x, 0, spot.z); // the group's centre (the "touch" spot)
   const laugh = () => {
     [0, 0.12, 0.24, 0.4, 0.52].forEach((d, k) => tone(880 + (k % 2) * 220 + k * 40, d, 0.08, 'triangle', 0.035));
   };
+  const kidOk = (x: number, z: number): boolean => okAt(x, z, 0.35, near);
+  const debug: Record<string, unknown> = { n: N, block: [blk.minX, blk.maxX, blk.minZ, blk.maxZ].map((v) => +v.toFixed(1)) };
+  const writeDebug = () => {
+    debug.at = [+C.x.toFixed(1), +C.z.toFixed(1)];
+    debug.pos = kids.map((k) => [+k.x.toFixed(2), +k.z.toFixed(2)]);
+    debug.dest = [+dest.x.toFixed(1), +dest.z.toFixed(1)];
+    debug.mode = greet > 0.5 ? 'greet' : mode;
+    debug.it = it;
+    debug.legs = legCount;
+    // QA: samples where a child stood inside an obstacle or on the road (must stay 0)
+    for (const k of kids) if (!isFree(k.x, k.z, 0.3, obstacles) || onRoad(k.x, k.z)) debug.bad = ((debug.bad as number) ?? 0) + 1;
+  };
+  writeDebug();
+
   return {
     things: [
       {
@@ -958,58 +1085,212 @@ function buildChildren(scene: THREE.Scene, obstacles: Obstacle[], rng: () => num
         radius: R,
         interact() {
           laugh();
-          ctx.say([lines[said % lines.length]]);
-          said++;
+          if (t - lastSay > 25) {
+            lastSay = t;
+            ctx.say([lines[said % lines.length]]);
+            said++;
+          }
         },
         update(dt) {
           if (ctx.isPaused()) return;
+          dt = Math.min(dt, 0.1);
           t += dt;
           const her = ctx.player;
-          const near = Math.hypot(her.x - C.x, her.z - C.z) < R && !ctx.isDriving();
-          greet = THREE.MathUtils.clamp(greet + (near ? dt * 2 : -dt * 1.2), 0, 1);
-          // tag: every few seconds the chaser catches someone and everyone turns round
-          flip -= dt;
-          if (flip <= 0 && greet === 0) {
-            flip = 7 + Math.random() * 5;
-            dir = -dir;
-            it = (it + (dir > 0 ? 1 : N - 1)) % N;
+          const dHer = Math.hypot(her.x - C.x, her.z - C.z);
+          if (dHer > R + 4) armed = true;
+          const near0 = armed && dHer < R && !ctx.isDriving();
+          if (near0) {
+            greetT += dt;
+            if (greetT > 5.5) {
+              // enough waving: off they run again (away from her)
+              armed = false;
+              greetT = 0;
+              mode = 'run';
+              if (!pickDest(her)) mode = 'mill';
+            }
+          } else greetT = 0;
+          const greeting = near0 && armed;
+          greet = THREE.MathUtils.clamp(greet + (greeting ? dt * 2 : -dt * 1.2), 0, 1);
+          const play = 1 - greet;
+
+          // --- the play point: runs to the destination, waits for stragglers, mills about on arrival
+          let spread = 0;
+          for (const k of kids) spread = Math.max(spread, Math.hypot(k.x - L.x, k.z - L.z));
+          if (mode === 'run') {
+            const dx = dest.x - L.x;
+            const dz = dest.z - L.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 0.6) {
+              mode = 'mill';
+              millT = 2 + Math.random() * 4;
+            } else {
+              const wait = THREE.MathUtils.clamp((11 - spread) / 4, 0, 1);
+              let sp = 2.8 * (0.8 + 0.3 * Math.sin(t * 0.9) + 0.12 * Math.sin(t * 2.3)) * wait * play;
+              if (Math.random() < dt * 0.04) {
+                // a little stop on the way
+                mode = 'mill';
+                millT = 0.8 + Math.random() * 1.2;
+              }
+              sp = Math.min(sp * dt, d);
+              L.x += (dx / d) * sp;
+              L.z += (dz / d) * sp;
+            }
+          } else if (play > 0.5) {
+            millT -= dt;
+            if (millT <= 0) {
+              mode = 'run';
+              if (!pickDest()) {
+                mode = 'mill';
+                millT = 1.5;
+              }
+            }
+          }
+          const orbit = mode === 'mill' ? 1.6 : 0.7; // round and round each other when they stop
+
+          // --- tag
+          const chaser = kids[it];
+          let quarry = -1;
+          let qd = Infinity;
+          kids.forEach((k, i) => {
+            if (i === it || (i === lastIt && t - lastTag < 2.5)) return;
+            const d = Math.hypot(k.x - chaser.x, k.z - chaser.z);
+            if (d < qd) {
+              qd = d;
+              quarry = i;
+            }
+          });
+          if (quarry >= 0 && qd < 0.75 && chaser.hold <= 0 && play > 0.9) {
+            lastIt = it;
+            lastTag = t;
+            it = quarry;
+            kids[it].hold = 0.9; // the new chaser counts a moment
             if (Math.hypot(her.x - C.x, her.z - C.z) < 25) laugh();
           }
-          w += (dir * 0.75 - w) * Math.min(1, dt * 2.5);
-          const run = Math.abs(w) / 0.75 * (1 - greet);
-          s += w * dt * (1 - greet);
-          local.set(her.x - C.x, 0, her.z - C.z).applyAxisAngle(UP, -rot);
+          const bored = Math.min(1, Math.max(0, (t - lastTag - 8) / 6)); // nobody caught for a while: the chaser speeds up
+
+          // --- each child
+          let cx = 0;
+          let cz = 0;
           kids.forEach((k, i) => {
-            // the chaser closes in on the one ahead, then drops back a little
-            const lag = i === it ? Math.sin(t * 1.3) * 0.35 : 0;
-            const a = s + k.off - dir * lag;
-            const x = Math.cos(a) * RX;
-            const z = Math.sin(a) * RZ;
-            k.root.position.set(x, 0, z);
-            // facing: along the loop while running, at her while greeting (people face -Z)
-            const tx = -Math.sin(a) * RX * Math.sign(w || 1);
-            const tz = Math.cos(a) * RZ * Math.sign(w || 1);
-            const runYaw = Math.atan2(tx, tz) + Math.PI;
-            const herYaw = Math.atan2(local.x - x, local.z - z) + Math.PI;
-            let d = (greet > 0.5 ? herYaw : runYaw) - k.root.rotation.y;
+            k.hold = Math.max(0, k.hold - dt);
+            k.ang += k.orbW * orbit * dt;
+            let tx: number;
+            let tz: number;
+            let max = 3.1 * k.pace;
+            if (i === it && quarry >= 0) {
+              const q = kids[quarry];
+              tx = q.x + q.vx * 0.3;
+              tz = q.z + q.vz * 0.3;
+              // never chase far from the group
+              const fx = tx - L.x;
+              const fz = tz - L.z;
+              const f = Math.hypot(fx, fz);
+              if (f > 5) {
+                tx = L.x + (fx / f) * 5;
+                tz = L.z + (fz / f) * 5;
+              }
+              max *= 1.12 + bored * 0.25;
+            } else {
+              tx = L.x + Math.cos(k.ang) * k.orbR;
+              tz = L.z + Math.sin(k.ang) * k.orbR;
+              // dodge away from the chaser
+              const ax = k.x - chaser.x;
+              const az = k.z - chaser.z;
+              const ad = Math.hypot(ax, az);
+              if (ad < 2.6 && ad > 0.01) {
+                tx += (ax / ad) * (2.6 - ad) * 1.4;
+                tz += (az / ad) * (2.6 - ad) * 1.4;
+                max *= 1.1;
+              }
+            }
+            if (mode === 'run') max += 0.6; // keep up with the group
+            const gx = tx - k.x;
+            const gz = tz - k.z;
+            const gd = Math.hypot(gx, gz) || 1;
+            const want = k.hold > 0 ? 0 : Math.min(max, gd * 1.6) * play;
+            let dvx = (gx / gd) * want;
+            let dvz = (gz / gd) * want;
+            // keep apart from each other and from her
+            for (let j = 0; j < N; j++) {
+              if (j === i) continue;
+              const o = kids[j];
+              const sx = k.x - o.x;
+              const sz = k.z - o.z;
+              const sd = Math.hypot(sx, sz);
+              if (sd < 0.85 && sd > 0.001) {
+                dvx += (sx / sd) * (0.85 - sd) * 6;
+                dvz += (sz / sd) * (0.85 - sd) * 6;
+              }
+            }
+            const hx = k.x - her.x;
+            const hz = k.z - her.z;
+            const hd = Math.hypot(hx, hz);
+            if (hd < 1.3 && hd > 0.001) {
+              dvx += (hx / hd) * (1.3 - hd) * 5;
+              dvz += (hz / hd) * (1.3 - hd) * 5;
+            }
+            // smooth: gentle acceleration and wide curves
+            const s = Math.min(1, dt * 3.2);
+            k.vx += (dvx - k.vx) * s;
+            k.vz += (dvz - k.vz) * s;
+            // move, sliding along whatever is in the way (never onto the road or into an obstacle)
+            const nx = k.x + k.vx * dt;
+            const nz = k.z + k.vz * dt;
+            if (kidOk(nx, nz)) {
+              k.x = nx;
+              k.z = nz;
+            } else if (kidOk(nx, k.z)) {
+              k.x = nx;
+              k.vz *= 0.5;
+            } else if (kidOk(k.x, nz)) {
+              k.z = nz;
+              k.vx *= 0.5;
+            } else {
+              k.vx *= -0.3;
+              k.vz *= -0.3;
+            }
+            k.root.position.x = k.x;
+            k.root.position.z = k.z;
+            cx += k.x;
+            cz += k.z;
+
+            // facing: where they run, at her while greeting (people face -Z)
+            const sp = Math.hypot(k.vx, k.vz);
+            let yaw = k.root.rotation.y;
+            if (greet > 0.5) yaw = Math.atan2(her.x - k.x, her.z - k.z) + Math.PI;
+            else if (sp > 0.35) yaw = Math.atan2(k.vx, k.vz) + Math.PI;
+            else if (i !== it && k.hold <= 0) yaw = Math.atan2(chaser.x - k.x, chaser.z - k.z) + Math.PI; // keep an eye on the chaser
+            let d = yaw - k.root.rotation.y;
             d = Math.atan2(Math.sin(d), Math.cos(d));
             k.root.rotation.y += d * Math.min(1, dt * 8);
-            const ph = t * 11 + i * 1.3;
-            const sw = Math.sin(ph) * 0.9 * run;
+            const run = Math.min(1, sp / 2.6);
+            k.ph += dt * (5 + sp * 2.6);
+            const sw = Math.sin(k.ph) * 0.9 * run;
             k.legL.rotation.x = sw;
             k.legR.rotation.x = -sw;
             k.armL.rotation.x = -sw * 0.9;
-            k.armR.rotation.x = i === it && greet < 0.5 ? -1.4 : sw * 0.9; // the chaser reaches out
+            k.armR.rotation.x = i === it && greet < 0.5 && k.hold <= 0 ? -1.4 : sw * 0.9; // the chaser reaches out
+            // counting: hands over the eyes
+            if (k.hold > 0 && greet < 0.5) {
+              k.armL.rotation.x = -2.6;
+              k.armR.rotation.x = -2.6;
+            }
             // greeting: hop and wave
-            const hop = greet > 0.5 ? Math.abs(Math.sin(t * 7 + i)) * 0.35 : Math.abs(Math.sin(ph)) * 0.08 * run;
+            const hop = greet > 0.5 ? Math.abs(Math.sin(t * 7 + i)) * 0.35 : Math.abs(Math.sin(k.ph)) * 0.08 * run;
             k.root.position.y = hop;
             k.armR.rotation.z = greet * (2.4 + Math.sin(t * 10 + i) * 0.35);
             k.armL.rotation.z = greet > 0.5 && i % 2 ? -2.4 : 0;
           });
+          C.set(cx / N, 0, cz / N);
+          dbgT -= dt;
+          if (dbgT <= 0) {
+            dbgT = 0.25;
+            writeDebug();
+          }
         },
       },
     ],
-    debug: { at: [+C.x.toFixed(1), +C.z.toFixed(1)], n: N },
+    debug,
   };
 }
 

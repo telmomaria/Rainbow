@@ -92,4 +92,9 @@ export interface GameCtx {
   showPhoto(dataUrl: string): Promise<void>;
   /** Brief white screen flash (camera shutter). */
   flash(): void;
+  /**
+   * Her arms (shoulder pivots, [left, right]; empty for characters without arms), to pose them for a moment
+   * (beach volleyball). Pose them in an update() (runs after main's player.update) and put the rotations back after.
+   */
+  herArms?(): THREE.Object3D[];
 }

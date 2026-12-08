@@ -9,8 +9,10 @@ import { PERSON_BODY_HALF, PERSON_CLEAR, mulberry32, type Interactable, type Obs
  * Rio de Janeiro — life on the long beach (beach.ts draws the sand, the promenade and the sea):
  *  - sunbathers lying on towels under colourful umbrellas (umbrellas + towels instanced);
  *  - a beach-volleyball game: net + 4 players batting the ball back and forth over the net, in a loop;
- *    when she walks up to the side of the court (or taps the court / the ball) the next pass comes to her and
- *    bounces back into the game;
+ *    when she steps onto the court she joins in: the 1st or 2nd ball is passed to her (then every 2–3 touches),
+ *    she plays it back by herself if she is still there (or taps the ball / Enter); beside the court (or tapping
+ *    the court / the ball) the next pass comes to her too. If she moved away the ball drops, they laugh and restart;
+ *    her very first ball gives one coin (flag rio:volei);
  *  - people walking up and down the promenade and the wet sand (never on a road: the roads end at the promenade);
  *  - people in the sea, out past where she may go (heads and shoulders above the water, two on rubber rings,
  *    one splashing).
@@ -209,40 +211,135 @@ export function buildBeachLife(scene: THREE.Scene, obstacles: Obstacle[], ctx: G
     f.group.rotation.y = p.team === 0 ? -Math.PI / 2 : Math.PI / 2; // face the net
     court.add(f.group);
     obstacles.push({ minX: p.x - PERSON_BODY_HALF * 0.6, maxX: p.x + PERSON_BODY_HALF * 0.6, minZ: p.z - PERSON_BODY_HALF * 0.6, maxZ: p.z + PERSON_BODY_HALF * 0.6 });
-    return { folk: f, x: p.x, z: p.z, team: p.team, hopT: 0 };
+    return { folk: f, x: p.x, z: p.z, team: p.team, hopT: 0, waveT: 0 };
   });
+  // the ball lives outside the court group: tapping it must hit the ball (ballThing), not the court
   const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), mat(0xfff3bf));
   const ballBand = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 6, 16), mat(0x1c7ed6));
   ballMesh.add(ballBand);
   ballMesh.castShadow = true;
-  court.add(ballMesh);
-  /** -1 = her. */
+  root.add(ballMesh);
+  /**
+   * The game: the ball flies `from` → receiver in PASS seconds. Receiver/hitter: a player index, −1 = her,
+   * −2 = picked up from the sand. When she is in the game (inside the lines, or beside the court after touching it)
+   * the 1st or 2nd ball comes to her, then again every 2–3 touches. The ball aims where she stood when it was
+   * passed: if she has moved away when it arrives it drops on the sand, the players laugh and start again.
+   */
   let hitter = 0;
   let receiver = 1;
   let passT = 0;
+  let mode: 'play' | 'drop' = 'play';
+  let dropT = 0;
+  const dropVel = new THREE.Vector3();
+  /** Player touches still to go before the ball is passed to her; −1 = none planned. */
+  let herCountdown = -1;
+  /** She touched the court beside it (the old "come and play" spot): one ball for her even out of the lines. */
   let herRequested = false;
   let herPasses = 0;
+  let herDrops = 0;
+  let wasInCourt = false;
+  let greetedAt = -Infinity;
   const from = new THREE.Vector3(players[0].x, 2.3, players[0].z);
   const to = new THREE.Vector3();
+  /** Where the ball to her is aimed (her hands where she stood when it was passed). */
+  const herTarget = new THREE.Vector3();
   const PASS = 1.55;
+  const HER_HANDS = 1.75;
+  /** Within this of where the ball comes down, she plays it by herself. */
+  const HER_CATCH = 1.5;
   const ORDER = [0, 1, 2, 3];
   const targetOf = (who: number, out: THREE.Vector3): THREE.Vector3 =>
-    who < 0 ? out.set(ctx.player.x, ctx.player.y + 1.9, ctx.player.z) : out.set(players[who].x, 2.35, players[who].z);
-  const nextAfter = (who: number): number => {
-    if (who < 0) return 1; // from her: over the net to team B
-    if (herRequested && players[who].team === 1) return -1; // across the net to her (she is on team A's side)
-    return ORDER[(ORDER.indexOf(who) + 1) % ORDER.length];
+    who === -1 ? out.copy(herTarget) : out.set(players[who].x, 2.35, players[who].z);
+  const inCourtAt = (x: number, z: number): boolean => Math.abs(x - COURT.x) < COURT.hw + 0.3 && Math.abs(z - COURT.z) < COURT.hd + 0.3;
+  /** A player on the other side of the net from (x): the ball she plays goes over it. */
+  const acrossFrom = (x: number): number => {
+    const team = x < COURT.x ? 1 : 0;
+    const opts = players.map((pl, i) => (pl.team === team ? i : -1)).filter((i) => i >= 0);
+    return opts[Math.floor(Math.random() * opts.length)];
   };
+  const startPass = (who: number): void => {
+    receiver = who;
+    passT = 0;
+    if (who === -1) herTarget.set(ctx.player.x, ctx.player.y + HER_HANDS, ctx.player.z);
+  };
+  /** Her arms: an overhead set or a forearm pass for a moment (rotations put back afterwards). */
+  let poseT = 0;
+  let poseKind: 'set' | 'bump' = 'set';
+  let posedArms: THREE.Object3D[] | null = null;
+  let restRot: THREE.Euler[] = [];
+  const restoreArms = (): void => {
+    if (posedArms) posedArms.forEach((a, i) => a.rotation.copy(restRot[i]));
+    posedArms = null;
+    restRot = [];
+  };
+  const poseArms = (ready: number): void => {
+    const arms = ctx.herArms?.() ?? [];
+    if (!arms.length) return;
+    if (posedArms && posedArms[0] !== arms[0]) {
+      posedArms = null; // her model was rebuilt (clothes): the new arms are at rest
+      restRot = [];
+    }
+    if (!posedArms) {
+      posedArms = arms.slice();
+      restRot = arms.map((a) => a.rotation.clone());
+    }
+    arms.forEach((a, i) => {
+      const side = i === 0 ? -1 : 1;
+      const z0 = restRot[i]?.z ?? 0;
+      // she faces −Z and the arms hang along −Y: a positive turn about X swings them forward (and up)
+      if (poseT > 0 && poseKind === 'bump') a.rotation.set(1.0, 0, z0 * 0.2 - side * 0.12); // forearms together, in front
+      else if (poseT > 0) a.rotation.set(2.75 + Math.sin(poseT * 18) * 0.12, 0, z0 * 0.3 + side * 0.18); // both hands up: a set
+      else a.rotation.set(ready * 2.4, 0, z0 * (1 - ready * 0.6)); // the ball is coming: hands going up
+    });
+  };
+  /** She plays the ball (it arrived at her hands, or she tapped it / pressed Enter while it came). */
+  const herTouch = (): void => {
+    from.copy(ballMesh.position);
+    hitter = -1;
+    startPass(acrossFrom(ctx.player.x));
+    herPasses++;
+    herRequested = false;
+    // 2–3 player touches before the next ball for her (while she stays in the lines)
+    herCountdown = inCourtAt(ctx.player.x, ctx.player.z) ? 1 + Math.floor(Math.random() * 2) : -1;
+    poseT = 0.5;
+    poseKind = from.y < ctx.player.y + 1.3 ? 'bump' : Math.random() < 0.7 ? 'set' : 'bump';
+    tone(392, 0, 0.08, 'square', 0.045); // the thump of the ball
+    [523, 784].forEach((fq, i) => tone(fq, 0.06 + i * 0.08, 0.1, 'triangle', 0.035));
+    splash(ctx.player.x, 0.1, ctx.player.z, 3, 0.6); // a puff of sand at her feet
+    if (ctx.flag('rio:volei') <= 0) {
+      ctx.setFlag('rio:volei', 1);
+      ctx.addCoins(1); // her first ball ever: one coin
+    }
+  };
+  const herIncoming = (): boolean => mode === 'play' && receiver === -1;
   const courtThing: Interactable = {
     object: court,
     position: BALL_SPOT.clone(),
     radius: 1.8,
     interact() {
+      // beside the court (or tapping it): the next ball comes to her
+      if (inCourtAt(ctx.player.x, ctx.player.z)) return; // in the lines she is in the game already
+      if (!herIncoming() && herCountdown < 0) herCountdown = 0;
       herRequested = true;
       tone(784, 0, 0.1, 'triangle', 0.04);
     },
   };
-  things.push(courtThing);
+  /** The ball: tapping it (or Enter) while it is coming to her = she plays it now; otherwise = "pass it to me". */
+  const ballThing: Interactable = {
+    object: ballMesh,
+    position: BALL_SPOT.clone(),
+    radius: 0,
+    requiresClick: true,
+    interact() {
+      if (herIncoming() && passT > 0.3) {
+        herTouch();
+        return;
+      }
+      if (!herIncoming() && herCountdown < 0) herCountdown = 0;
+      herRequested = true;
+    },
+  };
+  things.push(ballThing, courtThing);
 
   /* —— walkers —— */
   const walkers: Walker[] = WALK_LINES.map((z, i) => {
@@ -480,61 +577,149 @@ export function buildBeachLife(scene: THREE.Scene, obstacles: Obstacle[], ctx: G
         f.group.position.set(s.x, WATER_Y - 1.3 + bob + (s.kind === 'ring' ? 0.08 : 0), s.z);
       }
 
-      /* volleyball loop */
-      passT += dt / PASS;
-      const herAway = Math.hypot(p.x - BALL_SPOT.x, p.z - BALL_SPOT.z) > 6;
-      if (receiver < 0 && herAway && passT < 0.5) {
-        // she walked away before the ball got there: it goes to team A instead
-        receiver = 0;
+      /* volleyball */
+      const frozen = ctx.isPaused();
+      const onFoot = !ctx.isDriving() && p.y < 1;
+      const inCourt = onFoot && inCourtAt(p.x, p.z);
+      const besideCourt = onFoot && herRequested && Math.hypot(p.x - BALL_SPOT.x, p.z - BALL_SPOT.z) < 6;
+      if (herRequested && !besideCourt && !inCourt) herRequested = false;
+      const inGame = inCourt || besideCourt;
+      if (inCourt && !wasInCourt && !frozen) {
+        // she steps onto the court: she is in the game — the 1st or the 2nd ball is for her
+        if (!herIncoming()) herCountdown = Math.random() < 0.5 ? 0 : 1;
+        if (time - greetedAt > 60) {
+          greetedAt = time;
+          ctx.say(['Joga connosco! Apanha a bola!']);
+          let best = 0;
+          players.forEach((pl, i) => {
+            if (Math.hypot(pl.x - p.x, pl.z - p.z) < Math.hypot(players[best].x - p.x, players[best].z - p.z)) best = i;
+          });
+          players[best].waveT = 2;
+        }
       }
-      targetOf(receiver, to);
-      const k = Math.min(1, passT);
-      ballMesh.position.lerpVectors(from, to, k);
-      ballMesh.position.y += Math.sin(k * Math.PI) * (receiver < 0 || hitter < 0 ? 3.2 : 4.2);
-      ballMesh.rotation.x += dt * 6;
-      ballMesh.rotation.z += dt * 3;
-      // the receiver gets ready (arms up), then bumps it
+      wasInCourt = inCourt;
+      if (!inGame) {
+        herCountdown = -1;
+        // she walked off before the ball was halfway: a player takes it instead
+        if (herIncoming() && passT < 0.5) {
+          receiver = acrossFrom(from.x);
+        }
+      }
+
+      if (!frozen) {
+        if (mode === 'play') {
+          passT += dt / PASS;
+          targetOf(receiver, to);
+          const k = Math.min(1, passT);
+          ballMesh.position.lerpVectors(from, to, k);
+          ballMesh.position.y += Math.sin(k * Math.PI) * (hitter === -2 ? 1.6 : receiver === -1 || hitter === -1 ? 3.2 : 4.2);
+          ballMesh.rotation.x += dt * 6;
+          ballMesh.rotation.z += dt * 3;
+          if (passT >= 1) {
+            if (receiver === -1) {
+              if (inGame && Math.hypot(p.x - herTarget.x, p.z - herTarget.z) < HER_CATCH) herTouch();
+              else {
+                // she wasn't there: the ball drops on the sand next to where she was
+                mode = 'drop';
+                dropT = 0;
+                herDrops++;
+                dropVel.set((Math.random() - 0.5) * 1.2, -1.5, (Math.random() - 0.5) * 1.2);
+                herCountdown = -1;
+              }
+            } else {
+              from.copy(to);
+              players[receiver].hopT = 0.45;
+              tone(330 + receiver * 30, 0, 0.07, 'square', 0.03);
+              hitter = receiver;
+              if (inGame && herCountdown === 0) {
+                herCountdown = -1;
+                startPass(-1); // this one is for her
+              } else {
+                if (inGame && herCountdown > 0) herCountdown--;
+                startPass(ORDER[(ORDER.indexOf(hitter) + 1) % ORDER.length]);
+              }
+            }
+          }
+        } else {
+          // the ball on the sand: it falls, bounces twice, the players laugh and wave, then one picks it up
+          dropT += dt;
+          const b = ballMesh.position;
+          dropVel.y -= 9.8 * dt;
+          b.addScaledVector(dropVel, dt);
+          if (b.y < 0.22) {
+            b.y = 0.22;
+            if (dropVel.y < -1.2) {
+              tone(180, 0, 0.08, 'sine', 0.04); // pof on the sand
+              splash(b.x, 0.1, b.z, 4, 0.8);
+            }
+            dropVel.y = Math.abs(dropVel.y) * 0.35;
+            dropVel.x *= 0.6;
+            dropVel.z *= 0.6;
+          }
+          if (dropT > 0.4 && dropT - dt <= 0.4) {
+            // they laugh ("ha ha!") and wave at her
+            [660, 590, 660, 590].forEach((fq, i) => tone(fq, i * 0.13, 0.1, 'triangle', 0.035));
+            for (const pl of players) pl.waveT = 1.6;
+          }
+          if (dropT > 2.4) {
+            // the nearest player picks it up and the game starts again
+            let near = 0;
+            players.forEach((pl, i) => {
+              if (Math.hypot(pl.x - b.x, pl.z - b.z) < Math.hypot(players[near].x - b.x, players[near].z - b.z)) near = i;
+            });
+            mode = 'play';
+            from.copy(b);
+            hitter = -2;
+            startPass(near);
+            if (inCourt) herCountdown = Math.random() < 0.5 ? 0 : 1; // she gets another go soon
+          }
+          ballMesh.rotation.x += dt * 2 * Math.hypot(dropVel.x, dropVel.z);
+        }
+      }
+
+      // the players: the receiver gets ready (arms up), then bumps it; they laugh and wave when the ball drops
       for (let i = 0; i < players.length; i++) {
         const pl = players[i];
         const f = pl.folk;
-        const ready = i === receiver && passT > 0.6;
-        pl.hopT = Math.max(0, pl.hopT - dt);
+        const ready = mode === 'play' && i === receiver && passT > 0.6;
+        if (!frozen) {
+          pl.hopT = Math.max(0, pl.hopT - dt);
+          pl.waveT = Math.max(0, pl.waveT - dt);
+        }
         const hop = Math.sin((pl.hopT / 0.45) * Math.PI) * 0.35;
         f.group.position.y = pl.hopT > 0 ? hop : 0;
         const armUp = ready || pl.hopT > 0 ? -2.7 : -0.25 + Math.sin(time * 2 + i) * 0.08;
         f.armL.rotation.x += (armUp - f.armL.rotation.x) * Math.min(1, dt * 10);
-        f.armR.rotation.x = f.armL.rotation.x;
-        // shuffle a little towards the ball's landing spot
-        if (i === receiver) {
-          const lx = pl.x + Math.sin(time * 1.7 + i) * 0.25;
-          f.group.position.x = lx;
+        if (pl.waveT > 0) waveArm(f, time + i);
+        else {
+          f.armR.rotation.set(f.armL.rotation.x, 0, 0);
         }
+        // shuffle a little under the ball — never into her
+        const herNear = Math.hypot(pl.x - p.x, pl.z - p.z) < 1.6;
+        f.group.position.x = i === receiver && mode === 'play' && !herNear ? pl.x + Math.sin(time * 1.7 + i) * 0.25 : pl.x;
+        // face the net, or her when waving at her
+        const want = pl.waveT > 0 ? Math.atan2(-(p.x - pl.x), -(p.z - pl.z)) : pl.team === 0 ? -Math.PI / 2 : Math.PI / 2;
+        f.group.rotation.y += Math.atan2(Math.sin(want - f.group.rotation.y), Math.cos(want - f.group.rotation.y)) * Math.min(1, dt * 6);
       }
-      if (passT >= 1) {
-        passT = 0;
-        from.copy(to);
-        if (receiver < 0) {
-          herPasses++;
-          herRequested = false;
-          [523, 784].forEach((fq, i) => tone(fq, i * 0.08, 0.1, 'square', 0.035));
-          splash(p.x, 0.1, p.z, 3, 0.6); // a puff of sand at her feet
-        } else {
-          players[receiver].hopT = 0.45;
-          tone(330 + receiver * 30, 0, 0.07, 'square', 0.03);
-        }
-        hitter = receiver;
-        receiver = nextAfter(hitter);
-        if (receiver < 0 && Math.hypot(p.x - BALL_SPOT.x, p.z - BALL_SPOT.z) > 6) {
-          herRequested = false;
-          receiver = ORDER[(ORDER.indexOf(hitter) + 1) % ORDER.length];
-        }
-      }
-      courtThing.position.copy(BALL_SPOT);
+
+      // her arms: hands up as the ball comes, then the set / forearm pass
+      if (!frozen) poseT = Math.max(0, poseT - dt);
+      const comingReady = inGame && herIncoming() && passT > 0.55 ? Math.min(1, (passT - 0.55) / 0.3) : 0;
+      if (poseT > 0 || comingReady > 0) poseArms(comingReady);
+      else if (posedArms) restoreArms();
+
+      courtThing.position.copy(inCourt ? p : BALL_SPOT); // in the lines, tapping the court = "to me!" without walking off
+      courtThing.position.y = 0;
+      // the ball is "hers" to tap (or Enter) only while she is in the game
+      ballThing.radius = inGame ? 3 : 0;
+      if (inGame) ballThing.position.set(p.x, 0, p.z);
+      else ballThing.position.copy(BALL_SPOT);
 
       live.inWater = inWater;
       live.deep = deep;
       live.herPasses = herPasses;
-      live.ball = { hitter, receiver, t: +passT.toFixed(2) };
+      live.ball = { hitter, receiver, t: +passT.toFixed(2), mode };
+      live.volley = { inCourt, inGame, countdown: herCountdown, touches: herPasses, drops: herDrops, posing: poseT > 0 || comingReady > 0 };
       live.player = { x: +p.x.toFixed(2), z: +p.z.toFixed(2) };
       live.said = ctx.flag('rio:praia') > 0;
     },
