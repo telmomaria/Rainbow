@@ -32,6 +32,12 @@ const AR = { cz: -15.5, rx: 6.3, rz: 7.4 }; // the oval arena (centre x = 0)
 const PATH = { a: 3.8, b: 5.0 }; // the riders' oval (relative to the arena centre)
 const ST = { x0: 9.2, d: 1.0, tiers: 3, z0: -22.4, n: 17, pitch: 0.8, step: 0.55 }; // grandstands (mirrored)
 const SPECTATORS_PER_SIDE = 28;
+/**
+ * Seat columns (k) kept empty on every tier: there is always a front-row seat for her (the middle one of a block,
+ * HER_K), with nobody beside or right behind her in the shot. The stands still look full (28 of the 33 other seats).
+ */
+const RESERVED_K = [3, 4, 5, 11, 12, 13];
+const HER_K = [4, 12];
 
 /* ---- the show (seconds in the cycle) ---- */
 const CYCLE = 74;
@@ -331,9 +337,8 @@ export class Rodeo {
     shoe.position.set(-0.9, 5.55, 0.08);
     shoe.rotation.z = -Math.PI * 0.25 + Math.PI;
     g.add(shoe);
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), mat(0xfcc419, 0.4));
+    const star = new THREE.Mesh(starGeo(0.5), mat(0xfcc419, 0.4));
     star.position.set(0.9, 5.55, 0.08);
-    star.scale.z = 0.3;
     g.add(star);
     // the country's flag on two poles at the back corners
     const tex = flagTexture('Estados Unidos');
@@ -382,8 +387,8 @@ export class Rodeo {
     }
     // the lasso post in the middle (with a star on top)
     cyl(g, mat(0x7a4a24), 0.14, 1.6, 0, 0.8, AR.cz);
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), mat(0xfcc419, 0.4));
-    star.position.set(0, 1.75, AR.cz);
+    const star = new THREE.Mesh(starGeo(0.3), mat(0xfcc419, 0.4));
+    star.position.set(0, 1.9, AR.cz);
     g.add(star);
     // hay bales by the first horse's corner (the soft landing)
     const hay = mat(0xe9c46a);
@@ -428,15 +433,19 @@ export class Rodeo {
     // steps up at the front end
     for (let i = 1; i < ST.tiers; i++) box(g, wood, ST.d * 0.9, i * ST.step, 0.5, X(ST.x0 + (i - 0.5) * ST.d), (i * ST.step) / 2, zc + len / 2 + 0.25);
 
-    // seats: (tier, k) — spectators take a random part, the rest stay free for her
+    // seats: (tier, k) — spectators take a random part of the open columns, the rest (and the reserved
+    // columns, front row first) stay free for her
     const all: { x: number; y: number; z: number }[] = [];
-    for (let i = 0; i < ST.tiers; i++) for (let k = 0; k < ST.n; k++) all.push({ x: X(ST.x0 + i * ST.d + ST.d * 0.75), y: i * ST.step + 0.45, z: ST.z0 + k * ST.pitch });
+    const kept: { x: number; y: number; z: number }[] = [];
+    for (let i = 0; i < ST.tiers; i++) {
+      for (let k = 0; k < ST.n; k++) (RESERVED_K.includes(k) ? kept : all).push({ x: X(ST.x0 + i * ST.d + ST.d * 0.75), y: i * ST.step + 0.45, z: ST.z0 + k * ST.pitch });
+    }
     for (let i = all.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       [all[i], all[j]] = [all[j], all[i]];
     }
     const taken = all.slice(0, SPECTATORS_PER_SIDE);
-    const free = all.slice(SPECTATORS_PER_SIDE);
+    const free = [...kept, ...all.slice(SPECTATORS_PER_SIDE)];
     const yaw = side < 0 ? -Math.PI / 2 : Math.PI / 2; // facing the arena
     const fans: Fan[] = taken.map((s) => {
       const kid = rng() < 0.35;
@@ -483,7 +492,8 @@ export class Rodeo {
     this.sides.push(sd);
     this.poseSide(sd, 0, 'idle');
 
-    // the interactable: tap the stand (from anywhere inside) or Enter at its foot / beside it
+    // the interactable: tap the stand (from anywhere inside) or Enter anywhere along its foot (update() keeps
+    // `position` on the walkway in front of the stand, level with her)
     const foot = this.w(X(ST.x0 - 1.3), zc);
     const seatApi: SwingSeat = {
       take: (p) => {
@@ -491,7 +501,9 @@ export class Rodeo {
         let best = 0;
         let bd = Infinity;
         sd.free.forEach((s, k) => {
-          const d = Math.abs(s.z - lp.z) - s.y * 6; // the top row first (nobody in front of the camera), then the nearest
+          // the front row of a reserved block first (nobody around her in the shot), then the front row, then the nearest
+          const mid = HER_K.some((k) => Math.abs(s.z - (ST.z0 + k * ST.pitch)) < 0.01);
+          const d = Math.abs(s.z - lp.z) + (s.y > 0.5 ? 100 : 0) + (mid ? 0 : 40);
           if (d < bd) {
             bd = d;
             best = k;
@@ -500,10 +512,10 @@ export class Rodeo {
         const seat = sd.free.splice(best, 1)[0];
         this.seated = { side: sd, seat };
         feel('rest');
-        // the camera behind and above her, looking at the arena (drag / ←→ turn it, like on a tower top)
-        const from = this.root.localToWorld(new THREE.Vector3(seat.x + side * 2.6, 0, seat.z));
-        const look = this.root.localToWorld(new THREE.Vector3(0, 0, AR.cz));
-        window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: { x: look.x, z: look.z, h: seat.y + 3.4, fromX: from.x, fromZ: from.z, lookY: 0.8, turn: true } }));
+        // the camera just behind and above her (she is in the shot), looking down at the arena; drag / ←→ turn it
+        const from = this.root.localToWorld(new THREE.Vector3(seat.x + side * 4.0, 0, seat.z));
+        const look = this.root.localToWorld(new THREE.Vector3(seat.x - side * 6.5, 0, seat.z + (AR.cz - seat.z) * 0.4));
+        window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: { x: look.x, z: look.z, h: seat.y + 5.5, fromX: from.x, fromZ: from.z, lookY: 0, turn: true } }));
         return 0;
       },
       pose: () => {
@@ -526,12 +538,28 @@ export class Rodeo {
       object: g,
       position: foot,
       radius: 3.2,
-      reach: 26,
+      reach: 40, // anywhere inside the fence (and from outside it: then she hears she needs a ticket)
       requiresClick: true,
       seat: seatApi,
-      // only with a ticket (inside the fence) and while there is a free seat
-      interact: () => !this.ctx.isDriving() && this.isInside() && !this.seated && sd.free.length > 0,
+      // only with a ticket (inside the fence) and while there is a free seat (always: RESERVED_K)
+      interact: () => {
+        if (this.ctx.isDriving() || this.seated) return false;
+        if (!this.isInside()) {
+          this.needTicket();
+          return false;
+        }
+        return sd.free.length > 0;
+      },
     });
+  }
+
+  private lastNeedTicket = -1e9;
+  /** Tapped a stand from outside the fence: never silence — a short spoken hint (ticket first, then the gate). */
+  private needTicket(): void {
+    const now = performance.now();
+    if (now - this.lastNeedTicket < 6000) return;
+    this.lastNeedTicket = now;
+    this.ctx.say([this.gate?.hasTicket ? 'Agora entra pelo portão!' : 'Para te sentares, precisas de bilhete. Compra-o na bilheteira!']);
   }
 
   private w(x: number, z: number): THREE.Vector3 {
@@ -1231,6 +1259,12 @@ export class Rodeo {
     const inside = this.gate.inside;
     const paused = this.ctx.isPaused();
     const p = this.ctx.player;
+    // each stand's foot follows her along the walkway in front of it: Enter anywhere beside the stand = sit
+    if (!this.seated) {
+      const lz = this.root.worldToLocal(p.clone()).z;
+      const z = THREE.MathUtils.clamp(lz, ST.z0, ST.z0 + (ST.n - 1) * ST.pitch);
+      this.seats.forEach((it, i) => it.position.copy(this.w(this.sides[i].side * (ST.x0 - 1.3), z)));
+    }
     const dist = Math.hypot(p.x - this.center.x, p.z - this.center.z);
 
     // volume: clear inside, muffled outside, silent far away or while the game is paused (the show goes on)
@@ -1300,3 +1334,23 @@ export class Rodeo {
 
 /** The rodeo sits in main.ts's concert slot (USA): this finds it there. */
 export const asRodeo = (v: unknown): Rodeo | null => (v instanceof Rodeo ? v : null);
+
+/**
+ * A flat five-pointed (sheriff) star, standing up (faces ±Z). Replaces the gold octahedra (2026-12-08: the one on the
+ * lasso post looked like a jewel — Telmo asked how to pick it up).
+ */
+function starGeo(r: number): THREE.BufferGeometry {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (i === 0) sh.moveTo(x, y);
+    else sh.lineTo(x, y);
+  }
+  sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: r * 0.18, bevelEnabled: false });
+  g.translate(0, 0, -r * 0.09);
+  return g;
+}
