@@ -1,0 +1,328 @@
+# Rainbow 2 — Season 2: a viagem pela história
+
+> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08); por desenvolver.**
+> Ligado a: [ROADMAP.md](../ROADMAP.md) (secção "Rainbow 2 e 3"), [CLAUDE.md](../CLAUDE.md) (regras do jogo),
+> [matriz-cidades.md](matriz-cidades.md) (o que a Season 1 já tem).
+
+## 1. A ideia
+
+No fim da Season 1, na Lua, a personagem entra na **máquina do tempo** com as joias que juntou. Na Season 2 a máquina
+leva-a **pela história do mundo**, dos dinossauros até aos nossos dias. Em cada nível ela chega a uma época, conhece uma
+criança dessa época, explora, brinca, responde a perguntas e junta o que a máquina precisa para saltar para a época
+seguinte. No último nível a máquina aponta para o futuro: é a ponte para a **Season 3**.
+
+**Público:** 7–8 anos. **Mercado:** internacional. A história é **do mundo**, com todos os continentes representados.
+Portugal entra onde tem um papel mundial (os Descobrimentos) e através de pessoas que importam a todos.
+
+## 2. O que se mantém da Season 1
+
+- Mundo 3D no browser, sem UI no mundo: descobre-se por movimento e toque; feedback por som, animação e voz.
+- Controlos (setas + rato/toque), perguntas faladas com 3 opções, energia e humor, inventário, gravação no `localStorage`.
+- **100 moedas por nível** para a máquina do tempo saltar (como o avião na Season 1); o que sobra passa para o nível
+  seguinte.
+- Nomes reais de pessoas, lugares e monumentos, ditos como o Telmo os escreve; **nunca marcas comerciais**.
+- Tom infantil: **pode-se ver, nunca participar** em lutas ou guerra; **nada de sangue, feridos à vista, mortos nem horror**.
+- A mesma personagem e as mesmas definições (incluindo a dificuldade dos "bichos maus").
+
+## 3. O que é igual em todos os níveis
+
+| Elemento | Regra |
+|---|---|
+| **Guia da época** | Uma criança da época recebe-a, mostra o sítio e faz-lhe as perguntas da época. |
+| **Pessoas trajadas à época** | Em **todos os níveis exceto o 1** (dinossauros) circulam pessoas com roupa da época, a passear e a trabalhar (como as personagens das perguntas e de rua da Season 1). |
+| **Bichos maus da época** | Substituem os monstros da Season 1, com as **mesmas regras**: perseguem-na mais devagar do que ela, tocar = empurrão e −3 moedas, nunca violência. Cada nível tem os seus (lista em cada nível). |
+| **Moeda da época** | O contador muda de aspeto e de nome em cada nível. Funciona como as moedas da Season 1. |
+| **Artefactos** | 3 por época (no lugar das joias dos ex-líbris), em atrações. A máquina do tempo só salta com os 3 e as 100 moedas. |
+| **Roupa da época** | Ao chegar, a roupa dela adapta-se à época, sempre com a cara e o cabelo dela. |
+| **Perguntas** | Banco da época (+10 moedas, conta no "?") e as perguntas gerais. Errou = não se revela e volta ~3 min depois. |
+| **Chegada** | A máquina do tempo aterra; a narradora diz o ano e o sítio ("Estamos no Egito, há mais de quatro mil anos!"). |
+
+**Como se ganha moedas (todos os níveis):** moedas no chão (em rastos de 3), perguntas certas (+10), atividades das
+atrações (1–5), ajudar personagens de rua (1–3). **Como se gasta:** comida e bebida da época, passeios (barco, carroça,
+camelo…), lembranças e acessórios que ficam na personagem, bilhetes para espetáculos.
+
+## 4. Os 20 níveis
+
+### 1 — Dinossauros (há mais de 66 milhões de anos)
+| | |
+|---|---|
+| **Ambiente** | Vale com lago, fetos gigantes, vulcão ao longe (fumega, nunca explode). Sem pessoas. |
+| **Atrações** | Lago dos braquiossauros (pescoços até às árvores) · ninho de ovos a chocar · vale de fósseis · cascata. |
+| **Interativos** | Aproximar do ninho = ovos partem-se e saem bebés · seguir pegadas gigantes até um tesouro · tocar num tricerátopo = deixa-a subir para o dorso e dá uma volta · pterossauro que a acompanha a voar. |
+| **Objetos** | Fetos que abanam, ossos, pedras com fósseis, géiser, ovos. |
+| **Personagens** | Nenhuma pessoa (guia: um bebé dinossauro que a segue). |
+| **Bichos maus** | **Velocirraptores** (pequenos, guinchos, fogem quando ela pára). |
+| **Ganha** | Fósseis escondidos (2) · levar os ovos perdidos ao ninho (3). |
+| **Gasta** | Fruta para dar de comer aos dinossauros (1) · volta de tricerátopo (2). |
+| **Artefactos** | Fóssil de amonite · pegada em pedra · ovo. |
+
+### 2 — Homens das cavernas (Paleolítico)
+| | |
+|---|---|
+| **Ambiente** | Vale frio, gruta grande, rio, mamutes e renas ao longe. |
+| **Atrações** | Gruta pintada (como Lascaux, Altamira ou Foz Côa) · acampamento com tendas de peles · rio de pesca. |
+| **Interativos** | Pintar a parede da gruta (mãos e animais) · fazer fogo a bater pedras · pescar com lança no rio (o peixe salta) · tocar tambor de pele. |
+| **Objetos** | Fogueira, peles, ossos de mamute, pedras lascadas, bagas. |
+| **Personagens** | Família com roupas de peles: caçador, mulher a curtir peles, avô contador de histórias, crianças a brincar. |
+| **Bichos maus** | **Lobos** (uivam, perseguem; o fogo afugenta-os). |
+| **Ganha** | Apanhar bagas e levá-las ao acampamento (2) · pintura na gruta (3). |
+| **Gasta** | Comida assada na fogueira (1) · colar de dentes/conchas (3). |
+| **Moeda** | Conchas. |
+
+### 3 — Mesopotâmia (há cerca de 5000 anos)
+| | |
+|---|---|
+| **Ambiente** | Cidade de tijolo de barro entre o Tigre e o Eufrates, campos, palmeiras. |
+| **Atrações** | Zigurate (sobe-se, artefacto no cimo) · oficina da roda · escola de escribas. |
+| **Interativos** | Inventar a **roda** (rolar um tronco → montar uma carroça e andar nela) · escrever em tábua de barro (cuneiforme) · abrir comportas e regar os campos. |
+| **Objetos** | Tábuas de barro, jarros, burros com carga, tâmaras. |
+| **Personagens** | Escriba, oleiro, pastor com ovelhas, mercador de tâmaras, agricultor. |
+| **Bichos maus** | **Ladrões do mercado**. |
+| **Ganha** | Ajudar o oleiro (2) · escrever o nome no barro (2). |
+| **Gasta** | Tâmaras e pão (1–2) · volta de carroça (2). |
+
+### 4 — Antigo Egito (África, há cerca de 4500 anos)
+| | |
+|---|---|
+| **Ambiente** | Margens do Nilo, deserto, pirâmides de Gizé em construção, Esfinge. |
+| **Atrações** | Pirâmide (entra-se num corredor até à câmara, artefacto) · Esfinge · cais do Nilo. |
+| **Interativos** | Puxar um bloco da pirâmide com os trabalhadores · escrever o nome em hieróglifos · barco no Nilo (crocodilos e hipopótamos ao longe) · desenhar com o escriba no papiro. |
+| **Objetos** | Blocos, rampas, papiros, ânforas, gatos (sagrados) a passear. |
+| **Personagens** | Escriba, trabalhadores, padeiro, pescador do Nilo, sacerdote, criança com gato. |
+| **Bichos maus** | **Ladrões de túmulos**. |
+| **Ganha** | Ajudar a puxar o bloco (3) · encontrar os gatos perdidos (2). |
+| **Gasta** | Pão e figos (1–2) · barco no Nilo (2) · amuleto (3). |
+| **Artefactos** | Escaravelho · papiro · máscara dourada. |
+
+### 5 — Grécia Antiga
+| | |
+|---|---|
+| **Ambiente** | Atenas com a Acrópole; Olímpia com o estádio. |
+| **Atrações** | **Jogos Olímpicos** (corrida, salto em comprimento, lançamento do disco; coroa de oliveira no fim) · teatro ao ar livre · Partenon. |
+| **Interativos** | Participar nas três provas · sentar no teatro e ver uma peça com máscaras · fazer um vaso no oleiro. |
+| **Objetos** | Colunas, ânforas, oliveiras, máscaras de teatro. |
+| **Personagens** | Atletas, filósofo a falar na praça, oleiro, vendedora de azeitonas, atores. |
+| **Bichos maus** | **Soldados trapalhões** (escudo e capacete, tropeçam). |
+| **Ganha** | Cada prova olímpica (3) · ajudar os atores (2). |
+| **Gasta** | Azeitonas e figos (1) · bilhete do teatro (2). |
+
+### 6 — Império Romano
+| | |
+|---|---|
+| **Ambiente** | **A Roma da Season 1, mas nova:** Fórum, aquedutos, estradas de pedra, termas. |
+| **Atrações** | **Coliseu com espetáculo de gladiadores** (ver abaixo) · aqueduto · termas · Fórum. |
+| **Coliseu** | Ela **só pode ver**, sentada na bancada com bilhete: gladiadores com escudos fazem uma luta coreografada; quem cai levanta-se, o público aplaude e o imperador faz polegar para cima. **Sem sangue, feridos nem mortes.** Também carros de corrida (bigas) no intervalo. |
+| **Interativos** | Andar de biga · ver a água chegar pelo aqueduto · banho nas termas (como o SPA) · comparar com a Roma de "agora" (Season 1). |
+| **Objetos** | Ânforas, fontes, estátuas, mosaicos, colunas. |
+| **Personagens** | Legionários, senadores de toga, padeiro, vendedor de uvas, aguadeiro, crianças a jogar. |
+| **Bichos maus** | **Legionários malvados**. |
+| **Ganha** | Ajudar no mosaico (3) · levar recados no Fórum (2). |
+| **Gasta** | Bilhete do Coliseu (5) · volta de biga (2) · pão e uvas (1). |
+| **Moeda** | Denários. |
+
+### 7 — China imperial
+| | |
+|---|---|
+| **Ambiente** | Grande Muralha em construção nas montanhas, palácio, campos de arroz. |
+| **Atrações** | Muralha (sobe-se a uma torre) · oficina do papel · casa da seda · festa do Ano Novo com dragão. |
+| **Interativos** | Pôr pedras na muralha · fazer papel · ver o bicho-da-seda a fazer o fio · acender fogos de artifício (bonitos, sem perigo) · dança do dragão. |
+| **Objetos** | Lanternas vermelhas, sinos, bússola, pipas (papagaios de papel). |
+| **Personagens** | Construtores, mestre do papel, tecedeira de seda, mercador de chá, criança com pipa. |
+| **Bichos maus** | **Guardas da muralha** malvados. |
+| **Ganha** | Construir a muralha (3) · fazer papel (2). |
+| **Gasta** | Chá e bolinhos (1–2) · pipa (2) · fogos de artifício (3). |
+
+### 8 — Idade de Ouro árabe
+| | |
+|---|---|
+| **Ambiente** | Bagdade com a **Casa da Sabedoria**; pátio com fonte como o da Alhambra; deserto à volta. |
+| **Atrações** | Casa da Sabedoria (biblioteca, sábios) · observatório com **astrolábio** · mercado de especiarias · pátio da fonte. |
+| **Interativos** | Ver as estrelas com o astrolábio · contar com os algarismos e o zero · ouvir uma história das *Mil e Uma Noites* (lâmpada mágica de brincar) · passeio de camelo. |
+| **Objetos** | Tapetes, lanternas, especiarias coloridas, livros, fontes. |
+| **Personagens** | Sábios, contador de histórias, vendedor de especiarias, médico, criança com tapete. |
+| **Bichos maus** | **Os ladrões** (como os 40 ladrões de Ali Babá). |
+| **Ganha** | Ajudar na biblioteca a arrumar livros (2) · resolver contas com o sábio (3). |
+| **Gasta** | Tâmaras e chá de menta (1) · camelo (2) · lanterna para levar (3). |
+
+### 9 — Vikings
+| | |
+|---|---|
+| **Ambiente** | Aldeia de madeira no norte, fiorde, neve, barcos com cabeça de dragão. |
+| **Atrações** | Casa comprida · porto com barcos · ferreiro. |
+| **Interativos** | Remar no barco viking · ajudar a construir uma casa · navegar pelas estrelas · ver a aurora boreal (liga a Reiquiavique). |
+| **Objetos** | Escudos redondos, machados de lenha, peles, runas. |
+| **Personagens** | Ferreiro, pescadora, contador de sagas, crianças com espadas de madeira. |
+| **Bichos maus** | **Vikings saqueadores**. |
+| **Ganha** | Remar (3) · pescar (2). |
+| **Gasta** | Pão e peixe fumado (1) · volta de barco (2) · capacete (3). |
+| **Nota** | Leif Erikson chegou à América por volta do ano 1000 (liga ao nível 13). |
+
+### 10 — Reino do Mali (África, séc. XIV)
+| | |
+|---|---|
+| **Ambiente** | **Tombuctu**: mesquita de barro, bibliotecas, mercado, deserto com caravanas. |
+| **Atrações** | Mesquita de barro (só por fora) · bibliotecas de manuscritos · mercado do sal e do ouro · corte do rei **Mansa Musa**. |
+| **Interativos** | Guiar uma caravana de camelos · ler manuscritos · ouvir o griô (contador de histórias com música de kora) · tocar tambores. |
+| **Objetos** | Placas de sal, ouro, manuscritos, panos coloridos. |
+| **Personagens** | Mercadores, griô, sábios, tecelãs, crianças com tambor. |
+| **Bichos maus** | **Hienas**. |
+| **Ganha** | Levar a caravana ao mercado (3) · ajudar nas bibliotecas (2). |
+| **Gasta** | Comida do mercado (1) · camelo (2) · pano colorido (3). |
+| **Moeda** | Pepitas de ouro. |
+
+### 11 — Maias e Incas (Américas) — **dois lados separados**
+| | |
+|---|---|
+| **Ambiente** | O mapa divide-se em dois, separados por um rio largo com uma ponte de corda: **de um lado os Maias** (floresta tropical, pirâmide de Chichén Itzá) e **do outro os Incas** (montanhas, **Machu Picchu**). Ao atravessar a ponte a narradora diz em que povo está. |
+| **Lado Maia** | Pirâmide (sobe-se) · calendário maia · campo do jogo da bola · mercado de cacau. Interativos: jogar à bola maia (versão de brincar), contar com o sistema maia (que também tinha o zero), provar chocolate. |
+| **Lado Inca** | Machu Picchu · socalcos · ponte de corda · quipu. Interativos: contar com o **quipu** (cordas com nós), dar de comer às lamas, plantar batatas nos socalcos. |
+| **Personagens** | Maias: sacerdote astrónomo, vendedora de cacau, jogadores. Incas: pastor de lamas, tecedeira, mensageiro (chasqui) que corre. |
+| **Bichos maus** | **Jaguares** (Maias) e **pumas** (Incas). |
+| **Ganha** | Jogo da bola (3) · quipu certo (3) · ajudar o pastor (2). |
+| **Gasta** | Chocolate (1) · milho e batata (1) · poncho (3). |
+
+### 12 — Os Descobrimentos portugueses
+| | |
+|---|---|
+| **Ambiente** | Lisboa e Sagres; depois a viagem por mar: Cabo das Tormentas, Índia e Brasil (três zonas ligadas por caravela). |
+| **Atrações** | Escola de Sagres (astrolábio, mapas) · estaleiro das caravelas · **Templários: Convento de Cristo, em Tomar** (ver "Onde ficam os Templários") · Calecute · praia do Brasil. |
+| **Viagem** | (1) **Cabo das Tormentas / Adamastor:** tempestade com um gigante de nuvens (do poema *Os Lusíadas*, de Camões); ela segura o leme, a tempestade acalma e o cabo passa a chamar-se **Cabo da Boa Esperança** (Bartolomeu Dias, 1488). Nunca assusta. (2) **Índia:** Calecute com **Vasco da Gama** (1498), especiarias, elefantes. (3) **Brasil:** **Pedro Álvares Cabral** (1500), floresta, papagaios, os povos que já lá viviam. |
+| **Interativos** | Navegar a caravela · usar o astrolábio · trocar especiarias no mercado · plantar uma árvore no Brasil. |
+| **Personagens** | Marinheiros, cartógrafo, construtor naval, mercadores indianos, povos do Brasil. |
+| **Bichos maus** | **Piratas**. |
+| **Ganha** | Navegar até cada destino (5) · desenhar o mapa (3). |
+| **Gasta** | Especiarias (1–3) · bilhete na caravela (o capitão leva-a de graça se ajudar) · chapéu de marinheiro (3). |
+| **Moeda** | Cruzados. |
+
+### 13 — Colombo chega à América (1492)
+| | |
+|---|---|
+| **Ambiente** | Porto de partida em Espanha → oceano → ilha das Caraíbas. |
+| **Atrações** | As três caravelas (**Santa María, Pinta e Niña**) · aldeia dos **Taínos** · praia de chegada. |
+| **Interativos** | Ajudar a preparar a viagem · gritar "Terra!" do cesto da gávea · trocar presentes com os Taínos · dormir numa rede (invenção dos Taínos) · andar de canoa. |
+| **Objetos** | Cordas, barris, redes, canoas, milho, papagaios. |
+| **Personagens** | **Cristóvão Colombo**, marinheiros, Taínos (pescadores, crianças, chefe da aldeia). |
+| **Bichos maus** | **Marinheiros amotinados** (a tripulação quis voltar para trás — facto real). |
+| **Ganha** | Vigiar do cesto da gávea (3) · ajudar os Taínos a pescar (2). |
+| **Gasta** | Fruta tropical (1) · canoa (2) · colar (3). |
+| **Aprende** | Colombo pensava que tinha chegado à Índia; era um continente que a Europa não conhecia, onde já viviam muitos povos. |
+
+### 14 — Renascimento
+| | |
+|---|---|
+| **Ambiente** | Florença, com a cúpula de Brunelleschi; oficinas de artistas. |
+| **Atrações** | Oficina de **Leonardo da Vinci** (máquina voadora, a Gioconda a ser pintada) · estúdio de **Miguel Ângelo** (a estátua de **David** e o teto da **Capela Sistina** a ser pintado) · **Rafael** (*A Escola de Atenas*) · **Botticelli** (*O Nascimento de Vénus*) · **Donatello** (estátuas) · galeria com as obras. |
+| **Interativos** | Voar na máquina do Leonardo · deitar-se no andaime e pintar o teto com o Miguel Ângelo · esculpir um bloco de mármore (vai aparecendo uma estátua) · misturar tintas. |
+| **Objetos** | Cavaletes, pincéis, blocos de mármore, andaimes, cadernos de desenhos. |
+| **Personagens** | Os mestres, aprendizes, mecenas, vendedor de pigmentos, crianças a desenhar. |
+| **Bichos maus** | **Ladrões de arte**. |
+| **Ganha** | Ajudar cada mestre (3) · encontrar desenhos perdidos (2). |
+| **Gasta** | Pigmentos (1–2) · gelado de fruta (1) · retrato pintado (5). |
+
+### 15 — Japão dos samurais
+| | |
+|---|---|
+| **Ambiente** | Castelo japonês, cerejeiras em flor, Monte Fuji ao fundo, aldeia, ponte vermelha. |
+| **Atrações** | Castelo (sobe-se) · casa de chá · jardim de pedras · festival de lanternas. |
+| **Interativos** | Cerimónia do chá · fazer um **origami** (grou) · treino de samurai com espada de madeira (só a brincar) · largar lanternas no rio. |
+| **Objetos** | Lanternas, leques, quimonos, carpas, sinos. |
+| **Personagens** | Samurais, mestre do chá, artesão de leques, agricultor de arroz, crianças com papagaios. |
+| **Bichos maus** | **Ninjas** (trapalhões, desaparecem num pouco de fumo). |
+| **Ganha** | Origami (2) · ajudar no arrozal (2) · treino de samurai (3). |
+| **Gasta** | Chá e bolinhos de arroz (1) · leque (2) · quimono (4). |
+
+### 16 — O comboio e as invenções (séc. XIX)
+| | |
+|---|---|
+| **Ambiente** | Cidade com fábricas e chaminés, estação, ruas com candeeiros a gás. |
+| **Atrações** | Estação com o **comboio a vapor** · oficina das invenções (lâmpada, telefone, fotografia) · fábrica de tecidos. |
+| **Interativos** | Andar de comboio (bilhete) · acender a primeira **lâmpada** · falar ao primeiro **telefone** · tirar a primeira **fotografia** (fica no inventário) · andar de bicicleta antiga (velocípede). |
+| **Objetos** | Candeeiros a gás, carruagens a cavalo, relógios, cartazes antigos. |
+| **Personagens** | Inventores, maquinista, ardinas (vendedores de jornais), senhoras de chapéu, limpa-chaminés. |
+| **Bichos maus** | **Carteiristas**. |
+| **Ganha** | Ajudar os inventores (3) · vender jornais (2). |
+| **Gasta** | Bilhete de comboio (2) · fotografia (1) · chapéu (3). |
+
+### 17 — II Guerra Mundial
+| | |
+|---|---|
+| **Abordagem** | **Tem de parecer guerra, mas ela só vê.** Aviões passam no céu (1, 2 ou 3 de cada vez), de vez em quando cai uma bomba ou um míssil **ao longe** (clarão, fumo, tremor e som abafado), ruínas e sacos de areia. **Nunca sangue, feridos à vista nem mortos.** Ela nunca é atingida. |
+| **Atrações** | **Anne Frank: o Anexo Secreto** (Amesterdão): a estante que esconde a porta, o quarto dela, o **diário** — ela pode ler (ouvir) uma frase de esperança. · **Os salvadores:** Aristides de Sousa Mendes (vistos em Bordéus), Irena Sendler (Varsóvia), Nicholas Winton (comboios de crianças), Chiune Sugihara (vistos na Lituânia). · Estação de comboio das crianças · porto com o barco da liberdade. |
+| **Interativos** | **Andar de jeep** (conduz-se como o carro da Season 1) · levar famílias e crianças até ao barco/comboio seguro · entregar os vistos · abrigo antiaéreo onde se protege quando tocam as sirenes. |
+| **Objetos** | Jeeps, sacos de areia, sirenes, malas, rádio antigo. |
+| **Personagens** | Famílias com malas, crianças, cônsul, enfermeiras, soldados (só a passar). |
+| **Bichos maus** | **Soldados malvados** (perseguem e tiram moedas, como os monstros; nunca disparam). |
+| **Ganha** | Cada família levada a salvo (5) · entregar vistos (3). |
+| **Gasta** | Combustível do jeep (2) · comida para as famílias (1). |
+| **Fim** | Festa da paz (1945): sinos, bandeiras, pessoas na rua. |
+| **A validar** | Textos e imagens com pais e professores antes de lançar. |
+
+### 18 — A queda do Muro de Berlim (1989)
+| | |
+|---|---|
+| **Ambiente** | Berlim dividida em dois lados: **Leste** (cinzento, carros Trabant, prédios iguais, a Torre de Televisão) e **Oeste** (cores, grafitis no muro, montras). |
+| **Atrações** | **O Muro** com grafitis · **Checkpoint Charlie** (posto de fronteira) · **Porta de Brandemburgo** · ponte de Bornholmer (por onde passaram os primeiros, na noite de 9 de novembro) · Torre de Televisão (sobe-se). |
+| **Antes da queda** | Ela está num dos lados e não pode passar; famílias acenam por cima do muro; balões e cartas atiradas de um lado para o outro. |
+| **A noite da queda** | Ao fim de um tempo (ou ao juntar os 3 artefactos) a fronteira abre-se: multidão a atravessar, abraços, buzinas dos Trabants, fogo de artifício na Porta de Brandemburgo. |
+| **Interativos** | Martelar o muro com um martelinho de brincar (saltam bocadinhos; um vai para o inventário como recordação) · pintar um grafiti no muro (como a parede de pintar) · andar de Trabant · **concerto de violoncelo junto ao muro** (como o de Mstislav Rostropovich, em 11 de novembro de 1989) · juntar uma família separada (cada membro de um lado). |
+| **Objetos** | Pedaços de muro, flores, velas, bandeiras, Trabants. |
+| **Personagens** | Famílias de cada lado, guardas da fronteira, músicos de rua, jornalistas com câmaras, crianças com balões. |
+| **Bichos maus** | **Guardas da fronteira** (até o muro cair; depois deixam de perseguir e juntam-se à festa). |
+| **Ganha** | Juntar cada família (5) · grafiti (2) · pedaço de muro (1). |
+| **Gasta** | Salsicha e pretzel (1) · volta de Trabant (2) · balões (1). |
+
+### 19 — Nelson Mandela (África do Sul)
+| | |
+|---|---|
+| **Ambiente** | Cidade do Cabo com a **Montanha da Mesa**; o mar com a **ilha de Robben**; um bairro (Soweto) com música; savana ao longe. |
+| **Atrações** | **Ilha de Robben** (vai-se de barco): a cela onde **Mandela** esteve preso muitos anos por defender que todos são iguais · a **libertação** (1990): desfile na rua, o punho erguido, festa · **as primeiras eleições livres** (1994): filas de pessoas de todas as cores a votar pela primeira vez · **Taça do Mundo de Rugby** (1995): estádio, Mandela com a camisola da seleção. |
+| **Interativos** | Barco até à ilha · ajudar as pessoas na fila a votar (colocar o voto na urna) · dançar a dança das botas de borracha (gumboot) · ver os **pinguins** na praia · **safari** de jipe na savana (leões, elefantes, zebras, girafas) · subir à Montanha da Mesa no teleférico. |
+| **Objetos** | Bandeiras novas da África do Sul, tambores, cartazes "Free Mandela", bolas de râguebi. |
+| **Personagens** | Mandela, músicos, crianças a jogar, guarda do parque, vendedora de frutos, jogadores de râguebi. |
+| **Bichos maus** | **Babuínos ladrões** (na Cidade do Cabo os babuínos tiram mesmo comida às pessoas). |
+| **Ganha** | Ajudar na votação (3) · safari: encontrar os 5 grandes animais (5) · dança (2). |
+| **Gasta** | Bilhete do barco (2) · teleférico (2) · safari (3) · comida (1). |
+| **Aprende** | A igualdade e a liberdade; ninguém vale menos pela cor da pele. |
+
+### 20 — Covid e as tecnologias dos séculos XX e XXI
+| | |
+|---|---|
+| **Ambiente** | Cidade moderna. |
+| **Covid (versão leve)** | Aplausos às janelas aos médicos e enfermeiros · lavar as mãos (as bolhas afastam os vírus) · videochamada com os avós · vacinas no centro de saúde · o regresso à escola com os amigos. Sem doentes nem hospitais cheios. |
+| **Rua do tempo** | Rádio, televisão, avião, computador, internet, telemóvel, satélites, a chegada à Lua (1969, liga à Season 1), vacinas. |
+| **Tecnologias interativas** | **Drone** (ela pilota-o e vê a cidade de cima) · **carro autónomo** (senta-se atrás e ele leva-a sozinho) · **braço robótico** numa fábrica (monta um brinquedo para ela) · **robô humanoide** (conversa, dança e acompanha-a). Também: impressora 3D, realidade virtual. |
+| **Personagens** | Médicos e enfermeiros, cientistas, programadora, carteiro com drones, crianças com trotinetes. |
+| **Bichos maus** | **Vírus** (bolas verdes fofas com espigões; o sabão faz que fujam). |
+| **Ganha** | Lavar as mãos (1) · ajudar a cientista (3) · voo de drone (3). |
+| **Gasta** | Viagem no carro autónomo (2) · gelado (1) · robô de brinquedo (5). |
+| **Fim da Season 2** | A máquina do tempo carrega pela última vez e aponta para o **futuro**. Ecrã final: "A máquina do tempo leva-te para o Rainbow 3". |
+
+## 5. Onde ficam os Templários
+
+Os Templários (Ordem do Templo, c. 1119–1312) foram uma ordem de cavaleiros internacional (França, Jerusalém, Portugal…).
+Em Portugal, quando a ordem acabou, os bens e os cavaleiros passaram para a **Ordem de Cristo**, que ajudou a pagar os
+Descobrimentos: **a cruz vermelha nas velas das caravelas é a cruz da Ordem de Cristo**.
+
+**Proposta:** pô-los no **nível 12**, no início: o **Convento de Cristo, em Tomar** (castelo templário com a charola
+redonda), com cavaleiros de capa branca e cruz vermelha. Ela vê a cruz a ser pintada nas velas e percebe a ligação.
+
+**Alternativa (se se quiser mais cavaleiros):** um nível novo "Cavaleiros e castelos" entre o 9 e o 10, com Templários,
+castelos e torneios (internacional, Europa). Passaria a 21 níveis.
+
+## 6. Decisões
+
+| # | Decisão | Estado |
+|---|---|---|
+| 1 | Nível 13 chama-se **"Colombo chega à América"** | ✅ aprovado |
+| 2 | Nível 20: séculos **XX e XXI** | ✅ aprovado |
+| 3 | Monstros substituídos por **bichos maus da época** (dinossauros, soldados malvados…) | ✅ aprovado |
+| 4 | **100 moedas** por nível | ✅ aprovado |
+| 5 | **3 artefactos** por época | ✅ aprovado |
+| 6 | **20 níveis** | ✅ aprovado |
+| 7 | Lançar assim; rever rigor/sensibilidade (12, 13, 17, 19, 20) com alguém de fora mais tarde | ✅ aprovado |
+| 8 | Templários no nível 12 (Tomar) ou nível novo | ⬜ por decidir |
+
+## 7. Season 3 (aprovada em linhas gerais)
+
+Terra do futuro → Marte → Europa (lua de Júpiter) → planetas imaginários → o arco-íris → mundo encantado Rainbow
+(reencontro de todas as personagens) → fim do jogo. Detalhes em [ROADMAP.md](../ROADMAP.md).

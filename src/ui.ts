@@ -566,7 +566,7 @@ pauseStyle.textContent = `
     position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(59,42,90,.35);
     font-family: system-ui, sans-serif; animation: fadein .25s;
   }
-  .settings-box { max-height: 94vh; overflow-y: auto; background: #fff; border-radius: 28px; padding: 24px 28px; box-shadow: 0 10px 30px rgba(0,0,0,.25); text-align: center; }
+  .settings-box { width: min(96vw, 1000px); box-sizing: border-box; max-height: 94vh; overflow-y: auto; background: #fff; border-radius: 28px; padding: 24px 28px; box-shadow: 0 10px 30px rgba(0,0,0,.25); text-align: center; }
   .settings-box h2 { margin: 0 0 6px; font: 900 30px/1.1 system-ui, sans-serif; color: #7c3aed; }
   .settings-box p { margin: 0 0 16px; font: 700 18px/1.2 system-ui, sans-serif; color: #7c6c99; }
   .settings-box p.settings-sub { margin-top: 22px; }
@@ -577,7 +577,9 @@ pauseStyle.textContent = `
   }
   .settings-opts button span { display: block; font-size: 34px; margin-bottom: 6px; }
   .settings-opts button.on { background: #7c3aed; color: #fff; }
-  .settings-cities { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 640px; margin: 0 auto; }
+  .settings-cities { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 940px; margin: 0 auto; }
+  .settings-season { margin: 14px 0 8px; font: 900 16px/1 system-ui, sans-serif; color: #7c3aed; text-align: left; max-width: 940px; margin-left: auto; margin-right: auto; }
+  .settings-cities button:disabled { cursor: default; background: #f6f4fb; color: #a89dbd; box-shadow: none; }
   .settings-cities button {
     border: 0; border-radius: 14px; padding: 9px 8px; cursor: pointer; background: #f3f0ff;
     font: 800 15px/1.1 system-ui, sans-serif; color: #3b2a5a; box-shadow: 0 3px 0 rgba(124,58,237,.18);
@@ -638,6 +640,14 @@ export interface CityPicker {
   set: (level: number) => void;
 }
 
+/** Season 2 levels, short names (docs/season2.md, Telmo 2026-12-08). Shown greyed out in the test picker. */
+const SEASON2_LEVELS = [
+  'Dinossauros', 'Cavernas', 'Mesopotâmia', 'Egito', 'Grécia',
+  'Roma Antiga', 'China', 'Mundo Árabe', 'Vikings', 'Mali',
+  'Maias e Incas', 'Descobrimentos', 'Colombo', 'Renascimento', 'Japão',
+  'Comboio', 'II Guerra', 'Muro de Berlim', 'Mandela', 'Covid e Robôs',
+];
+
 /** Settings window (monster difficulty, rain sound; city jump when testing). Resolves when closed. */
 export function openSettings(
   get: () => Difficulty,
@@ -650,7 +660,10 @@ export function openSettings(
   ov.innerHTML =
     '<div class="settings-box"><h2>Definições</h2><p>Monstros</p><div class="settings-opts"></div>' +
     '<p class="settings-sub">Som da chuva</p><div class="settings-opts settings-rain"></div>' +
-    (cities ? '<p class="settings-sub">Cidade (testes)</p><div class="settings-cities"></div>' : '') +
+    (cities
+      ? '<p class="settings-sub">Cidade (testes)</p><div class="settings-season">Season 1</div><div class="settings-cities"></div>' +
+        '<div class="settings-season">Season 2 · em breve</div><div class="settings-cities settings-s2"></div>'
+      : '') +
     '<button class="settings-close">OK</button></div>';
   if (cities) {
     const grid = ov.querySelector('.settings-cities')!;
@@ -665,6 +678,15 @@ export function openSettings(
       });
       grid.appendChild(b);
       return b;
+    });
+    // Season 2 (docs/season2.md): not built yet — listed, greyed out
+    const s2 = ov.querySelector('.settings-s2')!;
+    SEASON2_LEVELS.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = `${i + 1}. ${name}`;
+      b.disabled = true;
+      b.title = 'Em breve';
+      s2.appendChild(b);
     });
   }
   optionRow<Difficulty>(
