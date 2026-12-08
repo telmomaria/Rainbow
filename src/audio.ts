@@ -39,11 +39,25 @@ if ('speechSynthesis' in window) {
   speechSynthesis.addEventListener('voiceschanged', pickVoice);
 }
 
+/**
+ * Tabela de pronúncia: palavras que a voz pt-PT lê mal, trocadas só no que vai para a voz
+ * (o texto no ecrã e o spokenLog ficam iguais). Para acrescentar uma palavra: mais uma linha [regex, grafia].
+ */
+const PRONOUNCE: [RegExp, string][] = [
+  // "ex-líbris" diz-se [eiks-líbris]: "eiks" (k explícito, sem hífen) evita o "ex" lido como [ɐjʃ]/[ɛʃ].
+  [/\bex[\s-]?l[ií]bris\b/gi, 'eiks líbris'],
+];
+
+/** O texto tal como deve ser dito pela voz (aplica a tabela PRONOUNCE). */
+export function forSpeech(text: string): string {
+  return PRONOUNCE.reduce((t, [re, say]) => t.replace(re, say), text);
+}
+
 /** A creature's taunt: low funny voice; skipped if anything is already being said. */
 export function taunt(text: string): void {
   if (!('speechSynthesis' in window) || speechSynthesis.speaking || speechSynthesis.pending) return;
   spokenLog.push(text);
-  const u = new SpeechSynthesisUtterance(text);
+  const u = new SpeechSynthesisUtterance(forSpeech(text));
   u.lang = 'pt-PT';
   if (monsterVoice) u.voice = monsterVoice;
   // a real male voice only needs a little growl; a female fallback needs the lowest pitch to sound like a big creature
@@ -58,7 +72,7 @@ export function chirp(lines: string | string[], pitch = 1.65): void {
   const list = Array.isArray(lines) ? lines : [lines];
   spokenLog.push(...list);
   for (const text of list) {
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(forSpeech(text));
     u.lang = 'pt-PT';
     if (voice) u.voice = voice;
     u.rate = 1.1;
@@ -117,7 +131,7 @@ export function speak(lines: SpokenLine[], rate = 0.95, lang: SpeechLang = 'pt')
     const chars = items.reduce((n, l) => n + l.text.length, 0);
     setTimeout(resolve, 2500 + (chars * 110) / rate);
     items.forEach(({ text, lang: lg }, i) => {
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(forSpeech(text));
       u.lang = BCP47[lg];
       if (lg === 'pt') {
         if (voice) u.voice = voice;
