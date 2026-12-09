@@ -11,7 +11,7 @@ no ecrã "Parabéns! Chegaste ao fim! · Brevemente: Rainbow 2". **Season 2 (his
 
 ## Publicado
 
-- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy a cada push para `main`). Publicado = `origin/main` = `4cbbce7` (Season 2 níveis 1–2). **Local 2 commits à frente, sem push:** `cf6a809` (correções S2) + `e6a725b` (nível 3).
+- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy a cada push para `main`). Publicado = `origin/main` = `e5d44db` (2026-12-09: correções S2 `cf6a809` + nível 3 `e6a725b` + docs).
 - A Season 2 está no código publicado mas **fechada** (`SEASON2_OPEN`): no site só aparece com `?debug`.
 - Registo de visitas: `api/visit.js` → Vercel Blob; `npm run ips` → `ip.txt` (gitignored). Rever antes de divulgar.
 
@@ -42,7 +42,7 @@ no ecrã "Parabéns! Chegaste ao fim! · Brevemente: Rainbow 2". **Season 2 (his
 
 ## Top pending
 
-1. **Telmo:** joga a Mesopotâmia (Definições → Season 2 → 3) e valida: ladrão (difícil demais/de menos?), nome "Kiri", roupa suméria, os 3 tesouros (roda · jogo real de Ur · tábua de barro). Depois "faz push" (`cf6a809` + `e6a725b`).
+1. **Telmo:** joga a Mesopotâmia (Definições → Season 2 → 3) e valida: ladrão (difícil demais/de menos?), nome "Kiri", roupa suméria, os 3 tesouros (roda · jogo real de Ur · tábua de barro).
 2. Decidir se a Season 2 se abre a todos (tirar `SEASON2_OPEN`).
 3. Season 2 nível 4 (Antigo Egito) — molde: `<era>.ts` (mundo) + `<era>play.ts` + `GuideLook` + `isEraLevel` + `CITIES` + perguntas `city` + roupa `era-*`.
 4. Medir fps num tablet; ouvir o som (S1 e S2).
