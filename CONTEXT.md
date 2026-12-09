@@ -11,8 +11,8 @@ no ecrã "Parabéns! Chegaste ao fim! · Brevemente: Rainbow 2". **Season 2 (his
 
 ## Publicado
 
-- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy a cada push para `main`). Publicado = `d5f0e86`; `origin/main` = `c475059` (só docs).
-- **Tudo o que está abaixo sobre a Season 2 NÃO está em commit** (working tree): à espera de "faz commit" / "faz push" do Telmo.
+- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy a cada push para `main`). HEAD = `origin/main` = `4d42566` (2026-12-09, Season 2 níveis 1–2).
+- A Season 2 está no código publicado mas **fechada** (`SEASON2_OPEN`): no site só aparece com `?debug`.
 - Registo de visitas: `api/visit.js` → Vercel Blob; `npm run ips` → `ip.txt` (gitignored). Rever antes de divulgar.
 
 ## What works
@@ -41,7 +41,7 @@ no ecrã "Parabéns! Chegaste ao fim! · Brevemente: Rainbow 2". **Season 2 (his
 
 ## Top pending
 
-1. **Telmo:** joga Dinossauros + Cavernas e valida; decide commit/push e se a Season 2 se publica (tirar `SEASON2_OPEN`).
+1. **Telmo:** joga Dinossauros + Cavernas e valida; decide se a Season 2 se abre a todos (tirar `SEASON2_OPEN`).
 2. Decisões tomadas sem o Telmo (docs/season2.md): fruta a 1 moeda · quais os 3 tesouros das Cavernas · tesouros ficam na máquina · bagas 2/mão-cheia · sem roupa de época nos dinossauros.
 3. Season 2 nível 3 (Mesopotâmia) — o mesmo molde: `<era>.ts` (mundo) + `<era>play.ts` + `GuideLook` + `isEraLevel` + `CITIES`.
 4. Medir fps num tablet; ouvir o som (S1 e S2).
