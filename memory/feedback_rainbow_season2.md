@@ -6,7 +6,7 @@ metadata:
 ---
 
 Em cada época da Season 2: **dois tesouros à vista**, a brilhar, apanham-se só de lá chegar, e **um tesouro difícil**
-(desde 2026-12-09: apanhar sem acordar um bicho a dormir — `src/sleeper.ts`, "macaquinho do chinês"). O objetivo
+(desde 2026-12-09: apanhar sem acordar um bicho a dormir — `src/sleeper.ts`, "macaquinho do chinês"; na Mesopotâmia propus apanhar um ladrão que foge e cansa-se — ainda não validado pelo Telmo). O objetivo
 (100 moedas + 3 tesouros, pelo nome) é dito à chegada e os 3 tesouros aparecem no canto (`Hud.setTreasures`).
 As outras atividades dão moedas e diversão, nunca são condição para um tesouro.
 

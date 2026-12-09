@@ -15,7 +15,7 @@ Aplicar no Session End Protocol.
 | 1 | Telmo joga a versão publicada (d5f0e86) e **ouve o som** (vozes, pronúncias, inglês dos astronautas, Casa da Música, violinista, corrida); lista o que afinar | Telmo | none |
 | 2 | Medir fps num tablet médio (Casa da Música 15–19 fps no teste; Nuuk nevada; 27 personagens) | Telmo + agent | tablet |
 | 3 | Escolher o nome do jogo (Hello Mundo · Rainbow Atlas · Rainbow Voyage) + marcas (EUIPO/INPI/USPTO) e domínios (.app/.games livres) | Telmo | none |
-| 4 | Season 2 — Telmo joga os níveis 1 (Dinossauros) e 2 (Cavernas), construídos a 2026-12-08, só em testes, e valida; decidir se publica; depois o nível 3 (Mesopotâmia) | Telmo | none |
+| 4 | Season 2 — Telmo joga os níveis 1–3 (Dinossauros, Cavernas, Mesopotâmia; o 3 construído a 2026-12-09, só em testes) e valida; decidir se publica; depois o nível 4 (Antigo Egito) | Telmo | none |
 | 5 | Rever o registo de IPs antes de divulgar o jogo | Telmo | divulgação |
 
 ---
@@ -108,6 +108,7 @@ Jogo para lançar **internacionalmente**: história do mundo, não só de Portug
 | v1.6 | 2026-11-11 | Aeroporto e voo, ícone, Casa, 10 personagens, carro, pobre, 12 adereços |
 | v1.7 | 2026-11-11 | Cidade viva: lojas, pombos, adeptos, bar, trânsito, hospital, tempo real, gato na árvore; ecrã inicial e definições |
 | v1.8 | 2026-11-11 | Compra por clique, inventário, definições no início, dia/noite real com candeeiros |
+| v3.3 | 2026-12-09 | #SEP: Season 2 — objetivo dito + contador, 2 tesouros à vista + 1 difícil (sleeper.ts), fruta grátis, grutas com fogo à porta (`cf6a809`); nível 3 Mesopotâmia (`e6a725b`); sem push |
 | v3.2 | 2026-12-08 | #SEP: Season 2 níveis 1 (Dinossauros) e 2 (Cavernas) jogáveis só em testes (SEASON2_OPEN); máquina do tempo partilhada salta entre épocas; tesouros à vista; moedas normais — `4d42566` + `4cbbce7`, publicado fechado |
 | v3.1 | 2026-11-29 | #SEP: todos os ex-líbris (México, Madrid, Vilnius, Nuuk, Reiquiavique) com joias ×3; praia do Rio, ponte e rodeo nos EUA, padaria, animais, pássaros, correios, parede de pintar; London Eye, SPA, hospital, massagem corrigidos |
 | v3.0 | 2026-11-27 | #SEP: personagens renomeadas (Emma, Íris, Maria, Valentina) |

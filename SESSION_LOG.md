@@ -253,3 +253,13 @@
 - `.tmp/`: só capturas antigas, nada a promover. LINEAGE/bootstrap: N/A (uma janela).
 - **Adenda (2026-12-09):** o Telmo pediu "faz commit e push" → `4d42566` (Season 2 + docs) + `4cbbce7` (CONTEXT). Vercel publicou
   (bundle `index-D18du5bS.js` = build local). Season 2 continua fechada no site (`SEASON2_OPEN`: só com `?debug`).
+
+## 2026-12-09 — Season 2: correções do Telmo + nível 3 Mesopotâmia (#SS → #SEP)
+
+- **Pedidos do Telmo (jogou os níveis 1–2):** "não se percebe que tesouros são" · "não podemos cobrar por pegar fruta" · "roupa e tendas parecem índios" · "tarefa difícil, sem acordar o tiranossauro" · "porque não há cavernas nas rochas com fogo à porta?" → objetivo falado à chegada + `Hud.setTreasures`; 2 tesouros à vista + 1 difícil (`sleeper.ts`, macaquinho do chinês: T. rex / urso-das-cavernas); fruta grátis dada ao tricerátopo; peles rasgadas, sem franjas; grutas na parede de rocha (`CLIFF`, `buildCliff`) com fogueira à porta (afasta lobos). Commit `cf6a809`.
+- **"cria o nível 3"** → Mesopotâmia (`CITIES[18]`, meso.ts + mesoplay.ts): zigurate com `towerClimb` (jogo real de Ur), roda na oficina, ladrão da tábua de barro (perseguição), oleiro, escrita cuneiforme, comporta/campos, carroça, mercado, pastor; guia Kiri + 13 perguntas; ladrões `look: thief`; roupa `era-sumeria`. Commit `e6a725b`.
+- **Testado no browser:** cada tesouro, subir/descer, pote, escrita, comporta, carroça (−2), salto Cavernas → Mesopotâmia, ladrões; 0 erros; tsc + build OK. Corrigido no teste: raios do torno (2,7) e da carroça (3,9); ladrão mais rápido (6,1 m/s, cansa aos 12 s).
+- **Não verificado:** som; dificuldade real do ladrão para 7–8 anos; fps. **Sem push** (local 2 commits à frente de `4cbbce7`).
+- **Escolhas minhas por validar:** tesouros (roda · jogo de Ur · tábua), ladrão como tarefa difícil (em vez de outro "sleeper"), nome Kiri, roupa suméria.
+- **Lição:** raios de interação têm de cobrir a distância a que a personagem fica parada pelos obstáculos (torno, carroça) — testar com Enter ao lado, não só com clique.
+- `.tmp/`: só capturas antigas. LINEAGE/bootstrap: N/A (uma janela).
