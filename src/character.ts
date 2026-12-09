@@ -7,6 +7,7 @@ import {
   characterById,
   isShopOutfit,
   type CharacterModel,
+  type ShopOutfitId,
 } from './characters';
 import './characters-more-b'; // registers the extra characters (characterById finds them)
 import { wearableDef } from './items';
@@ -79,6 +80,17 @@ export class Character {
     this.rebuild();
   }
 
+  /**
+   * Season 2: the clothes of the age she is in (furs with the cave people…), same head and hair. Not saved in her
+   * wear: main.ts sets it on every level change. Swimsuit / robe / spacesuit still win; shop clothes give way to it.
+   */
+  era: ShopOutfitId | null = null;
+  setEra(outfit: ShopOutfitId | null): void {
+    if (outfit === this.era) return;
+    this.era = outfit;
+    this.rebuild();
+  }
+
   /** Spacesuit + glass helmet: worn the whole time on the Moon (put on inside the rocket). Wins over everything. */
   spacesuit = false;
   setSpacesuit(on: boolean): void {
@@ -103,6 +115,7 @@ export class Character {
     if (this.spacesuit) this.model = buildSpacesuit(this.id);
     else if (this.swimwear) this.model = buildSwimsuit(this.id, civilianHead);
     else if (this.robe) this.model = buildRobe(this.id, civilianHead);
+    else if (this.era) this.model = buildShopOutfit(this.id, this.era);
     else {
       this.model =
         bodyKind && isShopOutfit(bodyKind) ? buildShopOutfit(this.id, bodyKind) : characterById(this.id).build();
@@ -130,7 +143,7 @@ export class Character {
     const bodyChanged = nextBody !== this.bodyOutfit;
     this.wearing = clean;
     this.bodyOutfit = nextBody;
-    if (bodyChanged && !this.swimwear && !this.spacesuit) this.rebuild();
+    if (bodyChanged && !this.swimwear && !this.spacesuit && !this.era) this.rebuild();
     else this.applyWear();
   }
   /** What is on her right now (slot → kind), including a shop try-on that is not saved. */

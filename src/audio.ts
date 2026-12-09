@@ -59,6 +59,8 @@ const PRONOUNCE: [RegExp, string | ((m: string, ...g: string[]) => string)][] = 
   [/\b(j)untaste\b/gi, '$1untáste'],
   // "Vilnius" diz-se [Vílnius] (tónica no "Vil"); o $1 guarda o V/v tal como estava.
   [/\b(v)ilnius\b/gi, '$1ílnius'],
+  // "Cavernas" diz-se [Cavérnas], "é" aberto (Telmo 2026-12-08); também "caverna" e "homens das cavernas". $1 guarda o C/c.
+  [/\b(c)avern(as?)\b/gi, '$1avérn$2'],
   // "Leonardo da Vinci" diz-se [Leonardo Dá Vínci].
   [/\bda\s+vinci\b/gi, 'Dá Vínci'],
   // Risos escritos ("Hi hi hi!", "Hihi", "Ha-ha", "Eh eh eh eh!", "Ah ah!") a voz lia "hi hi hi"; dizem-se "A-A-A-A"

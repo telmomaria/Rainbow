@@ -13,7 +13,13 @@ Colunas (ordem dos níveis, `src/cities.ts`):
 | Nível (índice) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
 
 A Lua (`kind: 'moon'`) tem um ramo próprio em `addCityExtras()` (`src/main.ts`): **não tem nenhuma** das coisas de
-cidade (feira, trânsito, lojas, casa, adereços, folk, perguntas…). Os Estados Unidos (`kind: 'usa'`) têm **tudo** o que
+cidade (feira, trânsito, lojas, casa, adereços, folk, perguntas…).
+**Season 2 (2026-12-08):** o nível 17, **Dinossauros** (`CITIES[16]`, `kind: 'dino'`), também tem ramo próprio (sem nada de
+cidade): vale com lago, ninho, ovos perdidos, vale dos fósseis, pegadas, tricerátopo (volta, 2 moedas), arbusto de fruta,
+géiser, cascata, pterossauro, Pipo (guia + perguntas), velocirraptores, máquina do tempo (100 moedas + 3 artefactos).
+Detalhe em [season2.md](season2.md) §4 nível 1. Só em testes (`SEASON2_OPEN`).
+O nível 18, **Cavernas** (`CITIES[17]`, `kind: 'caves'`), idem: acampamento (família, tendas, fogueira, tambor, cesto, colar),
+gruta pintada, rio de pesca, bagas, Nara (guia + perguntas), lobos (medo do fogo), moedas normais, ela de peles, 3 tesouros à vista a brilhar. §4 nível 2. Os Estados Unidos (`kind: 'usa'`) têm **tudo** o que
 as cidades normais têm, mais os ex-líbris de `src/usa.ts` e o foguetão.
 
 ---

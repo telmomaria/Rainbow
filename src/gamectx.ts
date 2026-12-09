@@ -36,6 +36,10 @@ export interface GameCtx {
   worn(): Record<string, string>;
   /** True if this kind is in her bag or already worn (she keeps it). */
   owns(kind: string): boolean;
+  /** Take n of this kind out of her bag (and out of her hand when none is left): handed over, used up. */
+  useUp(kind: string, n?: number): void;
+  /** How many of this kind are in her bag. */
+  bagCount(kind: string): number;
 
   /* ---- added 2026-11-15 (brief didático): jewels as a second currency, module flags, small helpers ---- */
 

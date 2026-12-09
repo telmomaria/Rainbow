@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { CHARACTER_RADIUS, Character } from './character';
 import { Input } from './input';
-import { PERSON_CLEAR, PERSON_PUSH, SPAWN, createWorld, mulberry32, type Interactable, type Obstacle } from './world';
+import { PERSON_CLEAR, PERSON_PUSH, SPAWN, createWorld, mulberry32, type Interactable, type Obstacle, type World } from './world';
 import { createProps } from './props';
 import { recordFootprints, tagSceneAdds } from './footprints';
 import { claimPlaced, markPlaced } from './claims';
 import { Collectibles } from './collectibles';
 import { Npcs, type QuestionNpc } from './npcs';
 import { loadSave, writeSave } from './save';
-import { Hud, askChoice, askQuestion, cameraFlash, createHomeButton, setCompass, setFade, showArrival, showBanner, showCityName, showGameEnd, showPhoto } from './ui';
-import { speak, sfx, spokenLog, taunt, tone, voiceInfo } from './audio';
-import { CITIES, COINS_PER_LEVEL, cityAt, cityHas } from './cities';
+import { Hud, askChoice, askQuestion, cameraFlash, createHomeButton, setCoinWord, setCompass, setFade, showArrival, showBanner, showCityName, showGameEnd, showPhoto } from './ui';
+import { audioContext, speak, sfx, spokenLog, taunt, tone, voiceInfo } from './audio';
+import { CITIES, COINS_PER_LEVEL, SEASON1_LEVELS, SEASON2_FIRST, cityAt, cityHas, isEraLevel } from './cities';
 import { Monsters } from './monsters';
 import { Airport, setRunwayActive } from './airport';
 import { Flight } from './flight';
@@ -20,6 +20,12 @@ import { UsaLandmarks } from './usa';
 import { LANDER, createMoonWorld, moonHeight, seedMoonLoot } from './moon';
 import { Astronauts, buildApolloSite } from './apollo';
 import { Comets, DizzyStars, HopDust, LanderFood, TimeMachine } from './moonplay';
+import { createDinoWorld, type DinoWorld } from './dino';
+import { DinoPlay, type MachineHooks } from './dinoplay';
+import { DinoGuide } from './dinoguide';
+import { createCaveWorld, type CaveWorld } from './caves';
+import { CavePlay, NARA } from './caveplay';
+import { setCoinStyle } from './collectibles';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
 import { createScooter, noScooter, type Scooter } from './scooter';
@@ -113,6 +119,20 @@ if (DEBUG) {
     const { x, z, h } = (e as CustomEvent<{ x: number; z: number; h: number }>).detail;
     if (!driving) car.place(x, z, h);
   });
+  // QA (Season 2): {arts: true} = the age's three artefacts at once; {reset: true} = the age as new.
+  // 'rainbow-dino' acts on the dinosaurs, 'rainbow-era' on the age she is in.
+  const eraQa = (prefix: string, arts: string[]) => (e: Event) => {
+    const d = (e as CustomEvent<{ arts?: boolean; reset?: boolean }>).detail ?? {};
+    if (d.reset) for (const k of Object.keys(save.flags)) if (k.startsWith(`${prefix}:`)) delete save.flags[k];
+    if (d.arts) for (const a of arts) save.flags[`${prefix}:art:${a}`] = 1;
+    writeSave(save);
+    if (city.kind === prefix) loadCity();
+  };
+  window.addEventListener('rainbow-dino', eraQa('dino', ['amonite', 'pegada', 'ovo']));
+  window.addEventListener('rainbow-era', (e) => {
+    if (city.kind === 'dino') eraQa('dino', ['amonite', 'pegada', 'ovo'])(e);
+    else if (city.kind === 'caves') eraQa('caves', ['pedra', 'flauta', 'lamparina'])(e);
+  });
   // QA: drop a comet on her now (Moon only)
   window.addEventListener('rainbow-comet', () => moonPlay?.comets.dropNow());
   // QA: finish the game now (as if the time machine had just left) → the end screen
@@ -189,7 +209,16 @@ if (DEBUG) tagSceneAdds(scene); // QA: who placed each thing (footprints.ts)
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
 const save = loadSave();
 let city = cityAt(save.level);
-let world = city.kind === 'moon' ? createMoonWorld(scene, city) : createWorld(scene, city);
+/** The level's world: a city, the Moon, or the Season 2 dinosaur valley. (Hoisted: used at boot just below.) */
+function buildWorld(): World {
+  if (city.kind === 'moon') return createMoonWorld(scene, city);
+  if (city.kind === 'dino') return createDinoWorld(scene, city);
+  if (city.kind === 'caves') return createCaveWorld(scene, city);
+  return createWorld(scene, city);
+}
+/** Levels with no airport, no city and no traffic: the Moon and the Season 2 ages. */
+const bareLevel = () => city.kind === 'moon' || isEraLevel(city);
+let world: World = buildWorld();
 const player = new Character(save.character ?? 'princesa');
 // drop broken stub cape (blue flat plate on the back) from older saves
 if (save.wear.back === 'srv-capa' || save.wear.body === 'srv-capa') {
@@ -222,9 +251,9 @@ const questionRecyclable = (id: string) => solved.has(id) && (save.retryAt[id] ?
 let collectibles!: Collectibles;
 let npcs!: Npcs;
 let monsters!: Monsters;
-setRunwayActive(city.kind !== 'moon'); // first city of this page load (buildCity sets it on every switch)
+setRunwayActive(!bareLevel()); // first city of this page load (buildCity sets it on every switch)
 let airport: Airport =
-  city.kind === 'moon'
+  bareLevel()
     ? ({ update() {}, setDoorOpen() {}, boardPoint: new THREE.Vector3(999, 0, 999), plane: new THREE.Group() } as unknown as Airport)
     : new Airport(scene, world.obstacles, city.name);
 /** Cabo Canaveral pad (only on the USA level). */
@@ -238,6 +267,8 @@ let nuukWinter: NuukWinterInfo | null = null; // snow on roofs, roadsides, open 
 let paintWall: PaintWall | null = null; // mural wall with paint buckets — every city but the Moon (paintwall.ts)
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
+/** Season 2 level 1 — the dinosaur valley: nest, eggs, fossils, footprints, triceratops ride… (dinoplay.ts). */
+let eraPlay: DinoPlay | CavePlay | null = null;
 /** Progress 0..1 through her current Moon hop (−1 = feet on the ground) and the camera's smoothed height. */
 let hopU = -1;
 let camHopY: number | null = null;
@@ -319,6 +350,13 @@ const gameCtx: GameCtx = {
   },
   worn: () => ({ ...save.wear }),
   owns: (kind) => (save.bag[kind] ?? 0) > 0 || Object.values(save.wear).includes(kind),
+  bagCount: (kind) => save.bag[kind] ?? 0,
+  useUp(kind, n = 1) {
+    save.bag[kind] = Math.max(0, (save.bag[kind] ?? 0) - n);
+    if (carriedKind === kind && save.bag[kind] === 0) holdItem(null);
+    writeSave(save);
+    refreshBag();
+  },
   // --- brief didático (2026-11-15): jewels as a second currency, module flags, small helpers ---
   jewels: () => save.jewels,
   spendJewels(n) {
@@ -492,6 +530,93 @@ function updateEating(dt: number): void {
   }
 }
 
+/** A velociraptor's squeal (they never talk): two quick high chirps sliding down. */
+let squealAt = 0;
+function raptorSqueal(): void {
+  const now = performance.now();
+  if (now - squealAt < 1500) return;
+  squealAt = now;
+  const f = 1500 + Math.random() * 500;
+  tone(f, 0, 0.09, 'sawtooth', 0.035);
+  tone(f * 0.8, 0.1, 0.12, 'sawtooth', 0.03);
+  tone(f * 1.1, 0.26, 0.08, 'sawtooth', 0.025);
+}
+
+/** A wolf's howl (they never talk): a long rising-falling "auuuu". */
+function wolfHowl(): void {
+  const now = performance.now();
+  if (now - squealAt < 3000) return;
+  squealAt = now;
+  const ac = audioContext();
+  if (!ac) return;
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  const t = ac.currentTime;
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(380, t);
+  o.frequency.linearRampToValueAtTime(620, t + 0.5);
+  o.frequency.linearRampToValueAtTime(520, t + 1.4);
+  o.frequency.linearRampToValueAtTime(300, t + 1.9);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(0.06, t + 0.3);
+  g.gain.linearRampToValueAtTime(0.05, t + 1.4);
+  g.gain.linearRampToValueAtTime(0.0001, t + 1.95);
+  o.connect(g).connect(ac.destination);
+  o.start(t);
+  o.stop(t + 2);
+}
+
+/**
+ * Season 2: the age's look — the currency (shells with the cave people: counter icon, the pieces on the ground, the
+ * spoken word) and her clothes (furs). Called at the start of spawnActors (before the coins are laid).
+ */
+function applyEraLook(): void {
+  const caves = city.kind === 'caves';
+  // the currency stays the normal coins in every age (Telmo 2026-12-08); the shell look is kept, unused, for later
+  hud.setCoinIcon(null);
+  setCoinStyle('coin');
+  setCoinWord('moedas');
+  player.setEra(caves ? 'era-peles' : null);
+}
+
+/** What the ages' time machine (eramachine.ts) needs from the game. */
+function eraHooks(): MachineHooks {
+  return {
+    energyFull: () => save.energy >= ENERGY_MAX,
+    hasNext: save.level + 1 < CITIES.length,
+    setPlayerVisible: (v) => (player.root.visible = v),
+    onJump: () => void eraJump(),
+  };
+}
+/**
+ * The time machine jumps to the next age: 100 coins (the rest stays), the age's artefacts stay in the machine (out of
+ * her bag), the vortex (timewarp.ts), then the next age fades in from white.
+ */
+async function eraJump(): Promise<void> {
+  paused = true;
+  clearTarget();
+  input.releaseAll();
+  holdItem(null);
+  save.coins = Math.max(0, save.coins - COINS_PER_LEVEL);
+  for (const k of Object.keys(save.bag)) if (k.startsWith('art-')) delete save.bag[k];
+  writeSave(save);
+  hud.set('coins', save.coins);
+  refreshBag();
+  setFade(true);
+  try {
+    const m = await import('./timewarp');
+    await m.playTimewarp(save.character ?? 'princesa');
+  } catch (err) {
+    console.error('timewarp failed', err);
+  }
+  jumpToCity(save.level + 1);
+  player.root.visible = true;
+  showArrival(city.arrival);
+  paused = false;
+  setTimeout(() => setFade(false), 300);
+  canvas.focus();
+}
+
 /** performance.now() of the last hurt() (folk nurse: gameCtx.sinceHurt). */
 let lastHurtAt = -Infinity;
 /** Knock her away from `from`, flash, lose `cost` coins. False if she can't be hurt right now. */
@@ -514,6 +639,7 @@ spawnActors();
 /** Coins, question characters and creatures — always after every building/object exists. */
 function spawnActors(): void {
   if (DEBUG) recordFootprints(scene, [player.root]); // QA: ground footprint of everything placed (footprints.ts)
+  applyEraLook(); // Season 2: the age's currency and clothes (before the coins are laid)
   collectibles = new Collectibles(scene, world.obstacles);
   if (city.kind === 'moon') {
     // LUA2/LUA4: no question characters or street cat — only coins (no martians since 2026-12-07)
@@ -523,6 +649,22 @@ function spawnActors(): void {
     // Neil Armstrong + Buzz Aldrin (apollo.ts): the Moon's question-givers — planets and space (QUESTIONS city 'Lua')
     npcs = new Astronauts(scene, world.obstacles, questionAvailable, questionRecyclable) as unknown as Npcs;
     monsters = new Monsters(scene, world.obstacles, { none: true }); // no martians on the Moon (Telmo, 2026-12-07)
+    monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
+    wanderCat = { update() {}, debug: () => ({}) } as unknown as WanderCat;
+    return;
+  }
+  if (isEraLevel(city)) {
+    // the age's guide (Pipo the baby dinosaur / Nara the cave girl) asks the questions; the age's "bichos maus":
+    // velociraptors (they run off when she stands still) or wolves (afraid of the lit fire)
+    const caves = city.kind === 'caves';
+    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : undefined);
+    npcs = guide as unknown as Npcs;
+    if (eraPlay instanceof DinoPlay) eraPlay.guidePos = guide.pipo.group.position;
+    monsters = new Monsters(
+      scene,
+      world.obstacles,
+      caves ? { look: 'wolf', fear: (x, z) => eraPlay instanceof CavePlay && eraPlay.fireNear(x, z) } : { look: 'raptor' },
+    );
     monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
     wanderCat = { update() {}, debug: () => ({}) } as unknown as WanderCat;
     return;
@@ -578,11 +720,61 @@ function quietTrouble(): Trouble {
   return { update() {}, positions: () => [], sites: () => [], clearance: null } as unknown as Trouble;
 }
 
+/** Moon / Season 2: silent stand-ins for every city system (nothing is drawn), so the frame loop never hits null. */
+function quietExtras(): Car {
+  const quiet = quietVenue();
+  streetLights = { update() {}, litCount: () => 0, count: () => 0, clearIn: () => 0, positions: () => [] } as unknown as StreetLights;
+  setCityLampClearer(null);
+  fair = quiet as unknown as Fair;
+  concert = quiet as unknown as Concert;
+  pool = quietPool();
+  house = quiet as unknown as House;
+  hospital = {
+    bed: { pos: new THREE.Vector3(), heading: 0 },
+    exit: new THREE.Vector3(),
+    exterior: new THREE.Vector3(),
+    group: new THREE.Group(),
+    setAmbulanceLights() {},
+    setClock() {},
+  } as unknown as Hospital;
+  trouble = quietTrouble();
+  traffic = {
+    update() {},
+    haltNear() {},
+    tryBoard: () => 'no',
+    dropRider: () => null,
+    alight: () => null,
+    riderCanAlight: () => false,
+    hasRider: () => false,
+    ringBell() {},
+    kickRider: false,
+    riderSeat: () => null,
+    openDoorNear: () => null,
+    tappedBus: () => null,
+    positions: () => [],
+    busDebug: () => null,
+  } as unknown as Traffic;
+  catTree = {
+    update() {},
+    idleAfter() {},
+    waiting: false,
+    active: false,
+    interactable: { position: new THREE.Vector3(), object: new THREE.Group(), radius: 0, interact() {} },
+    begin() {},
+  } as unknown as CatTree;
+  if (!save.visited.includes(city.name)) save.visited.push(city.name);
+  const c = new Car(scene, world.obstacles, new THREE.Vector3(2000, 0, 2000), 0, 0x888888, () => false);
+  c.group.visible = false;
+  return c;
+}
+
 /** Hand-made interactive situations in every city: a car to drive and someone to give a coin to. */
 function addCityExtras(): Car {
   usaLandmarks?.dispose();
   usaLandmarks = null;
   disposeMoonPlay();
+  eraPlay?.dispose();
+  eraPlay = null;
   spaceport?.dispose();
   spaceport = null;
   butterflies.dispose();
@@ -623,6 +815,24 @@ function addCityExtras(): Car {
   player.scooterRiding = false;
   scooter = noScooter();
 
+  // Season 2 level 1: the dinosaur valley — no city things at all, only what dinoplay.ts builds
+  if (city.kind === 'dino') {
+    services?.dispose();
+    services = null;
+    // (no setNoSpawnZones([]) here: createDinoWorld already reset them and added the lake / pool)
+    eraPlay = new DinoPlay(scene, world as DinoWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+  // Season 2 level 2: the cave people — camp, cave, river (caveplay.ts)
+  if (city.kind === 'caves') {
+    services?.dispose();
+    services = null;
+    eraPlay = new CavePlay(scene, world as CaveWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+
   // LUA2: bare Moon — lander + altar only (no fair, traffic, shops, venues, street lamps…)
   if (city.kind === 'moon') {
     services?.dispose();
@@ -649,51 +859,7 @@ function addCityExtras(): Car {
     // a comet hit survives a reload (she keeps lying for what is left of the minute)
     const downLeft = gameCtx.flag('moon:down') - Date.now() / 1000;
     if (downLeft > 0) knocked = Math.min(60, downLeft); // the frame loop lays her down (main.ts may still be loading here)
-    // silent stubs so the frame loop never hits null (nothing is drawn)
-    const quiet = quietVenue();
-    streetLights = { update() {}, litCount: () => 0, count: () => 0, clearIn: () => 0, positions: () => [] } as unknown as StreetLights;
-    setCityLampClearer(null);
-    fair = quiet as unknown as Fair;
-    concert = quiet as unknown as Concert;
-    pool = quietPool();
-    house = quiet as unknown as House;
-    hospital = {
-      bed: { pos: new THREE.Vector3(), heading: 0 },
-      exit: new THREE.Vector3(),
-      exterior: new THREE.Vector3(),
-      group: new THREE.Group(),
-      setAmbulanceLights() {},
-      setClock() {},
-    } as unknown as Hospital;
-    trouble = quietTrouble();
-    traffic = {
-      update() {},
-      haltNear() {},
-      tryBoard: () => 'no',
-      dropRider: () => null,
-      alight: () => null,
-      riderCanAlight: () => false,
-      hasRider: () => false,
-      ringBell() {},
-      kickRider: false,
-      riderSeat: () => null,
-      openDoorNear: () => null,
-      tappedBus: () => null,
-      positions: () => [],
-      busDebug: () => null,
-    } as unknown as Traffic;
-    catTree = {
-      update() {},
-      idleAfter() {},
-      waiting: false,
-      active: false,
-      interactable: { position: new THREE.Vector3(), object: new THREE.Group(), radius: 0, interact() {} },
-      begin() {},
-    } as unknown as CatTree;
-    if (!save.visited.includes(city.name)) save.visited.push(city.name);
-    const c = new Car(scene, world.obstacles, new THREE.Vector3(2000, 0, 2000), 0, 0x888888, () => false);
-    c.group.visible = false;
-    return c;
+    return quietExtras();
   }
 
   // street lamps first (along the roads) so everything placed after avoids them
@@ -974,6 +1140,8 @@ function loadCity(): void {
   usaLandmarks?.dispose();
   usaLandmarks = null;
   disposeMoonPlay();
+  eraPlay?.dispose();
+  eraPlay = null;
   spaceport?.dispose();
   spaceport = null;
   extras.disposeCity();
@@ -982,16 +1150,16 @@ function loadCity(): void {
   scene.clear();
   city = cityAt(save.level);
   player.setSpacesuit(city.kind === 'moon'); // on for the Moon, back to her clothes anywhere else (Novo jogo, ⚙ Cidade)
-  world = city.kind === 'moon' ? createMoonWorld(scene, city) : createWorld(scene, city);
+  world = buildWorld();
   scene.add(player.root, marker);
   player.position.set(SPAWN.x, 0, SPAWN.z);
   player.heading = SPAWN.h;
   camYaw = SPAWN.h;
   insideInteractable.clear();
   // The Moon has no airport; the USA keeps one for arrivals but leaves by rocket (spaceport).
-  setRunwayActive(city.kind !== 'moon'); // people / cat / rabbit never walk onto the runway (airport.ts onRunway)
-  airport = city.kind === 'moon' ? (null as unknown as Airport) : new Airport(scene, world.obstacles, city.name);
-  if (city.kind === 'moon') {
+  setRunwayActive(!bareLevel()); // people / cat / rabbit never walk onto the runway (airport.ts onRunway)
+  airport = bareLevel() ? (null as unknown as Airport) : new Airport(scene, world.obstacles, city.name);
+  if (bareLevel()) {
     // placeholder airport object so Flight typing isn't needed; boarding is disabled on the Moon
     airport = {
       update() {},
@@ -1005,6 +1173,7 @@ function loadCity(): void {
   cityPill.textContent = city.name;
   weather.setLights({ hemi: world.hemi, sun: world.sun });
   weather.setSpace(city.kind === 'moon');
+  weather.setTimeless(isEraLevel(city));
   void weather.setCity(city.name);
   holdItem(null);
 }
@@ -1013,7 +1182,7 @@ function loadCity(): void {
 let flight: Flight | Launch | null = null;
 let travelHintGiven = false;
 let notEnoughCooldown = 0;
-const lastLevel = () => city.kind === 'moon' || save.level >= CITIES.length - 1;
+const lastLevel = () => bareLevel() || save.level >= SEASON1_LEVELS - 1;
 const readyToTravel = () => save.coins >= COINS_PER_LEVEL && !lastLevel();
 /** USA leaves by rocket; every earlier city leaves by plane. */
 const leavesByRocket = () => city.kind === 'usa';
@@ -1165,6 +1334,7 @@ refreshBag();
 const weather = new Weather(scene, { hemi: world.hemi, sun: world.sun }, camera);
 weather.rainVolume = RAIN_SOUND_FACTOR[save.rainSound];
 weather.setSpace(city.kind === 'moon');
+weather.setTimeless(isEraLevel(city));
 void weather.setCity(city.name);
 
 /** Hospital: run over → fall → white fade → lying in the hospital bed while the clock fills (5 min). */
@@ -1999,8 +2169,10 @@ function tick(time: number): void {
   extras.update(dt, !paused && !flight);
 
   // --- creatures ---
+  monsters.herStill = speed === 0; // velociraptors (Season 2) run off when she stands still
   const ev = monsters.update(dt, player.position, save.coins, paused || onBus());
   if (ev.say && !paused) taunt(ev.say);
+  if (ev.squeal && !paused) (city.kind === 'caves' ? wolfHowl : raptorSqueal)();
   if (ev.hit) hurt(ev.hit, HIT_COST);
 
   // --- street trouble (football fans, bar scuffle) and traffic ---
@@ -2032,6 +2204,7 @@ function tick(time: number): void {
   airport.update(dt);
   spaceport?.update(dt);
   usaLandmarks?.update(dt);
+  eraPlay?.update(dt, paused);
   if (moonPlay) {
     moonPlay.machine.update(dt);
     moonPlay.food.update(dt);
@@ -2061,7 +2234,7 @@ function tick(time: number): void {
       void speak(['Boa! Juntaste cem moedas!', `Vai ao aeroporto e apanha o avião para ${next.dest ?? next.name}!`]);
     }
   }
-  if (!paused && !flight && !driving && !scooting && !onBus() && city.kind !== 'moon') {
+  if (!paused && !flight && !driving && !scooting && !onBus() && !bareLevel()) {
     const b = leavesByRocket() && spaceport ? spaceport.boardPoint : airport.boardPoint;
     if (Math.hypot(player.position.x - b.x, player.position.z - b.z) < 1.6) {
       if (readyToTravel()) startFlight();
@@ -2072,7 +2245,9 @@ function tick(time: number): void {
     }
   }
   const board = leavesByRocket() && spaceport ? spaceport.boardPoint : airport.boardPoint;
-  setCompass(readyToTravel() && !flight ? Math.atan2(board.x - player.position.x, board.z - player.position.z) - camYaw : null);
+  const dinoGoal = eraPlay?.compassTarget() ?? null; // Season 2: towards the time machine once it is ready
+  if (dinoGoal) setCompass(Math.atan2(dinoGoal.x - player.position.x, dinoGoal.z - player.position.z) - camYaw);
+  else setCompass(readyToTravel() && !flight ? Math.atan2(board.x - player.position.x, board.z - player.position.z) - camYaw : null);
 
   // --- question characters ---
   const met = npcs.update(dt, player.position, paused || onBus());
@@ -2253,6 +2428,7 @@ function tick(time: number): void {
         things: world.interactables.map((i) => [+i.position.x.toFixed(1), +i.position.z.toFixed(1), i.radius]),
         apollo: (npcs as unknown) instanceof Astronauts ? (npcs as unknown as Astronauts).debug() : null,
         moon: moonPlay ? { ...moonPlay.machine.debug(), knocked: +knocked.toFixed(1), energy: save.energy } : null,
+        dino: eraPlay ? { ...eraPlay.debug(), pipo: (npcs as unknown as DinoGuide).debug(), energy: save.energy } : null,
         driving: !!driving,
         car: [+car.position.x.toFixed(1), +car.position.z.toFixed(1), +car.speed.toFixed(1)],
         scooter: scooter.debug(),
@@ -2431,7 +2607,16 @@ async function showEnding(): Promise<void> {
   clearTarget();
   input.releaseAll();
   for (;;) {
-    await showGameEnd(characterPortrait(save.character ?? 'princesa'), save.character ?? 'princesa');
+    const choice = await showGameEnd(characterPortrait(save.character ?? 'princesa'), save.character ?? 'princesa');
+    if (choice === 'season2') {
+      // the time machine took her on (Season 2, not published yet — SEASON2_OPEN): the screen is white after the
+      // vortex; build the dinosaur valley underneath and fade in from white
+      setFade(true);
+      jumpToCity(SEASON2_FIRST);
+      showArrival(city.arrival);
+      setTimeout(() => setFade(false), 300);
+      break;
+    }
     pickedLevel = null;
     const { id, mode } = await chooseCharacter(save.character ?? undefined, mainPageOptions(true));
     applyCharacter(id);

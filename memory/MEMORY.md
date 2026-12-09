@@ -7,3 +7,4 @@
 - [Como o Telmo trabalha](feedback_rainbow_workflow.md) — pedidos curtos PT-PT, #SUB, verificar no browser; máx. 3–4 agentes com crédito incerto
 - [Nomes exatos](feedback_rainbow_names.md) — usar os nomes reais que o Telmo dá (Torre Eiffel, Niagara Falls…); nunca inventar substitutos sem perguntar
 - [Commits e push](feedback_rainbow_commits.md) — push só com "faz push" explícito; nunca commit com um agente a meio nos mesmos ficheiros
+- [Season 2: tesouros e moedas](feedback_rainbow_season2.md) — tesouros à vista e simples, nada escondido atrás de tarefas; moedas normais (perguntar antes de moeda da época)

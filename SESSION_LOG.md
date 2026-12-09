@@ -228,3 +228,26 @@
 - **Decisões do Telmo:** nomes exatos e reais, didático (memória `feedback_rainbow_names`); lançamento internacional; nomes do jogo em estudo (Hello Mundo: .com estacionado na Netim desde 2008; .app/.games/.kids/.fun livres).
 - **Lições:** (1) não construir alternativas a pedidos sem perguntar (Parque Arco-Íris); (2) não fazer commit com um agente a meio no mesmo ficheiro (e3f0c56 levou trabalho a meio da Lua para produção); (3) "continua" não é aprovação de push (o classificador bloqueou — pedir "faz push"); (4) o browser de testes não tem som nem vozes: tudo o que é áudio ficou por ouvir.
 - `.tmp/` e `C:/tmp/rqa/`: só capturas e scripts de QA, nada a promover. LINEAGE/bootstrap: N/A (uma janela).
+
+## 2026-12-08 (2.ª janela) — Season 2: níveis 1 Dinossauros e 2 Cavernas (#SS → #SEP)
+
+- **Sem commit** (working tree; à espera de "faz commit" / "faz push"). Publicado continua `d5f0e86`.
+- **Nível 1 Dinossauros** (`CITIES[16]`, `kind: 'dino'`): dino.ts (vale), dinoplay.ts, dino-models.ts (modelos tirados do antigo
+  season2-preview.ts, apagado), dinoguide.ts (Pipo). Velocirraptores (`Monsters look: 'raptor'`), 14 perguntas `city: 'Dinossauros'`,
+  `weather.setTimeless`, `GameCtx.useUp/bagCount`. Entrada: botão do ecrã final (timewarp.ts acaba no branco e o jogo entra por baixo) ou
+  Definições → Season 2. Fechado por `SEASON2_OPEN` (dev localhost / `?debug`).
+- **Nível 2 Cavernas** (`CITIES[17]`, `kind: 'caves'`): caves.ts, caveplay.ts (família, fogueira, gruta pintada, pesca, bagas, colar,
+  tambor, Nara), lobos (`look: 'wolf'`, `fear` = fogo), roupa de peles (`Character.setEra('era-peles')`), 13 perguntas `city: 'Cavernas'`.
+  Partilhado: eramachine.ts (máquina do tempo com salto para a época seguinte), `GuideLook`, `isEraLevel`.
+- **Pedidos do Telmo a meio (todos feitos e testados):** "não encontro a pegada gigante" (fetos tapavam o trilho entre os cantos —
+  agora livre ao longo do caminho, pegadas maiores, laje com brilhos) · "vim à máquina e nada acontece" (raio 3,3 < 3,75 nas esquinas;
+  sem resposta visível; fala perdida — raio 4,3, anéis/luzes/som sempre, fala em fila) · "Cavernas lê-se Cavérnas" (PRONOUNCE) ·
+  "as moedas podem ser as normais" (conchas tiradas, código ficou sem uso) · "apanhar os tesouros é complicado… apanhei o peixe, as bagas
+  e a lamparina e nada aconteceu" (tesouros passam a estar à vista a brilhar; falas perdiam-se: `ctx.say` só guarda a última em espera e
+  o `speaking` pode ficar preso — fila `tell` com uma fala de cada vez e limite de 5/9 s).
+- **Testado no browser:** percursos dino1–5 e cave1–3 (`C:/tmp/rqa/`), salto Dinossauros → Cavernas, entrada pelo ecrã final, 16 cidades
+  da S1 (2×), 0 erros na consola. **Não verificado:** som, fps em tablet, validação do Telmo do resto.
+- **Lições:** (1) `world.interactables` é lido uma vez — interações criadas depois (a lamparina) nunca disparam; criar tudo no construtor;
+  (2) nos scripts de QA da S2 o guia abre perguntas que pausam tudo — responder sempre; (3) "manter espaço livre" tem de ser ao longo do
+  caminho, não só nos pontos; (4) recompensas escondidas atrás de tarefas não se percebem aos 7–8 anos — tesouros visíveis.
+- `.tmp/`: só capturas antigas, nada a promover. LINEAGE/bootstrap: N/A (uma janela).

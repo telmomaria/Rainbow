@@ -14,8 +14,10 @@ export interface City {
   /**
    * The two last levels are special: 'usa' has no flights out (a rocket leaves from Cabo Canaveral),
    * 'moon' is the last level (craters, coins, comets and the place for the diamonds).
+   * 'dino' = Season 2, level 1 (docs/season2.md): the dinosaur valley — no city, no airport (dino.ts + dinoplay.ts).
+   * 'caves' = Season 2, level 2: the cave people (caves.ts + caveplay.ts).
    */
-  kind?: 'usa' | 'moon';
+  kind?: 'usa' | 'moon' | 'dino' | 'caves';
   /** How the narrator names it as a destination ("…para os Estados Unidos"). Default: the name. */
   dest?: string;
 }
@@ -45,7 +47,25 @@ export const CITIES: City[] = [
   { name: 'Nuuk', arrival: 'Chegámos a Nuuk, na Gronelândia!', seed: 53, sky: 0xc9e4f5, ground: 0xf1f6f9, road: 0xb9c3cc, buildings: [0xd50000, 0x2962ff, 0xffd600, 0x00c853, 0xffffff] },
   { name: 'Estados Unidos', dest: 'os Estados Unidos', kind: 'usa', arrival: 'Chegámos aos Estados Unidos!', seed: 61, sky: 0x8fcfff, ground: 0x86cf6a, road: 0xb9b9c4, buildings: [0xb22234, 0xffffff, 0x3c3b6e, 0xf2c14e, 0x9ad1f5] },
   { name: 'Lua', dest: 'a Lua', kind: 'moon', arrival: 'Chegámos à Lua!', seed: 67, sky: 0x05060f, ground: 0x9a9da6, road: 0x777a84, buildings: [0x8d9099] },
+  // ---- Season 2 (docs/season2.md) — reached only through the time machine at the end of the Season 1 ----
+  { name: 'Dinossauros', dest: 'o tempo dos dinossauros', kind: 'dino', arrival: 'Estamos no tempo dos dinossauros!', seed: 71, sky: 0xffcf96, ground: 0x5ca83c, road: 0xc9b48a, buildings: [0x8a6a44] },
+  { name: 'Cavernas', dest: 'o tempo dos homens das cavernas', kind: 'caves', arrival: 'Estamos no tempo dos homens das cavernas!', seed: 73, sky: 0xc9dcef, ground: 0x7c9a6a, road: 0xa89a86, buildings: [0x8d8174] },
 ];
+
+/** Season 2 ages (no city, no airport): each has its own world, time machine, guide and creatures. */
+export const isEraLevel = (c: City): boolean => c.kind === 'dino' || c.kind === 'caves';
+
+/** Levels of the Season 1 (Porto … Lua); the Season 2 levels follow them in CITIES. */
+export const SEASON1_LEVELS = 16;
+/** Index in CITIES of the Season 2 level 1 (Dinossauros). */
+export const SEASON2_FIRST = SEASON1_LEVELS;
+/**
+ * The Season 2 is not published yet (Telmo decides when): it only opens on the dev server (localhost) or with
+ * `?debug` — the end screen's time-machine button and the Season 2 entries of the test city picker.
+ */
+export const SEASON2_OPEN =
+  (import.meta.env.DEV && typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) ||
+  (typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'));
 
 /** Things a city does NOT have, so the cities are not all the same (Telmo, 2026-11-21). Nuuk: snow play instead of the fair (snowplay.ts). */
 export type CityVenue = 'stadium' | 'bar' | 'pool' | 'fair' | 'concert' | 'scooter' | 'goal';

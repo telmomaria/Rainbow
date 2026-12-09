@@ -495,6 +495,8 @@ export class Weather {
   rainVolume = 1;
   /** Last level (Lua): no Earth weather — black sky, hard sun, stars, no rain/clouds. */
   private space = false;
+  /** Season 2 level 1 (dino.ts): the world keeps its own warm prehistoric sky, light and fog; no weather, always day. */
+  private timeless = false;
   private rainMesh: THREE.InstancedMesh;
   private rainMat: THREE.MeshBasicMaterial;
   private rainPos: Float32Array;
@@ -662,12 +664,25 @@ export class Weather {
     }
   }
 
+  /** Prehistoric valley (Season 2): no clouds, rain, snow, stars nor moon; the scene's own sky stays; always day. */
+  setTimeless(on: boolean): void {
+    this.timeless = on;
+    if (on) {
+      this.day = 1;
+      for (const o of [this.cloudMesh, this.rainMesh, this.snowPts, this.moon, this.starPts]) o.visible = false;
+    } else if (!this.space) {
+      this.cloudMesh.visible = true;
+      this.rainMesh.visible = true;
+      this.snowPts.visible = true;
+    }
+  }
+
   /** Fetch (or reuse) the real weather of a city and transition to it. */
   async setCity(cityName: string): Promise<void> {
     const my = ++this.token;
     this.cityName = cityName;
     this.captureSceneBase();
-    if (this.space) return;
+    if (this.space || this.timeless) return;
     if (this.forced) {
       this.setState(this.forcedReading(), 'forced', true);
       return;
@@ -697,6 +712,7 @@ export class Weather {
     dt = Math.min(Math.max(dt, 0), 0.1);
     this.time += dt;
     this.ensureAttached();
+    if (this.timeless) return;
     if (this.space) {
       this.updateSpace();
       return;

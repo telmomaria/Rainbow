@@ -1,0 +1,1174 @@
+import * as THREE from 'three';
+import { audioContext, tone } from './audio';
+import { feel } from './bus';
+import { BERRY_BUSHES, CAMP, CAVE, CAVE_MACHINE, FISHING, RIVER, type CaveWorld } from './caves';
+import { glints, mat, rng, spinGlints } from './dino-models';
+import type { GuideLook } from './dinoguide';
+import { EraMachine, type EraMachineOpts } from './eramachine';
+import type { GameCtx } from './gamectx';
+import { registerItem, registerWearable } from './items';
+import { addNoSpawnZone } from './spawn';
+import { buildFolk, type Folk } from './venue';
+import type { Interactable, Obstacle } from './world';
+
+/**
+ * What she does in the age of the cave people (Season 2, level 2 — docs/season2.md). Found by walking up / tapping:
+ *  - Camp: the family in furs — the hunter shaping a spear, the mother scraping a skin (her basket takes the berries:
+ *    +2 shells for each handful), the grandfather by the fire (tap = a story; the first time he gives her his bone
+ *    flute → artefact), two children running round the tents. Skin tents, a mammoth-tusk arch, a drum (tap = it
+ *    booms and the children dance).
+ *  - Hearth: unlit at first — touching it, she strikes two stones: sparks, sparks… fire! (the flint → artefact
+ *    "pedra lascada"). A lit fire keeps the wolves away. A fish she caught + the fire = roasted fish (eat = energy);
+ *    without a fish, the roasting stick sells one for 1 shell.
+ *  - Berry bushes all round the valley: touch = a handful of berries (they grow back).
+ *  - The painted cave: old paintings on the back wall; touching an empty bit of wall, she paints (a hand, a bison, a
+ *    horse, a deer, a mammoth…). Four paintings = +3 shells, and the stone oil lamp on the ledge → artefact.
+ *  - River: at the fishing rocks a fish jumps now and then; tap / Enter while it is in the air = caught (bag 🐟).
+ *  - Necklace of shells and teeth on the mother's skin mat: tap = 3 shells, she wears it (saved).
+ *  - Time machine (where she arrived): eramachine.ts — 100 shells + the 3 artefacts.
+ * Money: the normal coins (Telmo 2026-12-08 — the shells idea was dropped).
+ * Treasures (Telmo 2026-12-08: "apanhar os tesouros é complicado"): three sparkling things lying in plain sight —
+ * the flint by the fire, the bone flute on the river rocks, the stone lamp on the ledge in the cave. Walk up = it's hers.
+ * Progress: flags `caves:*` (Novo jogo clears them).
+ */
+
+export const CAVE_ARTEFACTS = ['pedra', 'flauta', 'lamparina'] as const;
+type ArtId = (typeof CAVE_ARTEFACTS)[number];
+const ART_NAME: Record<ArtId, string> = { pedra: 'a pedra lascada', flauta: 'a flauta de osso', lamparina: 'a lamparina de pedra' };
+const BERRY_REWARD = 2;
+const PAINT_REWARD = 3;
+const ROAST_COST = 1;
+const NECKLACE_COST = 3;
+const PAINT_NEED = 4;
+/** Wall slots: the first two were painted long ago by the family; she paints the others. */
+const SLOTS = 8;
+const OLD = [1, 6];
+const MOTIFS = ['hand', 'bison', 'horse', 'deer', 'mammoth', 'hand2', 'bison', 'horse'] as const;
+type Motif = (typeof MOTIFS)[number];
+
+export type MachineHooks = Pick<EraMachineOpts, 'energyFull' | 'hasNext' | 'setPlayerVisible' | 'onJump'>;
+
+// ---------------------------------------------------------------- items
+function berriesModel(): THREE.Group {
+  const g = new THREE.Group();
+  const m = mat(0x5c2a7a, { roughness: 0.4 });
+  for (let i = 0; i < 6; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), m);
+    b.position.set((i % 3) * 0.07 - 0.07, 0.06 + Math.floor(i / 3) * 0.06, (i % 2) * 0.05);
+    g.add(b);
+  }
+  return g;
+}
+function fishModel(cooked = false): THREE.Group {
+  const g = new THREE.Group();
+  const m = mat(cooked ? 0xc9762b : 0x8fb3c8, { roughness: 0.5 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), m);
+  body.scale.set(0.6, 1, 2.2);
+  body.position.y = 0.12;
+  g.add(body);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.16, 4), m);
+  tail.rotation.x = -Math.PI / 2;
+  tail.position.set(0, 0.12, 0.33);
+  g.add(tail);
+  if (cooked) {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 5), mat(0x8a6a44));
+    stick.rotation.x = Math.PI / 2;
+    stick.position.y = 0.12;
+    g.add(stick);
+  }
+  return g;
+}
+function necklaceModel(): THREE.Group {
+  const g = new THREE.Group();
+  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.012, 6, 24), mat(0x6b4f35));
+  cord.rotation.x = Math.PI / 2;
+  cord.position.y = -0.06;
+  g.add(cord);
+  const shell = mat(0xffe3d1, { roughness: 0.4 });
+  const tooth = mat(0xfff8e7);
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI * 0.15 + (i / 6) * Math.PI * 0.7; // the front half (−Z)
+    const p = i % 2 ? new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 5), tooth) : new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), shell);
+    p.position.set(Math.cos(a) * 0.19, -0.1, -Math.sin(a) * 0.19);
+    if (i % 2) p.rotation.x = Math.PI;
+    g.add(p);
+  }
+  return g;
+}
+function flintModel(): THREE.Group {
+  const g = new THREE.Group();
+  const s = new THREE.Mesh(new THREE.TetrahedronGeometry(0.13, 0), mat(0x6c7a89, { roughness: 0.5 }));
+  s.scale.set(1, 1.6, 0.6);
+  s.position.y = 0.13;
+  g.add(s);
+  return g;
+}
+function fluteModel(): THREE.Group {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.32, 8), mat(0xfff3d6));
+  b.position.y = 0.16;
+  g.add(b);
+  for (let i = 0; i < 3; i++) {
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.008, 4, 3), mat(0x333333));
+    h.position.set(0, 0.1 + i * 0.07, -0.026);
+    g.add(h);
+  }
+  return g;
+}
+function lampModel(lit = true): THREE.Group {
+  const g = new THREE.Group();
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.11, 0.1, 10), mat(0xa8957a));
+  bowl.position.y = 0.05;
+  g.add(bowl);
+  if (lit) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
+    f.position.y = 0.17;
+    g.add(f);
+  }
+  return g;
+}
+registerItem('bagas', { name: 'bagas', icon: '🫐', build: berriesModel, edible: false });
+registerItem('peixe', { name: 'peixe', icon: '🐟', build: () => fishModel(false), edible: false });
+registerItem('assado', { name: 'peixe assado', icon: '🍢', build: () => fishModel(true), edible: true });
+registerItem('art-pedra', { name: 'pedra lascada', icon: '🪨', build: flintModel, edible: false });
+registerItem('art-flauta', { name: 'flauta de osso', icon: '🦴', build: fluteModel, edible: false });
+registerItem('art-lamparina', { name: 'lamparina de pedra', icon: '🪔', build: () => lampModel(false), edible: false });
+registerWearable('era-colar', { name: 'colar de conchas e dentes', slot: 'neck', build: necklaceModel });
+
+/** A cave person (furs, friendly). Faces −Z like every person in the game. */
+export function cavePerson(o: { fur: number; skin: number; hair: number; dress?: boolean; long?: boolean; beard?: boolean; scale?: number }): Folk {
+  const f = buildFolk({ shirt: o.fur, pants: new THREE.Color(o.fur).multiplyScalar(0.7).getHex(), skin: o.skin, hair: o.hair, dress: o.dress, longHair: o.long });
+  const spot = mat(new THREE.Color(o.fur).multiplyScalar(0.6).getHex());
+  const r = rng(Math.floor(o.fur / 13));
+  for (let i = 0; i < 6; i++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), spot);
+    const a = r() * Math.PI * 2;
+    s.position.set(Math.cos(a) * 0.33, 1.0 + r() * 0.5, Math.sin(a) * 0.33);
+    s.scale.set(1, 0.6, 0.4);
+    s.lookAt(0, s.position.y, 0);
+    f.body.add(s);
+  }
+  // a fur collar / shoulder wrap
+  const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.1, 6, 14), mat(new THREE.Color(o.fur).multiplyScalar(1.15).getHex()));
+  wrap.rotation.x = Math.PI / 2;
+  wrap.position.y = 1.55;
+  f.body.add(wrap);
+  if (o.beard) {
+    const beard = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat(o.hair));
+    beard.scale.set(1, 1.1, 0.6);
+    beard.position.set(0, -0.2, -0.2);
+    f.head.add(beard);
+  }
+  if (o.scale) f.group.scale.setScalar(o.scale);
+  return f;
+}
+
+/** Nara, the cave girl who guides her (eraguide: follows her, hints, asks the age's questions). Faces +Z. */
+export const NARA: GuideLook = {
+  name: 'Nara',
+  city: 'Cavernas',
+  intro: ['Olá! Eu sou a Nara!', 'Vivo aqui com a minha família. Anda conhecer o nosso vale!'],
+  pitch: 1.35,
+  build: () => {
+    const f = cavePerson({ fur: 0xc08a5a, skin: 0xc68b5e, hair: 0x2b1d14, dress: true, long: true });
+    // a flower in her hair
+    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0xff8fab));
+    flower.position.set(0.22, 0.2, -0.1);
+    f.head.add(flower);
+    const root = new THREE.Group();
+    f.group.rotation.y = Math.PI; // people face −Z; the guide code wants +Z
+    root.add(f.group);
+    return { root, head: f.head, legs: [f.legL, f.legR] };
+  },
+  scale: 0.62,
+};
+
+function noise(seconds: number, freq: number, vol = 0.2, q = 0.7): void {
+  const ac = audioContext();
+  if (!ac) return;
+  const len = Math.floor(ac.sampleRate * seconds);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const f = ac.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ac.createGain();
+  const t = ac.currentTime;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + Math.min(0.05, seconds * 0.2));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  src.connect(f).connect(g).connect(ac.destination);
+  src.start(t);
+}
+const boom = (k = 0) => {
+  tone(90 + k * 15, 0, 0.35, 'sine', 0.12);
+  noise(0.15, 300, 0.08);
+};
+const fluteTune = () => [587, 659, 784, 659, 587, 523, 587].forEach((f, i) => tone(f, i * 0.28, 0.32, 'sine', 0.05));
+
+function puffTexture(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const g = cv.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+}
+
+// ---------------------------------------------------------------- the painted wall (canvas)
+const WALL_W = 1024;
+const WALL_H = 292;
+function wallBase(g: CanvasRenderingContext2D): void {
+  g.fillStyle = '#a8957f';
+  g.fillRect(0, 0, WALL_W, WALL_H);
+  const r = rng(77);
+  for (let i = 0; i < 900; i++) {
+    const v = 120 + Math.floor(r() * 70);
+    g.fillStyle = `rgba(${v},${v - 12},${v - 26},0.35)`;
+    g.fillRect(r() * WALL_W, r() * WALL_H, 2 + r() * 10, 2 + r() * 6);
+  }
+}
+/** Paint one motif in slot `i`, `k` (0..1) of the way (it appears stroke by stroke as alpha). */
+function paintMotif(g: CanvasRenderingContext2D, i: number, motif: Motif, k: number): void {
+  const cx = (i + 0.5) * (WALL_W / SLOTS);
+  const cy = WALL_H * 0.52;
+  g.save();
+  g.globalAlpha = Math.min(1, k);
+  g.translate(cx, cy);
+  const ochre = '#b5451b';
+  const black = '#2b1d14';
+  const brown = '#7a3b1a';
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const ell = (x: number, y: number, rx: number, ry: number, rot = 0) => {
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+    g.fill();
+  };
+  const line = (pts: [number, number][], w: number) => {
+    g.lineWidth = w;
+    g.beginPath();
+    pts.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.stroke();
+  };
+  if (motif === 'hand' || motif === 'hand2') {
+    // stencilled hand: spray around, the hand left bare
+    const col = motif === 'hand' ? '181,69,27' : '120,40,20';
+    const r = rng(i * 31 + 5);
+    for (let n = 0; n < 380; n++) {
+      const a = r() * Math.PI * 2;
+      const d = 38 + r() * 30;
+      g.fillStyle = `rgba(${col},${0.25 + r() * 0.4})`;
+      g.fillRect(Math.cos(a) * d, Math.sin(a) * d * 1.2, 2.5, 2.5);
+    }
+    g.fillStyle = `rgba(${col},0.18)`;
+    ell(0, 0, 62, 75);
+    g.fillStyle = '#c9b49a';
+    ell(0, 18, 26, 30);
+    [-26, -12, 2, 16].forEach((x, j) => ell(x, -22 - (j === 1 || j === 2 ? 14 : 6), 7, 22));
+    ell(32, 10, 7, 18, -0.8); // thumb
+  } else if (motif === 'bison') {
+    g.fillStyle = black;
+    ell(0, 0, 46, 26);
+    ell(-30, -14, 24, 22); // hump
+    ell(-48, 4, 14, 12); // head
+    g.strokeStyle = black;
+    line([[-54, -6], [-62, -18]], 4);
+    line([[-44, -8], [-40, -20]], 4);
+    for (const x of [-28, -14, 18, 32]) line([[x, 18], [x, 44]], 6);
+    g.fillStyle = brown;
+    ell(6, -4, 26, 12);
+  } else if (motif === 'horse') {
+    g.fillStyle = brown;
+    ell(0, 4, 42, 20);
+    g.strokeStyle = brown;
+    line([[-30, -4], [-46, -30]], 14);
+    ell(-52, -36, 14, 9, 0.5);
+    g.strokeStyle = black;
+    line([[-40, -26], [-24, -2]], 5); // mane
+    for (const x of [-24, -12, 18, 30]) line([[x, 18], [x + 2, 46]], 5);
+    line([[40, 0], [52, 20]], 5);
+  } else if (motif === 'deer') {
+    g.fillStyle = ochre;
+    ell(0, 6, 36, 16);
+    g.strokeStyle = ochre;
+    line([[-26, 0], [-38, -22]], 9);
+    ell(-42, -28, 10, 7, 0.4);
+    g.strokeStyle = black;
+    line([[-42, -34], [-50, -62], [-60, -70]], 3);
+    line([[-48, -54], [-38, -66]], 3);
+    line([[-40, -34], [-30, -58], [-20, -64]], 3);
+    for (const x of [-20, -10, 16, 26]) line([[x, 18], [x, 50]], 4);
+  } else if (motif === 'mammoth') {
+    g.fillStyle = brown;
+    ell(0, 0, 48, 36);
+    ell(-24, -24, 26, 20);
+    g.strokeStyle = brown;
+    line([[-44, -10], [-58, 14], [-52, 34]], 12); // trunk
+    g.strokeStyle = '#efe3cf';
+    line([[-40, 6], [-56, 18], [-62, 6]], 5); // tusk
+    g.strokeStyle = black;
+    for (const x of [-26, -10, 16, 30]) line([[x, 28], [x, 50]], 9);
+  }
+  g.restore();
+}
+
+export class CavePlay {
+  readonly things: Interactable[] = [];
+  readonly machine: EraMachine;
+  private readonly root = new THREE.Group();
+  private readonly puff = puffTexture();
+  private readonly particles: { s: THREE.Sprite; v: THREE.Vector3; life: number; max: number; up: boolean }[] = [];
+  private t = 0;
+  private born = 0;
+
+  // family
+  private readonly hunter: Folk;
+  private readonly mother: Folk;
+  private readonly grandpa: Folk;
+  private readonly kids: Folk[] = [];
+  private grandpaTalk = 0;
+  private dance = 0;
+  // fire
+  private readonly flames: THREE.Mesh[] = [];
+  private readonly fireLight: THREE.PointLight;
+  private striking = -1;
+  // berries
+  private readonly bushes: { berries: THREE.Group; regrow: number; x: number; z: number }[] = [];
+  // painting
+  private readonly wallCanvas: HTMLCanvasElement;
+  private readonly wallTex: THREE.CanvasTexture;
+  private readonly painting: { slot: number; motif: Motif; k: number }[] = [];
+  // fishing
+  private fish: { mesh: THREE.Group; t: number; x: number } | null = null;
+  private nextFish = 2;
+  private readonly fishMesh: THREE.Group;
+  private spear: { mesh: THREE.Mesh; t: number; to: THREE.Vector3 } | null = null;
+  // flying artefacts
+  private readonly flying: { g: THREE.Object3D; from: THREE.Vector3; t: number; done: () => void }[] = [];
+
+  constructor(
+    scene: THREE.Scene,
+    private readonly world: CaveWorld,
+    private readonly ctx: GameCtx,
+    hooks: MachineHooks,
+  ) {
+    scene.add(this.root);
+    const obstacles = world.obstacles;
+    this.machine = new EraMachine(scene, obstacles, ctx, {
+      at: CAVE_MACHINE,
+      prefix: 'caves',
+      arts: CAVE_ARTEFACTS.map((id) => ({ id, name: ART_NAME[id] })),
+      coinWord: 'moedas',
+      ...hooks,
+    });
+    this.things.push(...this.machine.things);
+
+    // --- camp: tents, tusk arch, skin frame, the family
+    this.buildCamp(obstacles);
+    this.hunter = cavePerson({ fur: 0x8a5a34, skin: 0xd9a77c, hair: 0x2b1d14, beard: true });
+    this.place(this.hunter, CAMP.x + 6, CAMP.z - 4, -2.2, obstacles);
+    const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2, 5), mat(0x8a6a44));
+    spear.position.set(0, -0.62, -0.3);
+    spear.rotation.x = Math.PI / 2.4;
+    this.hunter.armR.add(spear);
+    this.mother = cavePerson({ fur: 0xb07a4a, skin: 0xc68b5e, hair: 0x4a2a14, dress: true, long: true });
+    this.place(this.mother, CAMP.x - 5, CAMP.z + 5, Math.PI * 0.8, obstacles);
+    this.grandpa = cavePerson({ fur: 0x9c8a74, skin: 0xe0b18b, hair: 0xe9ecef, beard: true });
+    this.grandpa.group.position.set(CAMP.x - 3.2, -0.55, CAMP.z - 1.8); // sitting on a log by the fire
+    this.grandpa.group.rotation.y = Math.atan2(-(CAMP.x - (CAMP.x - 3.2)), -(CAMP.z - (CAMP.z - 1.8))) + Math.PI;
+    this.grandpa.legL.rotation.x = this.grandpa.legR.rotation.x = -1.3;
+    this.grandpa.legL.position.z = this.grandpa.legR.position.z = -0.3;
+    this.grandpa.legL.position.y = this.grandpa.legR.position.y = 0.62;
+    this.root.add(this.grandpa.group);
+    obstacles.push(box(CAMP.x - 3.2, CAMP.z - 1.8, 0.9));
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.6, 8), mat(0x6b4f35));
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = this.grandpa.group.rotation.y;
+    log.position.set(CAMP.x - 3.4, 0.25, CAMP.z - 2);
+    this.root.add(log);
+    for (let i = 0; i < 2; i++) {
+      const k = cavePerson({ fur: i ? 0xc08a5a : 0x9a6a3a, skin: i ? 0xc68b5e : 0xe0b18b, hair: i ? 0x2b1d14 : 0x8a4a1a, dress: i === 1, long: i === 1, scale: 0.58 });
+      this.root.add(k.group);
+      this.kids.push(k);
+    }
+    this.things.push(
+      {
+        object: this.grandpa.group,
+        position: this.grandpa.group.position.clone().setY(0),
+        radius: 2.6,
+        keepClear: 1.7,
+        requiresClick: true,
+        interact: () => this.story(),
+      },
+      {
+        object: this.hunter.group,
+        position: this.hunter.group.position.clone(),
+        radius: 2.4,
+        keepClear: 1.7,
+        interact: () => this.greet(this.hunter, ['Olá! Estou a fazer uma lança para pescar.']),
+      },
+    );
+
+    // --- fire
+    this.fireLight = new THREE.PointLight(0xff9a3c, 0, 14, 1.5);
+    this.fireLight.position.set(CAMP.x, 1.2, CAMP.z);
+    this.root.add(this.fireLight);
+    this.buildHearth(obstacles);
+    // --- berries, basket, necklaces, drum
+    this.buildBushes(obstacles);
+    this.buildBasketAndMat(obstacles);
+    this.buildDrum(obstacles);
+    // --- the painted wall
+    this.wallCanvas = document.createElement('canvas');
+    this.wallCanvas.width = WALL_W;
+    this.wallCanvas.height = WALL_H;
+    this.wallTex = new THREE.CanvasTexture(this.wallCanvas);
+    this.wallTex.colorSpace = THREE.SRGBColorSpace;
+    this.buildWall();
+    // --- the three treasures, sparkling, in plain sight
+    this.placeTreasure('pedra', flintModel(), 3.6, CAMP.x, CAMP.z + 2.8);
+    this.placeTreasure('flauta', fluteModel(), 3.4, FISHING.x - 3.6, FISHING.z - 1.2);
+    // --- fishing
+    this.fishMesh = fishModel(false);
+    this.fishMesh.scale.setScalar(2.2);
+    this.fishMesh.visible = false;
+    this.root.add(this.fishMesh);
+    this.buildFishing();
+  }
+
+  // ------------------------------------------------------------------ helpers
+  private flag(k: string): number {
+    return this.ctx.flag(k);
+  }
+  /** Lines waiting for silence (no question on screen, nobody talking): said in order, never lost. */
+  private readonly queue: string[][] = [];
+  private queuedFor = 0;
+  private lastTold = 0;
+  private tell(lines: string[]): void {
+    this.queue.push(lines);
+  }
+  private flushTell(paused: boolean): void {
+    if (!this.queue.length || paused || document.querySelector('.quiz')) return;
+    const now = performance.now();
+    if (!this.queuedFor) this.queuedFor = now;
+    const busy = typeof speechSynthesis !== 'undefined' && (speechSynthesis.speaking || speechSynthesis.pending);
+    // (some browsers keep `speaking` true for a long time: after ~5 s it goes anyway — ctx.say waits a little more)
+    // when nobody talks it goes now; if the voice looks stuck, at most one line every 9 s (ctx.say keeps only the
+    // newest waiting line: two in a row would lose the first)
+    if (busy && (now - this.queuedFor < 5000 || now - this.lastTold < 9000)) return;
+    this.queuedFor = 0;
+    this.lastTold = now;
+    this.ctx.say(this.queue.shift()!);
+  }
+  private near(x: number, z: number, r: number): boolean {
+    return Math.hypot(this.ctx.player.x - x, this.ctx.player.z - z) < r;
+  }
+  private once(key: string, lines: string[]): void {
+    if (this.flag(key)) return;
+    this.ctx.setFlag(key, 1);
+    this.tell(lines);
+  }
+  hasArt(a: ArtId): boolean {
+    return this.flag(`caves:art:${a}`) > 0;
+  }
+  ready(): boolean {
+    return this.machine.ready();
+  }
+  compassTarget(): THREE.Vector3 | null {
+    return this.machine.compassTarget();
+  }
+  /** Is (x, z) near the lit fire? The wolves keep away from it (and from her while she is by it). */
+  fireNear(x: number, z: number): boolean {
+    return this.lit() && Math.hypot(x - CAMP.x, z - CAMP.z) < 13;
+  }
+  private lit(): boolean {
+    return this.flag('caves:fire') > 0;
+  }
+  private place(f: Folk, x: number, z: number, rotY: number, obstacles: Obstacle[]): void {
+    f.group.position.set(x, 0, z);
+    f.group.rotation.y = rotY;
+    this.root.add(f.group);
+    obstacles.push(box(x, z, 0.95));
+  }
+  private greet(f: Folk, lines: string[]): void {
+    const k = `caves:hi:${lines[0].slice(0, 12)}`;
+    if (this.flag(k)) return;
+    f.armR.rotation.z = 2.4;
+    setTimeout(() => (f.armR.rotation.z = 0), 1500);
+    this.once(k, lines);
+  }
+  private burst(at: THREE.Vector3, n: number, color: number, speed = 2, size = 0.4, up = false): void {
+    for (let i = 0; i < n; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.puff, color, transparent: true, depthWrite: false }));
+      s.position.copy(at);
+      s.scale.setScalar(size);
+      this.root.add(s);
+      const a = Math.random() * Math.PI * 2;
+      this.particles.push({ s, v: new THREE.Vector3(Math.cos(a) * speed * Math.random(), speed * (0.5 + Math.random()), Math.sin(a) * speed * Math.random()), life: 0, max: 0.7 + Math.random() * 0.6, up });
+    }
+  }
+  /** An artefact flies into her hands: bag + flag + fanfare + how many are left. */
+  private award(a: ArtId, obj: THREE.Object3D): void {
+    if (this.hasArt(a)) return;
+    this.ctx.setFlag(`caves:art:${a}`, 1);
+    const from = new THREE.Vector3();
+    obj.getWorldPosition(from);
+    this.root.attach(obj);
+    this.flying.push({
+      g: obj,
+      from,
+      t: 0,
+      done: () => {
+        obj.removeFromParent();
+        this.ctx.give(`art-${a}`);
+        [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.2, 'triangle', 0.06));
+        const n = CAVE_ARTEFACTS.filter((x) => this.hasArt(x)).length;
+        const left = CAVE_ARTEFACTS.length - n;
+        this.tell([
+          `Encontraste um tesouro: ${ART_NAME[a]}!`,
+          left > 0 ? `Já tens ${n === 1 ? 'um' : 'dois'}. Falta${left > 1 ? 'm' : ''} ${left === 1 ? 'um' : 'dois'}!` : 'Já tens os três tesouros!',
+        ]);
+      },
+    });
+  }
+
+  // ------------------------------------------------------------------ camp
+  private buildCamp(obstacles: Obstacle[]): void {
+    const skins = [0xa47148, 0x8a5a34, 0xc49a6c];
+    const tents = [
+      [CAMP.x + 9, CAMP.z + 6],
+      [CAMP.x - 1, CAMP.z - 10],
+      [CAMP.x + 10, CAMP.z - 9],
+    ];
+    tents.forEach(([x, z], i) => {
+      const g = new THREE.Group();
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.2, 9, 1, true), mat(skins[i], { side: THREE.DoubleSide }));
+      cone.position.y = 2.1;
+      cone.castShadow = true;
+      g.add(cone);
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.6), mat(0x3b2a1a, { side: THREE.DoubleSide }));
+      door.position.set(0, 0.8, 2.05);
+      door.rotation.x = -0.45;
+      g.add(door);
+      for (let k = 0; k < 5; k++) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 4), mat(0x6b4f35));
+        const a = (k / 5) * Math.PI * 2;
+        pole.position.set(Math.cos(a) * 0.15, 4.4, Math.sin(a) * 0.15);
+        pole.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4);
+        g.add(pole);
+      }
+      g.position.set(x, 0, z);
+      g.lookAt(CAMP.x, 0, CAMP.z); // the door faces the fire
+      this.root.add(g);
+      obstacles.push(box(x, z, 2.2));
+    });
+    // mammoth-tusk arch at the camp's entrance (towards her arrival, −X)
+    const ivory = mat(0xfff3d6);
+    for (const s of [-1, 1]) {
+      const tusk = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.16, 8, 16, Math.PI * 0.55), ivory);
+      tusk.position.set(CAMP.x - 13, 0, CAMP.z + s * 1.6);
+      tusk.rotation.set(0, 0, s > 0 ? Math.PI * 0.45 : Math.PI * 0.0);
+      tusk.rotation.y = Math.PI / 2;
+      tusk.castShadow = true;
+      this.root.add(tusk);
+      obstacles.push(box(CAMP.x - 13, CAMP.z + s * 2.6, 0.35));
+    }
+    // skin stretched on a frame (the mother scrapes it)
+    const frame = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2, 5), mat(0x6b4f35));
+      post.position.set(s * 0.9, 1, 0);
+      frame.add(post);
+    }
+    const hide = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.3), mat(0xd9b48a, { side: THREE.DoubleSide }));
+    hide.position.y = 1.2;
+    frame.add(hide);
+    frame.position.set(CAMP.x - 6.2, 0, CAMP.z + 3.3);
+    frame.rotation.y = 0.6;
+    this.root.add(frame);
+    obstacles.push(box(CAMP.x - 6.2, CAMP.z + 3.3, 0.8));
+    addNoSpawnZone({ minX: CAMP.x - 14, maxX: CAMP.x + 13, minZ: CAMP.z - 12, maxZ: CAMP.z + 9 });
+  }
+
+  // ------------------------------------------------------------------ hearth
+  private buildHearth(obstacles: Obstacle[]): void {
+    const stone = mat(0x7d7f82);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), stone);
+      s.position.set(CAMP.x + Math.cos(a) * 1.0, 0.15, CAMP.z + Math.sin(a) * 1.0);
+      this.root.add(s);
+    }
+    const wood = mat(0x5c3d24);
+    for (let i = 0; i < 4; i++) {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 6), wood);
+      l.rotation.z = Math.PI / 2 - 0.5;
+      l.rotation.y = (i / 4) * Math.PI;
+      l.position.set(CAMP.x, 0.3, CAMP.z);
+      this.root.add(l);
+    }
+    const cols = [0xffd43b, 0xff922b, 0xff6b3b];
+    for (let i = 0; i < 5; i++) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.25 - i * 0.03, 0.9 - i * 0.08, 7), new THREE.MeshBasicMaterial({ color: cols[i % 3], transparent: true, opacity: 0.9 }));
+      f.position.set(CAMP.x + (i - 2) * 0.12, 0.55, CAMP.z + ((i * 7) % 3 - 1) * 0.12);
+      this.root.add(f);
+      this.flames.push(f);
+    }
+    obstacles.push(box(CAMP.x, CAMP.z, 1.2, 0.5));
+    // roasting stick (tap = a roasted fish for 1 shell, when the fire burns)
+    const stand = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const y = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 5), wood);
+      y.position.set(s * 0.6, 0.55, 0);
+      stand.add(y);
+    }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 5), wood);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.y = 1.05;
+    stand.add(bar);
+    const fishes = fishModel(true);
+    fishes.position.set(0, 0.85, 0);
+    fishes.rotation.y = Math.PI / 2;
+    stand.add(fishes);
+    stand.position.set(CAMP.x + 1.9, 0, CAMP.z + 1.3);
+    stand.rotation.y = -0.6;
+    this.root.add(stand);
+    this.things.push(
+      {
+        object: this.flames[0],
+        position: new THREE.Vector3(CAMP.x, 0, CAMP.z),
+        radius: 2.9, // the 1.2 m hearth box stops her ~1.65 m out (~2.3 m at its corners)
+        interact: () => this.atFire(),
+      },
+      {
+        object: stand,
+        position: stand.position.clone(),
+        radius: 2,
+        requiresClick: true,
+        interact: () => {
+          if (!this.lit()) {
+            this.tell(['Primeiro é preciso acender a fogueira!']);
+            return false;
+          }
+          if (this.ctx.coins() < ROAST_COST) {
+            tone(200, 0, 0.2, 'triangle', 0.04);
+            this.tell(['Um peixe assado custa uma moeda.']);
+            return false;
+          }
+          this.ctx.addCoins(-ROAST_COST);
+          this.ctx.give('assado');
+          this.tell(['Um peixe assado! Toca nele para comer.']);
+          return true;
+        },
+      },
+    );
+  }
+  private atFire(): void {
+    if (!this.lit()) {
+      if (this.striking >= 0) return;
+      this.striking = 0; // three strikes, sparks, then flames (update)
+      this.once('caves:strike', ['Bate as pedras para fazer faíscas!']);
+      return;
+    }
+    if (this.ctx.owns('peixe')) {
+      this.ctx.useUp('peixe');
+      this.ctx.give('assado');
+      noise(0.8, 2500, 0.1);
+      this.tell(['O peixe ficou assado! Toca nele para comer.']);
+      return;
+    }
+    feel('rest');
+    this.once('caves:warm', ['Que quentinho!']);
+  }
+
+  // ------------------------------------------------------------------ berries, basket, necklace, drum
+  private buildBushes(obstacles: Obstacle[]): void {
+    const leaf = mat(0x3d6b45);
+    const berry = mat(0x5c2a7a, { roughness: 0.4 });
+    BERRY_BUSHES.forEach((b, i) => {
+      const g = new THREE.Group();
+      const r = rng(i + 3);
+      for (let k = 0; k < 5; k++) {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.6 + r() * 0.25, 8, 6), leaf);
+        s.position.set((r() - 0.5) * 1.1, 0.55 + r() * 0.35, (r() - 0.5) * 1.1);
+        s.castShadow = true;
+        g.add(s);
+      }
+      const berries = new THREE.Group();
+      for (let k = 0; k < 14; k++) {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), berry);
+        const a = r() * Math.PI * 2;
+        s.position.set(Math.cos(a) * 0.85, 0.45 + r() * 0.8, Math.sin(a) * 0.85);
+        berries.add(s);
+      }
+      g.add(berries);
+      g.position.set(b.x, 0, b.z);
+      this.root.add(g);
+      obstacles.push(box(b.x, b.z, 0.9, 1.5));
+      const bush = { berries, regrow: 0, x: b.x, z: b.z };
+      this.bushes.push(bush);
+      this.things.push({
+        object: g,
+        position: new THREE.Vector3(b.x, 0, b.z),
+        radius: 2.2,
+        interact: () => {
+          if (bush.regrow > 0) return;
+          bush.regrow = 60;
+          berries.visible = false;
+          this.ctx.give('bagas');
+          tone(990, 0, 0.06, 'triangle', 0.04);
+          if (!this.flag('caves:berry')) {
+            this.ctx.setFlag('caves:berry', 1);
+            this.tell(['Bagas!', 'Leva-as ao cesto do acampamento.']);
+          }
+        },
+      });
+    });
+  }
+  private buildBasketAndMat(obstacles: Obstacle[]): void {
+    // basket beside the mother
+    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.38, 0.55, 12, 1, true), mat(0xc9a26b, { side: THREE.DoubleSide }));
+    basket.position.set(CAMP.x - 3.2, 0.28, CAMP.z + 6.2);
+    this.root.add(basket);
+    const inside = new THREE.Group();
+    inside.position.copy(basket.position).setY(0.4);
+    this.root.add(inside);
+    obstacles.push(box(basket.position.x, basket.position.z, 0.5, 0.6));
+    this.things.push({
+      object: basket,
+      position: basket.position.clone().setY(0),
+      radius: 2,
+      interact: () => {
+        const n = this.ctx.bagCount('bagas');
+        if (n <= 0) {
+          this.greet(this.mother, ['Olá! Apanhas bagas para nós? Põe-nas aqui no cesto.']);
+          return;
+        }
+        this.ctx.useUp('bagas', n);
+        this.ctx.addCoins(BERRY_REWARD * n);
+        this.burst(basket.position.clone().setY(0.8), 6, 0x9775fa, 1, 0.3);
+        tone(784, 0, 0.1, 'triangle', 0.05);
+        tone(988, 0.1, 0.14, 'triangle', 0.05);
+        feel('kind');
+        for (let k = 0; k < Math.min(n * 4, 12); k++) {
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), mat(0x5c2a7a));
+          b.position.set((Math.random() - 0.5) * 0.6, Math.random() * 0.1, (Math.random() - 0.5) * 0.6);
+          inside.add(b);
+        }
+        this.tell([`Obrigada pelas bagas! Toma ${BERRY_REWARD * n} moedas.`]);
+      },
+    });
+    // the mother's skin mat with necklaces of shells and teeth
+    const matSkin = new THREE.Mesh(new THREE.CircleGeometry(0.9, 14), mat(0xd9b48a));
+    matSkin.rotation.x = -Math.PI / 2;
+    matSkin.position.set(CAMP.x - 7.4, 0.03, CAMP.z + 6.4);
+    this.root.add(matSkin);
+    for (let k = 0; k < 2; k++) {
+      const n = necklaceModel();
+      n.scale.setScalar(1.4);
+      n.position.set(matSkin.position.x + (k - 0.5) * 0.7, 0.2, matSkin.position.z);
+      this.root.add(n);
+    }
+    this.things.push({
+      object: matSkin,
+      position: matSkin.position.clone().setY(0),
+      radius: 1.8,
+      requiresClick: true,
+      interact: () => {
+        if (this.ctx.worn().neck === 'era-colar') {
+          this.tell(['Já tens um colar de conchas!']);
+          return false;
+        }
+        if (this.ctx.coins() < NECKLACE_COST) {
+          tone(200, 0, 0.2, 'triangle', 0.04);
+          this.tell(['Um colar de conchas e dentes custa três moedas.']);
+          return false;
+        }
+        this.ctx.addCoins(-NECKLACE_COST);
+        this.ctx.wear('neck', 'era-colar');
+        feel('shop');
+        [659, 784, 988].forEach((f, i) => tone(f, i * 0.09, 0.15, 'triangle', 0.05));
+        this.tell(['Que colar tão bonito!']);
+        return true;
+      },
+    });
+  }
+  private buildDrum(obstacles: Obstacle[]): void {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.4, 0.7, 14, 1, true), mat(0x8a5a34, { side: THREE.DoubleSide }));
+    body.position.y = 0.35;
+    g.add(body);
+    const skin = new THREE.Mesh(new THREE.CircleGeometry(0.45, 14), mat(0xe9d3b0));
+    skin.rotation.x = -Math.PI / 2;
+    skin.position.y = 0.7;
+    g.add(skin);
+    g.position.set(CAMP.x + 3.5, 0, CAMP.z + 6);
+    this.root.add(g);
+    obstacles.push(box(g.position.x, g.position.z, 0.5, 0.7));
+    this.things.push({
+      object: g,
+      position: g.position.clone(),
+      radius: 1.8,
+      requiresClick: true,
+      interact: () => {
+        if (this.dance > 1) return false;
+        [0, 0.3, 0.6, 0.75, 0.9, 1.2, 1.5, 1.65, 1.8].forEach((d, i) => setTimeout(() => boom(i % 3), d * 1000));
+        this.dance = 4;
+        skin.scale.setScalar(1);
+        feel('play');
+        this.once('caves:drum', ['Bum, bum! Os meninos dançam!']);
+        return false; // nothing to pay, no seat
+      },
+    });
+  }
+
+  // ------------------------------------------------------------------ the grandfather's story
+  private story(): boolean {
+    if (this.grandpaTalk > 0) return false;
+    this.grandpaTalk = 7;
+    const first = !this.flag('caves:story');
+    this.ctx.setFlag('caves:story', 1);
+    const tales = [
+      ['Há muito tempo, os mamutes eram os maiores animais do vale.', 'Tinham pelo comprido para não terem frio!'],
+      ['Pintamos os animais na parede da gruta.', 'Assim lembramo-nos deles no inverno.'],
+      ['O fogo dá-nos luz e calor.', 'E os lobos têm medo dele!'],
+    ];
+    const tale = tales[Math.floor(this.t) % tales.length];
+    this.tell(first ? [`Olá, ${this.ctx.isBoy() ? 'pequenino' : 'pequenina'}! Senta-te ao pé do fogo.`, ...tales[0]] : tale);
+    setTimeout(fluteTune, first ? 8000 : 300);
+    return false;
+  }
+
+  // ------------------------------------------------------------------ treasures
+  private readonly treasures: { g: THREE.Group; glint: THREE.Group; id: ArtId; y: number }[] = [];
+  /** A treasure lying in plain sight with golden sparkles: walking up to it (or tapping it) = it's hers. */
+  private placeTreasure(id: ArtId, model: THREE.Object3D, scale: number, x: number, z: number, y = 0): THREE.Group {
+    const g = new THREE.Group();
+    model.scale.setScalar(scale);
+    g.add(model);
+    const glint = glints(0.55, 0.5);
+    g.add(glint);
+    g.position.set(x, y, z);
+    this.root.add(g);
+    g.visible = !this.hasArt(id);
+    this.treasures.push({ g, glint, id, y });
+    this.things.push({
+      object: g,
+      position: new THREE.Vector3(x, 0, z),
+      radius: 1.7,
+      interact: () => {
+        if (this.hasArt(id)) return;
+        glint.removeFromParent();
+        this.award(id, g);
+      },
+    });
+    return g;
+  }
+
+  // ------------------------------------------------------------------ painting
+  private buildWall(): void {
+    const w = CAVE.z1 - CAVE.z0 - 4;
+    const h = w * (WALL_H / WALL_W);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: this.wallTex, roughness: 0.95 }));
+    plane.position.set(this.world.wallX, 0.5 + h / 2, (CAVE.z0 + CAVE.z1) / 2);
+    plane.rotation.y = Math.PI / 2; // faces +X (the cave's mouth)
+    this.root.add(plane);
+    this.redrawWall();
+    for (let i = 0; i < SLOTS; i++) {
+      if (OLD.includes(i)) continue;
+      // canvas x → world z: the plane faces +X, so canvas left is at +z… (rotation π/2: local +x → world −z)
+      const z = plane.position.z + w / 2 - ((i + 0.5) / SLOTS) * w;
+      this.things.push({
+        object: plane,
+        position: new THREE.Vector3(this.world.wallX + 0.9, 0, z),
+        radius: 1.25,
+        interact: () => this.paint(i),
+      });
+    }
+    // the lamp on a ledge (shows once the wall has PAINT_NEED new paintings). Its interactable is made now:
+    // main.ts reads `things` only once, when the age is built.
+    // the stone lamp, lit, on a ledge by the paintings: a treasure, there from the start
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 1.2), mat(0x766b5f));
+    ledge.position.set(this.world.wallX + 0.6, 0.25, CAVE.z1 - 1.6);
+    this.root.add(ledge);
+    this.placeTreasure('lamparina', lampModel(true), 2.2, ledge.position.x + 0.3, ledge.position.z, 0.5);
+  }
+  private painted(): number {
+    let n = 0;
+    for (let i = 0; i < SLOTS; i++) if (!OLD.includes(i) && this.flag(`caves:paint:${i}`) > 0) n++;
+    return n;
+  }
+  private redrawWall(): void {
+    const g = this.wallCanvas.getContext('2d')!;
+    wallBase(g);
+    for (let i = 0; i < SLOTS; i++) {
+      const anim = this.painting.find((p) => p.slot === i);
+      if (OLD.includes(i)) paintMotif(g, i, MOTIFS[i], 0.85);
+      else if (anim) paintMotif(g, i, anim.motif, anim.k);
+      else if (this.flag(`caves:paint:${i}`) > 0) paintMotif(g, i, MOTIFS[this.flag(`caves:paint:${i}`) - 1], 1);
+    }
+    this.wallTex.needsUpdate = true;
+  }
+  private paint(i: number): void {
+    if (this.flag(`caves:paint:${i}`) > 0 || this.painting.some((p) => p.slot === i)) return;
+    const order: Motif[] = ['hand', 'bison', 'horse', 'deer', 'mammoth', 'hand2'];
+    const motif = order[this.painted() % order.length];
+    this.ctx.setFlag(`caves:paint:${i}`, MOTIFS.indexOf(motif) + 1);
+    this.painting.push({ slot: i, motif, k: 0 });
+    noise(1.2, 3500, 0.05, 2); // brush / blowing ochre
+    const names: Record<Motif, string> = { hand: 'a tua mão', hand2: 'a tua mão', bison: 'um bisonte', horse: 'um cavalo', deer: 'um veado', mammoth: 'um mamute' };
+    const n = this.painted();
+    if (n === 1) this.tell(['Pintaste ' + names[motif] + '!', 'As pessoas pintavam com terra vermelha e carvão.']);
+    else if (n === PAINT_NEED && !this.flag('caves:paintpaid')) {
+      this.ctx.setFlag('caves:paintpaid', 1);
+      this.ctx.addCoins(PAINT_REWARD);
+      this.tell(['Que pintura tão bonita!', `Ganhaste ${PAINT_REWARD} moedas.`]);
+    } else this.tell(['Pintaste ' + names[motif] + '!']);
+  }
+  // ------------------------------------------------------------------ fishing
+  private buildFishing(): void {
+    const rock = mat(0x8f9499);
+    for (let k = 0; k < 3; k++) {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.3, 8), rock);
+      r.position.set(FISHING.x - 1.6 + k * 1.6, 0.12, FISHING.z + (k % 2) * 0.4);
+      this.root.add(r);
+    }
+    const spot = new THREE.Object3D();
+    spot.position.set(FISHING.x, 0, FISHING.z);
+    this.root.add(spot);
+    this.things.push({
+      object: this.fishMesh,
+      position: new THREE.Vector3(FISHING.x, 0, FISHING.z),
+      radius: 3,
+      requiresClick: true,
+      interact: () => {
+        this.throwSpear();
+        return false;
+      },
+    });
+  }
+  private throwSpear(): void {
+    if (this.spear) return;
+    const to = this.fish ? this.fishMesh.position.clone() : new THREE.Vector3(FISHING.x, 0, RIVER.z0 + 2);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 5), mat(0x8a6a44));
+    m.position.copy(this.ctx.player).setY(1.3);
+    this.root.add(m);
+    this.spear = { mesh: m, t: 0, to };
+    noise(0.3, 1200, 0.08);
+    if (this.fish && this.fish.t > 0.15 && this.fish.t < 1.15) {
+      // caught! (it lands in her hands — no harm shown: it just flops into her bag)
+      this.fish = null;
+      this.fishMesh.visible = false;
+      this.ctx.give('peixe');
+      [784, 988, 1175].forEach((f, i) => tone(f, i * 0.08, 0.12, 'triangle', 0.05));
+      this.burst(to, 8, 0xd0ebff, 1.6, 0.35);
+      this.tell(this.flag('caves:fish') ? ['Mais um peixe!'] : ['Apanhaste um peixe!', 'Leva-o à fogueira para o assar.']);
+      this.ctx.setFlag('caves:fish', 1);
+    } else this.tell(['Quase! Espera que o peixe salte.']);
+  }
+
+  // ------------------------------------------------------------------ Nara's hints (eraguide.ts asks)
+  hint(): string | null {
+    const opts: string[] = [];
+    const where: Record<ArtId, string> = { pedra: 'ao pé da fogueira', flauta: 'nas pedras do rio', lamparina: 'dentro da gruta' };
+    const missing = CAVE_ARTEFACTS.filter((a) => !this.hasArt(a));
+    if (missing.length && !this.ready()) return `Há um tesouro a brilhar ${where[missing[Math.floor(Math.random() * missing.length)]]}!`;
+    if (!this.lit()) opts.push('A fogueira está apagada. Bate as pedras para fazer fogo!');
+    opts.push('O meu avô conta histórias ao pé do fogo. Toca nele!');
+    if (this.painted() < PAINT_NEED) opts.push('Vamos pintar a parede da gruta? É ali, nas rochas!');
+    if (!this.flag('caves:fish')) opts.push('No rio há peixes que saltam!');
+    opts.push('Apanha bagas e leva-as ao cesto da minha mãe!');
+    if (this.ready()) return 'Já tens tudo! Vamos à máquina do tempo!';
+    return opts[Math.floor(Math.random() * opts.length)];
+  }
+
+  // ------------------------------------------------------------------ frame
+  update(dt: number, paused: boolean): void {
+    this.t += dt;
+    this.born += dt;
+    this.flushTell(paused);
+    this.machine.update(dt, paused);
+    const p = this.ctx.player;
+
+    if (this.born > 2.5) this.once('caves:arrived', ['Há muitos milhares de anos!', 'As pessoas viviam em grutas e vestiam peles.']);
+    if (this.near(CAMP.x, CAMP.z, 14)) this.once('caves:camp', ['O acampamento da família!', 'Olá! Olá!']);
+    if (this.near((CAVE.back + CAVE.front) / 2, (CAVE.z0 + CAVE.z1) / 2, 11)) this.once('caves:cave', ['Uma gruta com pinturas!', 'Toca na parede para pintares também.']);
+    if (this.near(FISHING.x, FISHING.z, 4)) this.once('caves:river', ['Quando o peixe saltar, toca nele!']);
+
+    // fire: striking the stones (three sparks), then it catches
+    if (this.striking >= 0) {
+      const before = this.striking;
+      this.striking += dt;
+      for (const at of [0.3, 1.0, 1.7]) {
+        if (before < at && this.striking >= at) {
+          tone(2400, 0, 0.04, 'square', 0.05); // click of flint
+          this.burst(new THREE.Vector3(CAMP.x, 0.5, CAMP.z), 6, 0xffd43b, 1.8, 0.18, true);
+        }
+      }
+      if (this.striking > 2.4) {
+        this.striking = -1;
+        this.ctx.setFlag('caves:fire', 1);
+        noise(1.5, 500, 0.2);
+        this.tell(['Fogo! Conseguiste!', 'Os lobos têm medo do fogo.']);
+      }
+    }
+    const lit = this.lit();
+    this.flames.forEach((f, i) => {
+      f.visible = lit;
+      f.scale.set(1, 0.8 + Math.abs(Math.sin(this.t * 9 + i * 1.7)) * 0.5, 1);
+    });
+    this.fireLight.intensity = lit ? 9 + Math.sin(this.t * 13) * 1.5 : 0;
+    if (lit && Math.random() < dt * 3) this.burst(new THREE.Vector3(CAMP.x, 1.1, CAMP.z), 1, 0xffa94d, 0.6, 0.12, true);
+
+    // family moves
+    const work = Math.sin(this.t * 6);
+    this.hunter.armR.rotation.x = -0.6 + work * 0.3; // shaping the spear
+    this.hunter.armL.rotation.x = -0.8 - work * 0.2;
+    this.mother.armR.rotation.x = -1.2 + Math.sin(this.t * 3) * 0.35; // scraping the skin
+    this.mother.armL.rotation.x = -1.0;
+    if (this.grandpaTalk > 0) {
+      this.grandpaTalk -= dt;
+      this.grandpa.head.rotation.x = Math.sin(this.t * 7) * 0.08;
+      this.grandpa.armR.rotation.x = -0.8 + Math.sin(this.t * 3) * 0.4;
+    } else {
+      this.grandpa.armR.rotation.x = -0.6;
+      this.grandpa.armL.rotation.x = -0.6; // warming his hands
+    }
+    this.dance = Math.max(0, this.dance - dt);
+    this.kids.forEach((k, i) => {
+      if (this.dance > 0) {
+        // dance by the drum
+        const a = i * Math.PI + this.t;
+        k.group.position.set(CAMP.x + 3.5 + Math.cos(a) * 1.8, Math.abs(Math.sin(this.t * 8 + i)) * 0.25, CAMP.z + 6 + Math.sin(a) * 1.8 - 2.5);
+        k.armL.rotation.z = -2.4;
+        k.armR.rotation.z = 2.4;
+      } else {
+        // chasing each other round the tents
+        const a = this.t * 0.35 + i * 0.6;
+        const R = 12;
+        k.group.position.set(CAMP.x + Math.cos(a) * R, Math.abs(Math.sin(this.t * 9 + i)) * 0.08, CAMP.z + Math.sin(a) * R * 0.75);
+        k.group.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a) * 0.75) + Math.PI;
+        k.armL.rotation.z = k.armR.rotation.z = 0;
+        k.armL.rotation.x = Math.sin(this.t * 9 + i) * 0.7;
+        k.armR.rotation.x = -Math.sin(this.t * 9 + i) * 0.7;
+        k.legL.rotation.x = Math.sin(this.t * 9 + i) * 0.6;
+        k.legR.rotation.x = -Math.sin(this.t * 9 + i) * 0.6;
+      }
+    });
+
+    // berries grow back
+    for (const b of this.bushes) {
+      if (b.regrow > 0) {
+        b.regrow -= dt;
+        if (b.regrow <= 0) b.berries.visible = true;
+      }
+    }
+
+    // painting appears stroke by stroke
+    if (this.painting.length) {
+      for (const pt of this.painting) pt.k += dt / 1.4;
+      this.redrawWall();
+      for (let i = this.painting.length - 1; i >= 0; i--) if (this.painting[i].k >= 1) this.painting.splice(i, 1);
+      if (!this.painting.length) this.redrawWall();
+    }
+    // treasures bob a little and sparkle
+    for (const tr of this.treasures) {
+      if (this.hasArt(tr.id)) continue;
+      tr.g.position.y = tr.y + Math.abs(Math.sin(this.t * 2)) * 0.08;
+      tr.g.rotation.y += dt * 0.8;
+      spinGlints(tr.glint, this.t);
+    }
+
+    // fishing: while she stands at the rocks a fish jumps every few seconds
+    if (this.near(FISHING.x, FISHING.z, 4.5) && !paused) {
+      this.nextFish -= dt;
+      if (!this.fish && this.nextFish <= 0) {
+        this.fish = { mesh: this.fishMesh, t: 0, x: FISHING.x + (Math.random() - 0.5) * 5 };
+        this.fishMesh.visible = true;
+        noise(0.3, 1800, 0.08);
+      }
+    }
+    if (this.fish) {
+      const f = this.fish;
+      f.t += dt;
+      const u = f.t / 1.3;
+      this.fishMesh.position.set(f.x + u * 1.5, Math.sin(Math.min(1, u) * Math.PI) * 1.8, RIVER.z0 + 2.4);
+      this.fishMesh.rotation.x = -1.2 + u * 2.4;
+      if (u >= 1) {
+        this.burst(this.fishMesh.position.clone().setY(0.1), 6, 0xd0ebff, 1.4, 0.3);
+        this.fish = null;
+        this.fishMesh.visible = false;
+        this.nextFish = 2.5 + Math.random() * 2;
+      }
+    }
+    if (this.spear) {
+      const s = this.spear;
+      s.t += dt / 0.35;
+      const from = p.clone().setY(1.3);
+      s.mesh.position.lerpVectors(from, s.to, Math.min(1, s.t));
+      s.mesh.lookAt(s.to);
+      s.mesh.rotateX(Math.PI / 2);
+      if (s.t > 1.6) {
+        s.mesh.removeFromParent();
+        this.spear = null;
+      }
+    }
+
+    // artefacts flying into her hands
+    for (let i = this.flying.length - 1; i >= 0; i--) {
+      const f = this.flying[i];
+      f.t += dt / 1.1;
+      const to = p.clone().setY(p.y + 1.3);
+      const u = Math.min(1, f.t);
+      f.g.position.lerpVectors(f.from, to, u);
+      f.g.position.y += Math.sin(u * Math.PI) * 2;
+      f.g.rotation.y += dt * 8;
+      if (u >= 1) {
+        this.flying.splice(i, 1);
+        f.done();
+      }
+    }
+    // particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const q = this.particles[i];
+      q.life += dt;
+      q.v.y -= (q.up ? -0.5 : 4) * dt;
+      q.s.position.addScaledVector(q.v, dt);
+      q.s.material.opacity = Math.max(0, 1 - q.life / q.max);
+      if (q.life >= q.max) {
+        q.s.removeFromParent();
+        q.s.material.dispose();
+        this.particles.splice(i, 1);
+      }
+    }
+  }
+
+  debug(): Record<string, unknown> {
+    return {
+      ...this.machine.debug(),
+      fire: this.lit(),
+      painted: this.painted(),
+      fish: !!this.fish,
+      bushes: this.bushes.map((b) => b.regrow <= 0),
+    };
+  }
+
+  dispose(): void {
+    this.machine.dispose();
+    this.root.removeFromParent();
+    this.puff.dispose();
+    this.wallTex.dispose();
+  }
+}
+
+function box(x: number, z: number, h: number, height?: number): Obstacle {
+  return { minX: x - h, maxX: x + h, minZ: z - h, maxZ: z + h, ...(height !== undefined ? { height } : {}) };
+}

@@ -33,6 +33,32 @@ interface Item {
 const JEWEL_COLORS = [0xff3b7f, 0x3bc9ff, 0x7dff6b, 0xb06bff, 0xffe14d];
 
 /** Coins and jewels lying around; collected by walking into them, respawned to keep the world full. */
+/** Season 2: what the coins look like in this age ('shell' with the cave people). Set before Collectibles is built. */
+let coinStyle: 'coin' | 'shell' = 'coin';
+export function setCoinStyle(s: 'coin' | 'shell'): void {
+  coinStyle = s;
+}
+let shellGeo: THREE.BufferGeometry | null = null;
+let shellMat: THREE.Material | null = null;
+/** A pink-white scallop shell (ribbed fan), the cave people's money. */
+function shellMesh(): THREE.Mesh {
+  if (!shellGeo) {
+    const g = new THREE.SphereGeometry(0.36, 16, 8, 0, Math.PI, 0, Math.PI / 2);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const z = p.getZ(i);
+      const a = Math.atan2(z, x);
+      const k = 1 + 0.08 * Math.cos(a * 14); // ribs
+      p.setXYZ(i, x * k, p.getY(i) * 0.45, z * k);
+    }
+    g.computeVertexNormals();
+    shellGeo = g;
+    shellMat = new THREE.MeshStandardMaterial({ color: 0xffe3d1, roughness: 0.35, emissive: 0xff8fab, emissiveIntensity: 0.35, side: THREE.DoubleSide });
+  }
+  return new THREE.Mesh(shellGeo, shellMat!);
+}
+
 export class Collectibles {
   private readonly items: Item[] = [];
   /** Positions of jewels still lying in the world (debug/QA). */
@@ -158,8 +184,13 @@ export class Collectibles {
     }
     let mesh: THREE.Mesh;
     if (kind === 'coin') {
-      mesh = new THREE.Mesh(this.coinGeo, this.coinMat);
-      mesh.rotation.x = Math.PI / 2;
+      if (coinStyle === 'shell') {
+        mesh = shellMesh();
+        mesh.rotation.x = -Math.PI / 2; // the fan stands up, facing out
+      } else {
+        mesh = new THREE.Mesh(this.coinGeo, this.coinMat);
+        mesh.rotation.x = Math.PI / 2;
+      }
     } else if (kind === 'note') {
       // a green banknote standing on its long edge, with a pale oval in the middle on both faces
       mesh = new THREE.Mesh(this.noteGeo, this.noteMat);

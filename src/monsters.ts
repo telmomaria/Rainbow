@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { raptor } from './dino-models';
 import { isFree, randomFreeSpot } from './spawn';
 import type { Obstacle } from './world';
 
@@ -36,6 +37,9 @@ interface Monster {
   /** 0..1 while appearing / disappearing */
   scale: number;
   leaving: boolean;
+  /** Velociraptor (Season 2 level 1): its two legs swing as it runs. */
+  legs?: THREE.Object3D[];
+  jaw?: THREE.Object3D;
 }
 
 export interface MonsterEvents {
@@ -43,6 +47,8 @@ export interface MonsterEvents {
   hit: THREE.Vector3 | null;
   /** Something a creature says, if any this frame. */
   say: string | null;
+  /** Velociraptors don't talk: they squeal (main.ts plays a short chirpy screech). */
+  squeal: boolean;
 }
 
 const COLORS = [0x8e44ad, 0x27ae60, 0x2c3e50, 0xc0392b, 0x16a085];
@@ -54,7 +60,77 @@ export interface MonsterOpts {
   heightAt?: (x: number, z: number) => number;
   /** Places they must not enter (deep craters — LUA6). */
   blocked?: (x: number, z: number) => boolean;
+  /**
+   * 'raptor' = velociraptors (Season 2 level 1, docs/season2.md): small, they squeal instead of talking and run away
+   * when she stands still (`herStill`). Same rules otherwise (slower than her, a bump = −3 coins).
+   */
+  look?: 'blob' | 'raptor' | 'wolf';
+  /**
+   * Places they are afraid of (the lit fire of the cave people, Season 2 level 2): they never step in, and while she
+   * stands in one they back off instead of chasing her.
+   */
+  fear?: (x: number, z: number) => boolean;
 }
+
+/** Wolf (Season 2 level 2): grey, bushy tail, pointy ears — friendly cartoon, never scary. Faces −Z. */
+function wolf(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[]; jaw: THREE.Object3D } {
+  const group = new THREE.Group();
+  const fur = new THREE.MeshStandardMaterial({ color: [0x868e96, 0x6c757d, 0xadb5bd][Math.floor(Math.random() * 3)], roughness: 0.8, flatShading: true });
+  const pale = new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 0.8, flatShading: true });
+  const black = new THREE.MeshStandardMaterial({ color: 0x111111 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), fur);
+  body.scale.set(0.85, 0.8, 1.6);
+  body.position.y = 0.85;
+  body.castShadow = true;
+  group.add(body);
+  const head = new THREE.Group();
+  head.position.set(0, 0.3, -0.62);
+  body.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), fur);
+  skull.scale.set(1, 0.9, 1.05);
+  head.add(skull);
+  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.34, 8), pale);
+  snout.rotation.x = -Math.PI / 2;
+  snout.position.set(0, -0.05, -0.32);
+  head.add(snout);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), black);
+  nose.position.set(0, -0.03, -0.5);
+  head.add(nose);
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.12, -0.15);
+  head.add(jaw);
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.26), pale);
+  lower.position.set(0, 0, -0.14);
+  jaw.add(lower);
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4), fur);
+    ear.position.set(s * 0.15, 0.27, 0.02);
+    head.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    eye.position.set(s * 0.12, 0.08, -0.22);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 4), black);
+    pup.position.set(0, 0, -0.04);
+    eye.add(pup);
+    head.add(eye);
+  }
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.7, 7), fur);
+  tail.rotation.x = -Math.PI / 2 - 0.6;
+  tail.position.set(0, 0.2, 0.7);
+  body.add(tail);
+  const legs: THREE.Object3D[] = [];
+  for (const [x, z] of [[-0.18, -0.35], [0.18, 0.35], [0.18, -0.35], [-0.18, 0.35]]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.7, z);
+    group.add(hip);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.65, 6), fur);
+    leg.position.y = -0.33;
+    hip.add(leg);
+    legs.push(hip);
+  }
+  return { group, body, legs, jaw };
+}
+
+const RAPTOR_COLORS = [0x74b816, 0xf08c00, 0x1098ad, 0xae3ec9];
 
 export class Monsters {
   private readonly list: Monster[] = [];
@@ -69,6 +145,13 @@ export class Monsters {
   private readonly none: boolean;
   private readonly heightAt?: (x: number, z: number) => number;
   private readonly blocked?: (x: number, z: number) => boolean;
+  private readonly raptors: boolean;
+  /** Animals that don't talk (velociraptors, wolves): a sound instead (ev.squeal). */
+  private readonly mute: boolean;
+  private readonly look: 'blob' | 'raptor' | 'wolf';
+  private readonly fear?: (x: number, z: number) => boolean;
+  /** main.ts, every frame: she is standing still (velociraptors back off then). */
+  herStill = false;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -78,6 +161,10 @@ export class Monsters {
     this.none = !!opts.none;
     this.heightAt = opts.heightAt;
     this.blocked = opts.blocked;
+    this.raptors = opts.look === 'raptor';
+    this.look = opts.look ?? 'blob';
+    this.mute = this.look !== 'blob';
+    this.fear = opts.fear;
   }
 
   get count(): number {
@@ -90,7 +177,7 @@ export class Monsters {
   }
 
   update(dt: number, player: THREE.Vector3, coins: number, frozen: boolean): MonsterEvents {
-    const ev: MonsterEvents = { hit: null, say: null };
+    const ev: MonsterEvents = { hit: null, say: null, squeal: false };
     this.tauntCooldown -= dt;
 
     // keep the population in line with the coins
@@ -128,13 +215,18 @@ export class Monsters {
       // jewel shield: anyone who sees her backs off, and keeps backing off while she is near
       const see = SEE_DIST;
       if (this.scared && dist < see && (m.state !== 'retreat' || m.stateTime > 2)) this.setState(m, 'retreat');
+      // velociraptors run off when she stops (after a short look, so they don't flicker while she turns)
+      if (this.raptors && this.herStill && m.state === 'chase' && m.stateTime > 0.6) this.setState(m, 'retreat');
+      // wolves: she is by the fire → they back off
+      if (this.fear?.(player.x, player.z) && dist < see && m.state !== 'retreat') this.setState(m, 'retreat');
       if (m.state === 'retreat' && m.stateTime > 3) this.setState(m, 'wander');
       if (m.state === 'wander' && dist < see) {
         this.setState(m, 'chase');
         if (this.tauntCooldown <= 0) {
           const bag = TAUNTS;
-          ev.say = bag[Math.floor(Math.random() * bag.length)];
-          this.tauntCooldown = 7;
+          if (this.mute) ev.squeal = true;
+          else ev.say = bag[Math.floor(Math.random() * bag.length)];
+          this.tauntCooldown = this.raptors ? 4 : 7;
         }
       }
       if (m.state === 'chase' && (dist > see * 1.6 || m.stateTime > 12)) this.setState(m, 'wander');
@@ -175,8 +267,19 @@ export class Monsters {
       const hop = Math.abs(Math.sin(m.phase * (m.state === 'chase' ? 12 : 6)));
       const ground = this.heightAt?.(g.position.x, g.position.z) ?? 0;
       g.position.y = ground;
-      m.body.position.y = 0.7 + hop * 0.25;
-      m.body.scale.set(1 + (1 - hop) * 0.08, 1 - (1 - hop) * 0.08, 1 + (1 - hop) * 0.08);
+      if (m.legs) {
+        // velociraptor / wolf: a quick run (two legs, or four in a trot), the jaw snapping while it chases
+        const runF = m.state === 'chase' ? 14 : speed > 0 ? 8 : 0;
+        const sw = runF ? Math.sin(m.phase * runF) * 0.7 : 0;
+        const four = m.legs.length === 4;
+        m.legs.forEach((l, k) => (l.rotation.x = (four ? k < 2 : k === 0) ? sw : -sw));
+        m.body.position.y = (four ? 0.85 : 0.95) + (runF ? Math.abs(Math.sin(m.phase * runF)) * 0.08 : 0);
+        m.body.rotation.x = m.state === 'chase' ? -0.15 : 0;
+        if (m.jaw) m.jaw.rotation.x = m.state === 'chase' ? Math.max(0, Math.sin(m.phase * 9)) * 0.45 : 0.05;
+      } else {
+        m.body.position.y = 0.7 + hop * 0.25;
+        m.body.scale.set(1 + (1 - hop) * 0.08, 1 - (1 - hop) * 0.08, 1 + (1 - hop) * 0.08);
+      }
 
       // rooftops / stairs: she is above them — they don't climb (I69)
       // (measured from the ground under her: Moon hills, and her low-gravity hops ~1 m, still count as the ground)
@@ -188,7 +291,10 @@ export class Monsters {
         this.lastHitter = m;
         ev.hit = g.position.clone();
         const hits = HIT_TAUNTS;
-        ev.say = hits[Math.floor(Math.random() * hits.length)];
+        if (this.mute) {
+          ev.squeal = true;
+          ev.say = null;
+        } else ev.say = hits[Math.floor(Math.random() * hits.length)];
         this.tauntCooldown = 5;
       }
     }
@@ -198,6 +304,7 @@ export class Monsters {
   private canStand(x: number, z: number): boolean {
     if (!isFree(x, z, RADIUS, this.obstacles)) return false;
     if (this.blocked?.(x, z)) return false;
+    if (this.fear?.(x, z)) return false;
     return true;
   }
 
@@ -222,12 +329,13 @@ export class Monsters {
       p = randomFreeSpot(this.obstacles, { center: player, range, radius: RADIUS, avoid: player, minDist: Math.max(10, near - 5) });
     }
     if (this.blocked?.(p.x, p.z)) return;
-    const { group, body } = buildMonster();
+    const built = this.look === 'raptor' ? raptor(RAPTOR_COLORS[Math.floor(Math.random() * RAPTOR_COLORS.length)]) : this.look === 'wolf' ? wolf() : null;
+    const { group, body } = built ?? buildMonster();
     group.position.copy(p);
     group.position.y = this.heightAt?.(p.x, p.z) ?? 0;
     group.scale.setScalar(0.01);
     this.scene.add(group);
-    this.list.push({ group, body, state: 'wander', stateTime: 0, wanderTo: p.clone(), phase: Math.random() * 10, scale: 0, leaving: false });
+    this.list.push({ group, body, state: 'wander', stateTime: 0, wanderTo: p.clone(), phase: Math.random() * 10, scale: 0, leaving: false, legs: built?.legs, jaw: built?.jaw });
   }
 }
 

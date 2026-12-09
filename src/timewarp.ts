@@ -1,25 +1,21 @@
 import * as THREE from 'three';
-import { audioContext, speak, stopSpeaking, tone } from './audio';
+import { audioContext, stopSpeaking, tone } from './audio';
 import { Character } from './character';
-import { buildDinoValley, type DinoValley } from './season2-preview';
 
 /**
- * DEV-ONLY preview of the jump to the Season 2 (button "🌀 Ver transição (dev)" on the end screen, localhost + dev
- * only; lazily imported so it never ships in the published game). Full-screen overlay with its own renderer:
+ * The time machine's jump into the Season 2 (button "🌀 Season 2 (testes)" on the end screen, only while the Season 2
+ * is not published — cities.ts SEASON2_OPEN; lazily imported). Full-screen overlay with its own renderer:
  *   0 – WARP s      rainbow vortex around her: tunnel spins and rushes at the camera, sparkles, soft lightning,
  *                   she twirls with open arms, the camera shakes like in a tornado — everything accelerates
  *   WARP + 0.8 s    white-out: the light at the end of the tunnel fills the screen (whoosh + bright chord)
- *   + 3 s           all white (the chord echoes away into silence); the valley is built meanwhile
- *   then            fade from white into the Season 2 level 1 sample: the dinosaur valley (she can walk: arrows / click)
- * "✖ Fechar (dev)" (or Esc) removes everything and resolves.
+ *   + HOLD_WHITE s  all white (the chord echoes away); then it resolves and the game builds the dinosaur valley
+ *                   underneath a white veil (ui.ts setFade) that fades out — main.ts showEnding
+ * "⏭ Saltar" (or Esc) skips straight to the end.
  */
 
 const WARP = 7.8; // vortex duration (s)
 const TO_WHITE = 0.8; // white-out at the peak of the vortex
-const HOLD_WHITE = 3.0; // stays white
-const FADE_IN = 1.5; // white → valley
-const INTRO = 6.5; // slow look around in the valley before the follow camera
-const H0 = 0.45; // arrival heading: facing the lake (brachiosaurus) and the triceratops meadow
+const HOLD_WHITE = 1.5; // stays white
 
 const TUNNEL_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const TUNNEL_FS = `
@@ -98,7 +94,7 @@ export function playTimewarp(characterId: string): Promise<void> {
   whiteVeil.style.opacity = '0';
   const close = document.createElement('button');
   close.className = 'tw-close';
-  close.textContent = '✖ Fechar (dev)';
+  close.textContent = '⏭ Saltar';
   box.append(canvas, flashVeil, blackVeil, whiteVeil, close);
   document.body.appendChild(box);
   stopSpeaking();
@@ -347,64 +343,14 @@ export function playTimewarp(characterId: string): Promise<void> {
     s.stop(t + 0.3);
   }
 
-  // ---------- the valley (built while the screen is white) ----------
-  let valley: DinoValley | null = null;
-  let valleyGirl: Character | null = null;
-  const keys = { up: false, down: false, left: false, right: false };
-  let target: THREE.Vector3 | null = null;
-  let camYaw = 0; // extra camera turn from dragging
-  let introDone = false;
-  let valleyStart = 0;
-  let nextChirp = 0;
-
+  // nothing reaches the game underneath while the vortex plays; Esc skips it
   const onKey = (e: KeyboardEvent) => {
     e.preventDefault();
     e.stopImmediatePropagation();
-    const down = e.type === 'keydown';
-    if (down && e.key === 'Escape') return finish();
-    const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key] as keyof typeof keys | undefined;
-    if (k) {
-      keys[k] = down;
-      if (down) {
-        target = null;
-        introDone = true;
-      }
-    }
+    if (e.type === 'keydown' && e.key === 'Escape') finish();
   };
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('keyup', onKey, true);
-
-  let drag: { x: number; moved: boolean } | null = null;
-  const ray = new THREE.Raycaster();
-  const onDown = (e: PointerEvent) => {
-    drag = { x: e.clientX, moved: false };
-    canvas.setPointerCapture(e.pointerId);
-  };
-  const onMove = (e: PointerEvent) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x;
-    if (Math.abs(dx) > 6) drag.moved = true;
-    if (drag.moved) {
-      camYaw -= dx * 0.008;
-      drag.x = e.clientX;
-      introDone = true;
-    }
-  };
-  const onUp = (e: PointerEvent) => {
-    const wasDrag = drag?.moved;
-    drag = null;
-    if (wasDrag || !valley) return;
-    const r = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObject(valley.ground)[0];
-    if (hit) {
-      target = hit.point.clone();
-      introDone = true;
-    }
-  };
-  canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('pointermove', onMove);
-  canvas.addEventListener('pointerup', onUp);
 
   // ---------- main loop ----------
   let raf = 0;
@@ -415,9 +361,7 @@ export function playTimewarp(characterId: string): Promise<void> {
   let twirlAngle = 0;
   let nextBolt = 1.6;
   let nextChime = 0.4;
-  let phase: 'warp' | 'white' | 'valley' = 'warp';
-  const camPos = new THREE.Vector3();
-  const look = new THREE.Vector3();
+  let phase: 'warp' | 'white' = 'warp';
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
@@ -505,93 +449,11 @@ export function playTimewarp(characterId: string): Promise<void> {
         disposeScene(warp); // her vortex model too
         renderer.setClearColor(0xffffff, 1);
         renderer.clear();
-        // build the valley while it is white
-        valley = buildDinoValley();
-        valleyGirl = new Character(characterId);
-        valleyGirl.position.set(0, 0, 9);
-        valleyGirl.heading = H0;
-        valley.scene.add(valleyGirl.root);
       }
       return;
     }
 
-    if (phase === 'white') {
-      if (t > WARP + TO_WHITE + HOLD_WHITE) {
-        phase = 'valley';
-        valleyStart = t;
-        camera.fov = 55;
-        camera.updateProjectionMatrix();
-        setTimeout(() => {
-          if (alive) void speak(['Estamos no tempo dos dinossauros!']);
-        }, 900);
-      } else return;
-    }
-
-    // ---------- valley ----------
-    const v = valley!;
-    const me = valleyGirl!;
-    const vt = t - valleyStart;
-    const fi = Math.min(1, vt / FADE_IN);
-    whiteVeil.style.opacity = String(1 - fi * fi * (3 - 2 * fi));
-    v.update(dt, vt);
-    let speed = 0;
-    if (!introDone && vt > INTRO) introDone = true;
-    if (!introDone) {
-      // she looks around
-      me.heading = H0 + Math.sin(vt * 0.9) * 0.8 * Math.max(0, 1 - vt / INTRO); // she looks around, then at the dinosaurs
-    } else {
-      if (keys.left) me.heading += 2.4 * dt;
-      if (keys.right) me.heading -= 2.4 * dt;
-      const dir = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
-      if (dir !== 0) {
-        speed = dir > 0 ? 5 : 3;
-        me.position.x += -Math.sin(me.heading) * speed * dir * dt;
-        me.position.z += -Math.cos(me.heading) * speed * dir * dt;
-      } else if (target) {
-        const dx = target.x - me.position.x;
-        const dz = target.z - me.position.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 0.3) target = null;
-        else {
-          const want = Math.atan2(-dx, -dz);
-          let diff = want - me.heading;
-          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-          me.heading += Math.sign(diff) * Math.min(Math.abs(diff), 8 * dt);
-          speed = 5;
-          const st = Math.min(d, speed * dt);
-          me.position.x += (dx / d) * st;
-          me.position.z += (dz / d) * st;
-        }
-      }
-      v.clamp(me.position, 0.5);
-    }
-    me.position.y = 0;
-    me.update(dt, speed);
-    if (vt > nextChirp) {
-      const f = 2200 + Math.random() * 900;
-      tone(f, 0, 0.07, 'sine', 0.025);
-      tone(f * 1.15, 0.09, 0.09, 'sine', 0.02);
-      nextChirp = vt + 1.8 + Math.random() * 2.5;
-    }
-    const p = me.position;
-    if (!introDone) {
-      // slow orbit round her, looking at her and the valley
-      const u = Math.min(1, vt / INTRO);
-      const a = H0 + Math.PI * (1 + u * u * (3 - 2 * u)); // from in front of her (her face) round to behind her
-      const dist = 7.5 - Math.min(1, vt / 3) * 1.5;
-      camPos.set(p.x + Math.sin(a) * dist, 2.6 + Math.max(0, 2 - vt) * 1.2, p.z + Math.cos(a) * dist);
-      camera.position.copy(camPos);
-      look.set(p.x, 1.4, p.z);
-      camYaw = Math.atan2(Math.sin(a - me.heading), Math.cos(a - me.heading));
-    } else {
-      const yaw = me.heading + camYaw;
-      camPos.set(p.x + Math.sin(yaw) * 7.5, p.y + 3.6, p.z + Math.cos(yaw) * 7.5);
-      camera.position.lerp(camPos, Math.min(1, dt * 4));
-      look.set(p.x, 1.5, p.z);
-      if (!drag) camYaw *= Math.max(0, 1 - dt * 0.8); // drifts back behind her
-    }
-    camera.lookAt(look);
-    renderer.render(v.scene, camera);
+    if (t > WARP + TO_WHITE + HOLD_WHITE) finish(); // white: the game takes over (main.ts builds the valley)
   };
   raf = requestAnimationFrame(frame);
 
@@ -622,7 +484,6 @@ export function playTimewarp(characterId: string): Promise<void> {
     master?.disconnect();
     peak?.disconnect();
     if (phase === 'warp') disposeScene(warp);
-    if (valley) disposeScene(valley.scene);
     boltCore.dispose();
     boltGlow.dispose();
     boltHaze.dispose();

@@ -878,7 +878,9 @@ export type ShopOutfitId =
   | 'srv-calcoes'
   | 'srv-jardineiras'
   | 'srv-arcoiris'
-  | 'srv-noite';
+  | 'srv-noite'
+  /** Season 2 clothes of an age (not sold): furs in the age of the cave people (Character.setEra). */
+  | 'era-peles';
 
 const SHOP_OUTFITS: Record<
   ShopOutfitId,
@@ -966,6 +968,26 @@ const SHOP_OUTFITS: Record<
       b.kit.put(b.body, b.kit.cyl(0.14, 0.16, 0.06, 14), 0xffffff, [0, 1.38, 0]); // collar
     },
   },
+  'era-peles': {
+    top: 0x9c6b3f,
+    sleeve: 0x9c6b3f,
+    legs: 0x7a5230,
+    shoes: 0x5c3a22,
+    hips: 0x7a5230,
+    shortSleeve: true,
+    decorate(b) {
+      // a fur tunic with darker spots, tied with a cord, and fur boots
+      b.kit.put(b.body, b.kit.cyl(0.25, 0.4, 0.7, 12), 0x9c6b3f, [0, 0.62, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.245, 0.245, 0.05, 12), 0x5c3a22, [0, 0.9, 0]);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const y = 0.45 + (i % 3) * 0.32;
+        const r = y < 0.9 ? 0.36 - (y - 0.45) * 0.2 : 0.25;
+        b.kit.put(b.body, b.kit.sph(0.05, 6, 4), 0x6b4423, [Math.sin(a) * r, y, Math.cos(a) * r]);
+      }
+      b.kit.put(b.body, b.kit.cyl(0.2, 0.26, 0.1, 12), 0xc49a6c, [0, 1.36, 0]); // fur collar
+    },
+  },
   'srv-noite': {
     top: 0x364fc7,
     sleeve: 0x364fc7,
@@ -1007,7 +1029,7 @@ export function buildOutfitMannequin(outfit: ShopOutfitId): THREE.Group {
 }
 
 export function shopOutfitIds(): ShopOutfitId[] {
-  return Object.keys(SHOP_OUTFITS) as ShopOutfitId[];
+  return (Object.keys(SHOP_OUTFITS) as ShopOutfitId[]).filter((k) => !k.startsWith('era-')); // the ages' clothes aren't sold
 }
 
 export function isShopOutfit(kind: string): kind is ShopOutfitId {

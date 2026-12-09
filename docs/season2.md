@@ -1,6 +1,6 @@
 # Rainbow 2 — Season 2: a viagem pela história
 
-> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08); por desenvolver.**
+> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08). Níveis 1 e 2 construídos a 2026-12-08 (só em testes, ver abaixo); níveis 3–21 por desenvolver.**
 > Ligado a: [ROADMAP.md](../ROADMAP.md) (secção "Rainbow 2 e 3"), [CLAUDE.md](../CLAUDE.md) (regras do jogo),
 > [matriz-cidades.md](matriz-cidades.md) (o que a Season 1 já tem).
 
@@ -56,6 +56,22 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Gasta** | Fruta para dar de comer aos dinossauros (1) · volta de tricerátopo (2). |
 | **Artefactos** | Fóssil de amonite · pegada em pedra · ovo. |
 
+**Construído (2026-12-08, por validar pelo Telmo).** Nível 17 do jogo (`CITIES[16]`, `kind: 'dino'`): `src/dino.ts` (vale),
+`src/dinoplay.ts` (o que se faz), `src/dinoguide.ts` (Pipo), `src/dino-models.ts` (modelos). Chega-se pelo botão
+"🌀 Season 2 (testes)" do ecrã final (vórtice → branco → vale) ou pelas Definições → Cidade (testes) → Season 2 → 1.
+**Ainda não aparece na versão publicada** (`SEASON2_OPEN` em cities.ts: só `npm run dev` em localhost ou `?debug`).
+- Chegada: "Estamos no tempo dos dinossauros!" + "Há mais de sessenta e seis milhões de anos! Ainda não havia pessoas."
+- Guia **Pipo** (bebé dinossauro verde): segue-a, dá pistas do que falta fazer e faz as perguntas (14 da época, `city: 'Dinossauros'`, + gerais), com a voz aguda.
+- Ninho: ao chegar perto os 3 ovos partem-se (bebés). O **ovo de pedra** (artefacto) está no ninho desde o início, a brilhar (Telmo 2026-12-08: os tesouros eram complicados). 3 ovos perdidos pelo vale (tocar = 🐣 no inventário) → levá-los ao ninho = +3 moedas cada.
+- Vale dos fósseis: 4 montes com um osso (tocar = escava, +2 cada); a pedra grande do meio (com brilhos dourados) abre-se → **fóssil de amonite**.
+- Pegadas gigantes (grandes e escuras, sem fetos por cima) desde mesmo à frente da chegada até à cascata → laje com brilhos dourados e a **pegada de pedra**.
+- Tricerátopo: tocar / Enter = 2 moedas, ela sobe para as costas e dá uma volta ao prado. Arbusto de fruta: tocar = 1 moeda, fruta na mão; chegar a um dinossauro com ela = come (corações).
+- Géiser (sozinho, ao chegar perto, ao tocar) · cascata com arco-íris (beber = energia) · fetos que abanam quando ela passa · pterossauro que a acompanha lá no alto · braquiossauros a beber no lago · vulcão ao longe (fumega).
+- Bichos maus: **velocirraptores** (guincham, não falam; fogem quando ela pára; mesmas regras dos monstros).
+- Máquina do tempo (onde chegou): tocar = lanche (energia cheia) e diz o que falta (100 moedas + 3 tesouros). Com tudo, a bússola aponta para ela e diz "pronta… a próxima época ainda está a ser preparada".
+- **Decidido sem o Telmo (a confirmar):** a fruta vem de um arbusto que "custa" 1 moeda (não há vendedor no nível 1); moeda = as moedas normais (o nível 1 não tem moeda da época); a roupa dela não muda (não há roupa de época para os dinossauros); a energia vem da máquina do tempo e da cascata.
+- QA (`?debug`): `rainbow-level` 16, `rainbow-dino` {arts: true} (os 3 tesouros) / {reset: true}; estado em `dino` no debug.
+
 ### 2 — Homens das cavernas (Paleolítico)
 | | |
 |---|---|
@@ -67,7 +83,26 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Bichos maus** | **Lobos** (uivam, perseguem; o fogo afugenta-os). |
 | **Ganha** | Apanhar bagas e levá-las ao acampamento (2) · pintura na gruta (3). |
 | **Gasta** | Comida assada na fogueira (1) · colar de dentes/conchas (3). |
-| **Moeda** | Conchas. |
+| **Moeda** | ~~Conchas~~ → moedas normais (Telmo, 2026-12-08). |
+
+**Construído (2026-12-08, por validar pelo Telmo).** Nível 18 do jogo (`CITIES[17]`, `kind: 'caves'`): `src/caves.ts` (vale frio, rio,
+gruta-abrigo, pinheiros, mamutes e renas ao longe, neve a cair), `src/caveplay.ts` (família, jogo, Nara). Chega-se pela máquina do
+tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pelas Definições → Season 2 → 2.
+- **Partilhado entre épocas:** `src/eramachine.ts` (máquina do tempo: lanche, o que falta, salto para a época seguinte; os tesouros ficam lá e saem do inventário; o que sobra das 100 passa) e o guia de `src/dinoguide.ts` (`GuideLook`: Pipo / Nara).
+- **Moeda = as moedas normais** (Telmo 2026-12-08). O aspeto de conchas ficou no código (`setCoinStyle`, `Hud.setCoinIcon`, `setCoinWord`), sem uso, se um dia se quiser moeda da época.
+- **Tesouros à vista** (Telmo 2026-12-08: "apanhar os tesouros é complicado"): três coisas a brilhar que se apanham só de lá chegar — **pedra lascada** ao pé da fogueira, **flauta de osso** nas pedras do rio, **lamparina de pedra** no rebordo da gruta. As atividades dão moedas e diversão, não tesouros. A Nara diz onde há um tesouro a brilhar.
+- **Roupa da época:** ela veste peles (`era-peles`, mesma cara e cabelo; não se vende nem se grava). Fora das Cavernas volta à roupa dela.
+- Guia **Nara** (menina das cavernas, com uma flor no cabelo): segue-a, dá pistas, faz as perguntas (13, `city: 'Cavernas'`).
+- **Fogueira** apagada: tocar = bate as pedras (3 faíscas) → fogo. Com fogo: peixe apanhado + fogueira = peixe assado (comer = energia); o espeto vende um por 1 concha. Ao pé do fogo: "Que quentinho!".
+- **Avô** sentado ao lume (tocar / Enter): conta uma história e toca flauta.
+- **Gruta pintada:** 2 pinturas antigas; tocar na parede = ela pinta (mão, bisonte, cavalo, veado, mamute…, aparecem devagar). 4 pinturas = +3 moedas.
+- **Bagas** em 7 arbustos (voltam a crescer em 60 s) → cesto da mãe = +2 moedas cada mão-cheia. **Colar** de conchas e dentes no tapete da mãe = 3 moedas (fica nela, gravado).
+- **Tambor** (tocar / Enter): bum-bum e as crianças dançam. **Rio**: nas pedras salta um peixe de vez em quando; tocar / Enter com ele no ar = apanhado (🐟). O caçador faz uma lança, a mãe raspa uma pele, duas crianças correm à volta das tendas.
+- **Lobos** (bichos maus): uivam, perseguem; **têm medo do fogo aceso** (não se aproximam da fogueira e fogem dela quando está ao pé do lume).
+- Máquina com 100 moedas + 3 tesouros: "a próxima época ainda está a ser preparada" (o nível 3 não existe).
+- **Decidido sem o Telmo (a confirmar):** quais são os 3 tesouros (o documento não os dizia): pedra lascada, flauta de osso, lamparina de pedra · os tesouros da época anterior ficam na máquina · bagas valem 2 cada mão-cheia.
+- **Falas das épocas** numa fila (`tell`) que espera que ninguém esteja a falar nem haja pergunta; se a voz parecer presa, uma fala a cada 9 s no máximo (nunca se perdem).
+- QA (`?debug`): `rainbow-level` 17, `rainbow-era` {arts|reset} (a época onde ela está).
 
 ### 3 — Mesopotâmia (há cerca de 5000 anos)
 | | |

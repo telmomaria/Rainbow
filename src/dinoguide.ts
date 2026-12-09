@@ -1,0 +1,261 @@
+import * as THREE from 'three';
+import { chirp, tone } from './audio';
+import { babyDino } from './dino-models';
+import type { QuestionNpc } from './npcs';
+import { QUESTIONS, type Question } from './questions';
+import { isFree } from './spawn';
+import { PERSON_CLEAR, type Obstacle } from './world';
+
+/**
+ * Pipo — the baby dinosaur who guides her in the dinosaur valley (Season 2 level 1, docs/season2.md: "guia: um bebé
+ * dinossauro que a segue"). He trots after her and, now and then, gives her a hint about something she hasn't done yet
+ * (dinoplay.ts hint()). He is the level's question-giver: when he has a question he runs a little ahead, stops and
+ * waits facing her, wagging his tail; she walks up to him → the usual question (main.ts meet). Questions: the bank's
+ * `city: 'Dinossauros'` ones first, then the general ones. Duck-typed as Npcs (list / update / dismiss).
+ */
+
+const MEET_RADIUS = PERSON_CLEAR + 0.35;
+const FOLLOW_DIST = 3.2; // he keeps this far behind her (outside the question radius)
+const RUN_SPEED = 7.2; // a bit faster than her (6.5 m/s), so he keeps up
+const QUESTION_EVERY = 40; // s between questions
+const HINT_EVERY = 55; // s between hints
+const BODY_R = 0.5;
+/** Guides who already introduced themselves (this page session). */
+const introduced = new Set<string>();
+
+/** Who the guide is: Pipo (dinosaurs, the default) or a child of the age (caves: Nara). */
+export interface GuideLook {
+  name: string;
+  /** Question bank of the age (QUESTIONS city). */
+  city: string;
+  intro: string[];
+  /** Voice pitch (chirp): Pipo squeaks, the children a little lower. */
+  pitch: number;
+  build: () => { root: THREE.Group; head: THREE.Object3D; tail?: THREE.Object3D; legs: THREE.Object3D[] };
+  scale: number;
+}
+export const PIPO: GuideLook = {
+  name: 'Pipo',
+  city: 'Dinossauros',
+  intro: ['Olá! Eu sou o Pipo, um bebé dinossauro!', 'Eu mostro-te o vale!'],
+  pitch: 1.65,
+  build: babyDino,
+  scale: 0.75,
+};
+const GENERAL = (): Question[] => QUESTIONS.filter((q) => !q.city);
+
+interface Guide extends QuestionNpc {
+  head: THREE.Object3D;
+  tail?: THREE.Object3D;
+  legs: THREE.Object3D[];
+}
+
+export class DinoGuide {
+  readonly list: Guide[] = [];
+  private readonly reserved = new Set<string>();
+  private ready = false;
+  private armed = true;
+  private qWait = 12; // first question soon after arriving
+  private hintWait = 30;
+  private t = 0;
+  private waitSpot: THREE.Vector3 | null = null;
+  private stuck = 0;
+
+  constructor(
+    scene: THREE.Scene,
+    private readonly obstacles: Obstacle[],
+    private readonly available: (id: string) => boolean,
+    private readonly recyclable: (id: string) => boolean,
+    private readonly hint: () => string | null,
+    start: THREE.Vector3,
+    /** Her heading (0 = facing −Z): with a question he waits in front of her, where she can see him. */
+    private readonly heading: () => number,
+    private readonly look: GuideLook = PIPO,
+  ) {
+    const b = look.build();
+    b.root.scale.setScalar(look.scale);
+    b.root.position.set(start.x + 3, 0, start.z - 2.5); // in front of her on arrival (she faces +X), not under the camera
+    scene.add(b.root);
+    this.list.push({
+      group: b.root,
+      head: b.head,
+      tail: b.tail,
+      legs: b.legs,
+      question: this.ageQuestions()[0],
+      leaving: null,
+      home: b.root.position.clone(),
+      target: null,
+      wait: 0,
+      step: 0,
+      // he follows her everywhere: no solid body (she would bump into him all the time); main.ts still keeps her ≥1.7 m away
+      body: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
+    });
+  }
+
+  private ageQuestions(): Question[] {
+    return QUESTIONS.filter((q) => q.city === this.look.city);
+  }
+
+  get pipo(): Guide {
+    return this.list[0];
+  }
+
+  /** A question nobody holds: the age's own first (often), then general ones; solved ones as a review at the end. */
+  private pick(): Question | null {
+    const local = this.ageQuestions().filter((q) => !this.reserved.has(q.id));
+    const general = GENERAL().filter((q) => !this.reserved.has(q.id));
+    const openLocal = local.filter((q) => this.available(q.id));
+    const openGeneral = general.filter((q) => this.available(q.id));
+    // the age's own questions ~60% of the time while there are some left
+    let pool = openLocal.length > 0 && (openGeneral.length === 0 || Math.random() < 0.6) ? openLocal : openGeneral;
+    if (pool.length === 0) pool = [...local, ...general].filter((q) => this.recyclable(q.id));
+    if (pool.length === 0) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  update(dt: number, player: THREE.Vector3, paused = false): QuestionNpc | null {
+    const g = this.pipo.group;
+    this.t += dt;
+    const d = Math.hypot(g.position.x - player.x, g.position.z - player.z);
+    if (paused) return null;
+
+    if (!introduced.has(this.look.name) && d < 9 && !speechSynthesis.speaking) {
+      introduced.add(this.look.name);
+      chirp(this.look.intro, this.look.pitch);
+    }
+
+    // a question gets ready every ~40 s; then he runs a little ahead of her and waits
+    if (!this.ready) {
+      this.qWait -= dt;
+      if (this.qWait <= 0) {
+        const q = this.pick();
+        if (q) {
+          this.pipo.question = q;
+          this.reserved.add(q.id);
+          this.ready = true;
+          this.waitSpot = null;
+          tone(1700, 0, 0.08, 'sine', 0.04);
+          tone(2100, 0.1, 0.1, 'sine', 0.04);
+        } else this.qWait = 5;
+      }
+    }
+    if (d > MEET_RADIUS + 2.5) this.armed = true;
+
+    let speed = 0;
+    let face: { x: number; z: number } | null = null;
+    // far behind (stuck behind the lake, the cliff, a dinosaur…): he pops up near her, out of sight
+    if (d > 26) {
+      this.stuck += dt;
+      if (this.stuck > 3) {
+        this.respawnNear(player);
+        this.waitSpot = null;
+        this.stuck = 0;
+      }
+    } else this.stuck = 0;
+    if (this.ready && this.armed) {
+      // wait a few metres in front of her (where she is looking); if she wanders off, pick a new spot
+      if (!this.waitSpot || Math.hypot(this.waitSpot.x - player.x, this.waitSpot.z - player.z) > 14) {
+        const h = this.heading();
+        this.waitSpot = g.position.clone();
+        for (const off of [0, 0.5, -0.5, 1, -1]) {
+          const spot = new THREE.Vector3(player.x - Math.sin(h + off) * 4.5, 0, player.z - Math.cos(h + off) * 4.5);
+          if (isFree(spot.x, spot.z, BODY_R + 0.3, this.obstacles)) {
+            this.waitSpot = spot;
+            break;
+          }
+        }
+      }
+      speed = this.moveTo(this.waitSpot, dt, 0.3);
+      face = { x: player.x, z: player.z };
+    } else {
+      // follow her, a few metres behind
+      if (d > FOLLOW_DIST) {
+        const k = (d - FOLLOW_DIST) / d;
+        const to = new THREE.Vector3(g.position.x + (player.x - g.position.x) * k, 0, g.position.z + (player.z - g.position.z) * k);
+        speed = this.moveTo(to, dt, 0.2, d > 8 ? RUN_SPEED : 4);
+      } else face = { x: player.x, z: player.z };
+    }
+    if (face && speed === 0) turnTo(g, face.x - g.position.x, face.z - g.position.z, dt * 5);
+
+    // walk / wag / hint
+    const pipo = this.pipo;
+    pipo.step += dt * (speed > 0 ? speed * 2.2 : 0);
+    const sw = speed > 0 ? Math.sin(pipo.step) * 0.6 : 0;
+    pipo.legs.forEach((l, i) => (l.rotation.x = i % 3 === 0 ? sw : -sw));
+    g.position.y = speed > 0 ? Math.abs(Math.sin(pipo.step)) * 0.06 : 0;
+    const waiting = this.ready && this.armed && speed === 0;
+    if (pipo.tail) pipo.tail.rotation.y = Math.sin(this.t * (waiting ? 12 : 5)) * (waiting ? 0.6 : 0.3);
+    pipo.head.rotation.x = waiting ? Math.sin(this.t * 4) * 0.15 : 0;
+    if (pipo.cheer) {
+      pipo.cheer = Math.max(0, pipo.cheer - dt);
+      g.position.y = Math.abs(Math.sin(pipo.cheer * 8)) * 0.4;
+    }
+    this.hintWait -= dt;
+    if (this.hintWait <= 0 && !this.ready && d < 10 && !speechSynthesis.speaking) {
+      this.hintWait = HINT_EVERY;
+      const h = this.hint();
+      if (h) chirp([h], this.look.pitch);
+    }
+
+    return this.ready && this.armed && d < MEET_RADIUS ? pipo : null;
+  }
+
+  /** Walk towards `to`; returns the speed used (0 = arrived / blocked). */
+  private moveTo(to: THREE.Vector3, dt: number, stop: number, speed = 4.5): number {
+    const g = this.pipo.group;
+    const dx = to.x - g.position.x;
+    const dz = to.z - g.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < stop) return 0;
+    const s = Math.min(speed * dt, dist);
+    // straight on; if something is in the way, try going round it (a little to one side, then more)
+    const base = Math.atan2(dx, dz);
+    for (const off of [0, 0.7, -0.7, 1.3, -1.3, 1.9, -1.9]) {
+      const a = base + off;
+      const nx = g.position.x + Math.sin(a) * s;
+      const nz = g.position.z + Math.cos(a) * s;
+      if (!isFree(nx, nz, BODY_R, this.obstacles)) continue;
+      g.position.x = nx;
+      g.position.z = nz;
+      turnTo(g, Math.sin(a), Math.cos(a), dt * 8);
+      return speed;
+    }
+    return 0;
+  }
+
+  private respawnNear(player: THREE.Vector3): void {
+    const g = this.pipo.group;
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const x = player.x + Math.cos(a) * 5;
+      const z = player.z + Math.sin(a) * 5;
+      if (isFree(x, z, BODY_R, this.obstacles)) {
+        g.position.set(x, 0, z);
+        return;
+      }
+    }
+  }
+
+  /** The question was asked (right or wrong): he goes back to following her; the next one in ~40 s. */
+  dismiss(n: QuestionNpc): void {
+    this.reserved.delete(n.question.id);
+    this.ready = false;
+    this.armed = false;
+    this.waitSpot = null;
+    this.qWait = QUESTION_EVERY;
+  }
+
+  debug(): object {
+    const g = this.pipo.group;
+    return { x: +g.position.x.toFixed(1), z: +g.position.z.toFixed(1), q: this.ready ? this.pipo.question.id : null, armed: this.armed };
+  }
+}
+
+/** Turn a group (facing +Z) towards (dx, dz), at most `k` of the way this frame. */
+function turnTo(g: THREE.Object3D, dx: number, dz: number, k: number): void {
+  if (Math.abs(dx) + Math.abs(dz) < 1e-4) return;
+  const want = Math.atan2(dx, dz);
+  let diff = want - g.rotation.y;
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  g.rotation.y += diff * Math.min(1, k);
+}

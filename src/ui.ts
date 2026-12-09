@@ -1,6 +1,7 @@
 import { SUNGLASSES_KIND, itemDef, itemKinds } from './items';
 import { QUESTION_RATE, speak, sfx, stopSpeaking, tone, wordLang, type SpokenLine } from './audio';
 import type { Question } from './questions';
+import { SEASON1_LEVELS, SEASON2_FIRST, SEASON2_OPEN } from './cities';
 
 const style = document.createElement('style');
 style.textContent = `
@@ -79,6 +80,12 @@ document.head.appendChild(style);
 type HudCounter = 'coins' | 'jewels' | 'correct';
 
 /** Top-left counters: coins · jewels · right answers (question-mark icon). */
+/** The currency's spoken name ("moedas"; "conchas" with the cave people — main.ts applyEraLook). */
+let coinWord = 'moedas';
+export function setCoinWord(w: string): void {
+  coinWord = w;
+}
+
 export class Hud {
   private readonly nums = {} as Record<HudCounter, HTMLSpanElement>;
   private readonly pills = {} as Record<HudCounter, HTMLDivElement>;
@@ -106,6 +113,20 @@ export class Hud {
       this.pills[key] = pill;
     }
     document.body.appendChild(bar);
+  }
+
+  /**
+   * Season 2: the age's currency (docs/season2.md "o contador muda de aspeto e de nome"): an emoji instead of the gold
+   * coin (null = back to the coin). The number is the same counter.
+   */
+  setCoinIcon(icon: string | null): void {
+    const c = this.pills.coins.querySelector('.hud-coin') as HTMLElement;
+    c.textContent = icon ?? '';
+    c.style.background = icon ? 'none' : '';
+    c.style.boxShadow = icon ? 'none' : '';
+    c.style.fontSize = icon ? '30px' : '';
+    c.style.lineHeight = icon ? '38px' : '';
+    c.style.textAlign = icon ? 'center' : '';
   }
 
   set(key: HudCounter, value: number): void {
@@ -178,7 +199,7 @@ export function askQuestion(q: Pick<Question, 'text' | 'answers'>, reward: numbe
       });
       if (ok) {
         sfx.right();
-        await Promise.all([speak([`Muito bem! Ganhaste ${reward} moedas!`]), wait(1800)]);
+        await Promise.all([speak([`Muito bem! Ganhaste ${reward} ${coinWord}!`]), wait(1800)]);
       } else {
         sfx.wrong();
         await Promise.all([speak(['Oh! Não é essa. Mais tarde voltas a tentar!']), wait(2200)]);
@@ -497,7 +518,8 @@ document.head.appendChild(endStyle);
  * "Parabéns! Chegaste ao fim!" and "Brevemente: Rainbow 2". There is no way back to the Moon:
  * one button, "Voltar ao início" (resolves → the caller opens the main page). Enter/Space also press it.
  */
-export function showGameEnd(portrait: string, characterId?: string): Promise<void> {
+/** Resolves 'home' ("Voltar ao início") or 'season2' (the time machine's vortex was played: on to the dinosaurs). */
+export function showGameEnd(portrait: string, characterId?: string): Promise<'home' | 'season2'> {
   const box = document.createElement('div');
   box.className = 'game-end';
   const colours = ['#ef4444', '#fb923c', '#facc15', '#22c55e', '#3b82f6', '#8b5cf6', '#ff5fa8', '#ffffff'];
@@ -522,34 +544,39 @@ export function showGameEnd(portrait: string, characterId?: string): Promise<voi
   [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.14, 0.32, 'triangle', 0.07));
   void speak(['Parabéns! Chegaste ao fim!', 'Brevemente: Rainbow 2!']);
 
-  // DEV ONLY (npm run dev on localhost): preview of the time-travel transition to the Season 2. `import.meta.env.DEV`
-  // is a build-time false in production, so this block and the timewarp chunk are dropped from the published game.
+  // Season 2 (not published yet — SEASON2_OPEN: the dev server on localhost, or `?debug`): the time machine's vortex,
+  // then on into the Season 2 level 1 (the dinosaur valley). The timewarp chunk is only loaded when pressed.
   let devBusy = false;
-  if (import.meta.env.DEV && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+  let goSeason2: () => void = () => {};
+  if (SEASON2_OPEN) {
     const dev = document.createElement('button');
-    dev.textContent = '🌀 Ver transição (dev)';
+    dev.textContent = '🌀 Season 2 (testes)';
     dev.style.cssText =
       'position:absolute;right:12px;bottom:12px;z-index:3;padding:6px 12px;font:700 13px/1 system-ui,sans-serif;' +
       'background:rgba(255,255,255,.55);color:#5b21b6;box-shadow:none;border-radius:999px';
     dev.addEventListener('click', () => {
       if (devBusy) return;
       devBusy = true;
+      stopSpeaking();
+      setFade(true); // white under the vortex, so the valley fades in from white afterwards
       void import('./timewarp')
         .then((m) => m.playTimewarp(characterId ?? 'princesa'))
+        .then(() => goSeason2())
         .finally(() => (devBusy = false));
     });
     box.appendChild(dev);
   }
 
   return new Promise((resolve) => {
-    const go = () => {
+    const go = (to: 'home' | 'season2' = 'home') => {
       window.removeEventListener('keydown', onKey, true);
       stopSpeaking();
       box.remove();
-      resolve();
+      resolve(to);
     };
+    goSeason2 = () => go('season2');
     const onKey = (e: KeyboardEvent) => {
-      if (devBusy) return; // the dev transition preview handles its own keys
+      if (devBusy) return; // the time-machine vortex handles its own keys
       // nothing reaches the game underneath; Enter/Space press the only button
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -557,7 +584,7 @@ export function showGameEnd(portrait: string, characterId?: string): Promise<voi
     };
     // small delay so a key held at the end doesn't skip the screen at once
     setTimeout(() => window.addEventListener('keydown', onKey, true), 1500);
-    btn.addEventListener('click', go);
+    btn.addEventListener('click', () => go());
   });
 }
 
@@ -763,26 +790,30 @@ export function openSettings(
     '<p class="settings-sub">Som da chuva</p><div class="settings-opts settings-rain"></div>' +
     (cities
       ? '<p class="settings-sub">Cidade (testes)</p><div class="settings-season">Season 1</div><div class="settings-cities"></div>' +
-        '<div class="settings-season">Season 2 · em breve</div><div class="settings-cities settings-s2"></div>'
+        '<div class="settings-season">Season 2</div><div class="settings-cities settings-s2"></div>'
       : '') +
     '<button class="settings-close">OK</button></div>';
   if (cities) {
     const grid = ov.querySelector('.settings-cities')!;
-    const buttons = cities.names.map((name, i) => {
+    const buttons: HTMLButtonElement[] = [];
+    const levelButton = (parent: Element, label: string, level: number) => {
       const b = document.createElement('button');
-      b.textContent = `${i + 1}. ${name}`;
-      if (cities.get() === i) b.classList.add('on');
+      b.textContent = label;
+      if (cities.get() === level) b.classList.add('on');
       b.addEventListener('click', () => {
-        cities.set(i);
+        cities.set(level);
         buttons.forEach((x) => x.classList.remove('on'));
         b.classList.add('on');
       });
-      grid.appendChild(b);
-      return b;
-    });
-    // Season 2 (docs/season2.md): not built yet — listed, greyed out
+      parent.appendChild(b);
+      buttons.push(b);
+    };
+    cities.names.slice(0, SEASON1_LEVELS).forEach((name, i) => levelButton(grid, `${i + 1}. ${name}`, i));
+    // Season 2 (docs/season2.md): the levels already in CITIES can be played; the others are listed, greyed out
     const s2 = ov.querySelector('.settings-s2')!;
+    const built = cities.names.length - SEASON2_FIRST;
     SEASON2_LEVELS.forEach((name, i) => {
+      if (i < built) return levelButton(s2, `${i + 1}. ${name}`, SEASON2_FIRST + i);
       const b = document.createElement('button');
       b.textContent = `${i + 1}. ${name}`;
       b.disabled = true;
