@@ -25,6 +25,8 @@ import { DINO_ARTEFACTS, DinoPlay, type MachineHooks } from './dinoplay';
 import { DinoGuide } from './dinoguide';
 import { createCaveWorld, type CaveWorld } from './caves';
 import { CAVE_ARTEFACTS, CavePlay, NARA } from './caveplay';
+import { createMesoWorld, type MesoWorld } from './meso';
+import { KIRI, MESO_ARTEFACTS, MesoPlay } from './mesoplay';
 import { setCoinStyle } from './collectibles';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
@@ -132,6 +134,7 @@ if (DEBUG) {
   window.addEventListener('rainbow-era', (e) => {
     if (city.kind === 'dino') eraQa('dino', [...DINO_ARTEFACTS])(e);
     else if (city.kind === 'caves') eraQa('caves', [...CAVE_ARTEFACTS])(e);
+    else if (city.kind === 'meso') eraQa('meso', [...MESO_ARTEFACTS])(e);
   });
   // QA: drop a comet on her now (Moon only)
   window.addEventListener('rainbow-comet', () => moonPlay?.comets.dropNow());
@@ -214,6 +217,7 @@ function buildWorld(): World {
   if (city.kind === 'moon') return createMoonWorld(scene, city);
   if (city.kind === 'dino') return createDinoWorld(scene, city);
   if (city.kind === 'caves') return createCaveWorld(scene, city);
+  if (city.kind === 'meso') return createMesoWorld(scene, city);
   return createWorld(scene, city);
 }
 /** Levels with no airport, no city and no traffic: the Moon and the Season 2 ages. */
@@ -268,7 +272,7 @@ let paintWall: PaintWall | null = null; // mural wall with paint buckets — eve
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
 /** Season 2 level 1 — the dinosaur valley: nest, eggs, fossils, footprints, triceratops ride… (dinoplay.ts). */
-let eraPlay: DinoPlay | CavePlay | null = null;
+let eraPlay: DinoPlay | CavePlay | MesoPlay | null = null;
 /** Progress 0..1 through her current Moon hop (−1 = feet on the ground) and the camera's smoothed height. */
 let hopU = -1;
 let camHopY: number | null = null;
@@ -577,7 +581,7 @@ function applyEraLook(): void {
   hud.setCoinIcon(null);
   setCoinStyle('coin');
   setCoinWord('moedas');
-  player.setEra(caves ? 'era-peles' : null);
+  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : null);
 }
 
 /** What the ages' time machine (eramachine.ts) needs from the game. */
@@ -658,13 +662,17 @@ function spawnActors(): void {
     // the age's guide (Pipo the baby dinosaur / Nara the cave girl) asks the questions; the age's "bichos maus":
     // velociraptors (they run off when she stands still) or wolves (afraid of the lit fire)
     const caves = city.kind === 'caves';
-    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : undefined);
+    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : undefined);
     npcs = guide as unknown as Npcs;
     if (eraPlay instanceof DinoPlay) eraPlay.guidePos = guide.pipo.group.position;
     monsters = new Monsters(
       scene,
       world.obstacles,
-      caves ? { look: 'wolf', fear: (x, z) => eraPlay instanceof CavePlay && eraPlay.fireNear(x, z) } : { look: 'raptor' },
+      caves
+        ? { look: 'wolf', fear: (x, z) => eraPlay instanceof CavePlay && eraPlay.fireNear(x, z) }
+        : city.kind === 'meso'
+          ? { look: 'thief' } // market thieves (Mesopotâmia)
+          : { look: 'raptor' },
     );
     monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
     wanderCat = { update() {}, debug: () => ({}) } as unknown as WanderCat;
@@ -830,6 +838,14 @@ function addCityExtras(): Car {
     services?.dispose();
     services = null;
     eraPlay = new CavePlay(scene, world as CaveWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+  // Season 2 level 3: Mesopotâmia — ziggurat, market, potter, scribes, canal (mesoplay.ts)
+  if (city.kind === 'meso') {
+    services?.dispose();
+    services = null;
+    eraPlay = new MesoPlay(scene, world as MesoWorld, gameCtx, eraHooks());
     world.interactables.push(...eraPlay.things);
     return quietExtras();
   }

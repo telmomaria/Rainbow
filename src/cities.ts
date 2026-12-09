@@ -16,8 +16,9 @@ export interface City {
    * 'moon' is the last level (craters, coins, comets and the place for the diamonds).
    * 'dino' = Season 2, level 1 (docs/season2.md): the dinosaur valley — no city, no airport (dino.ts + dinoplay.ts).
    * 'caves' = Season 2, level 2: the cave people (caves.ts + caveplay.ts).
+   * 'meso' = Season 2, level 3: Mesopotâmia (meso.ts + mesoplay.ts).
    */
-  kind?: 'usa' | 'moon' | 'dino' | 'caves';
+  kind?: 'usa' | 'moon' | 'dino' | 'caves' | 'meso';
   /** How the narrator names it as a destination ("…para os Estados Unidos"). Default: the name. */
   dest?: string;
 }
@@ -50,10 +51,11 @@ export const CITIES: City[] = [
   // ---- Season 2 (docs/season2.md) — reached only through the time machine at the end of the Season 1 ----
   { name: 'Dinossauros', dest: 'o tempo dos dinossauros', kind: 'dino', arrival: 'Estamos no tempo dos dinossauros!', seed: 71, sky: 0xffcf96, ground: 0x5ca83c, road: 0xc9b48a, buildings: [0x8a6a44] },
   { name: 'Cavernas', dest: 'o tempo dos homens das cavernas', kind: 'caves', arrival: 'Estamos no tempo dos homens das cavernas!', seed: 73, sky: 0xc9dcef, ground: 0x7c9a6a, road: 0xa89a86, buildings: [0x8d8174] },
+  { name: 'Mesopotâmia', dest: 'a Mesopotâmia', kind: 'meso', arrival: 'Estamos na Mesopotâmia!', seed: 79, sky: 0xf3dcb0, ground: 0xc9a46b, road: 0xb59a72, buildings: [0xd9b98a] },
 ];
 
 /** Season 2 ages (no city, no airport): each has its own world, time machine, guide and creatures. */
-export const isEraLevel = (c: City): boolean => c.kind === 'dino' || c.kind === 'caves';
+export const isEraLevel = (c: City): boolean => c.kind === 'dino' || c.kind === 'caves' || c.kind === 'meso';
 
 /** Levels of the Season 1 (Porto … Lua); the Season 2 levels follow them in CITIES. */
 export const SEASON1_LEVELS = 16;

@@ -1,6 +1,6 @@
 # Rainbow 2 — Season 2: a viagem pela história
 
-> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08). Níveis 1 e 2 construídos a 2026-12-08 (só em testes, ver abaixo); níveis 3–21 por desenvolver.**
+> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08). Níveis 1 e 2 construídos a 2026-12-08 e nível 3 a 2026-12-09 (só em testes, ver abaixo); níveis 4–21 por desenvolver.**
 > Ligado a: [ROADMAP.md](../ROADMAP.md) (secção "Rainbow 2 e 3"), [CLAUDE.md](../CLAUDE.md) (regras do jogo),
 > [matriz-cidades.md](matriz-cidades.md) (o que a Season 1 já tem).
 
@@ -102,7 +102,7 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 - **Bagas** em 7 arbustos (voltam a crescer em 60 s) → cesto da mãe = +2 moedas cada mão-cheia. **Colar** de conchas e dentes no tapete da mãe = 3 moedas (fica nela, gravado).
 - **Tambor** (tocar / Enter): bum-bum e as crianças dançam. **Rio**: nas pedras salta um peixe de vez em quando; tocar / Enter com ele no ar = apanhado (🐟). O caçador faz uma lança, a mãe raspa uma pele, duas crianças correm à volta das cabanas.
 - **Lobos** (bichos maus): uivam, perseguem; **têm medo do fogo aceso** (não se aproximam da fogueira e fogem dela quando está ao pé do lume).
-- Máquina com 100 moedas + 3 tesouros: "a próxima época ainda está a ser preparada" (o nível 3 não existe).
+- Máquina com 100 moedas + 3 tesouros: salta para a Mesopotâmia (nível 3, desde 2026-12-09).
 - **Confirmado pelo Telmo (2026-12-09):** os tesouros da época anterior ficam na máquina · bagas valem 2 cada mão-cheia · tesouros = pedra lascada, agulha de osso, dente de mamute.
 - **Falas das épocas** numa fila (`tell`) que espera que ninguém esteja a falar nem haja pergunta; se a voz parecer presa, uma fala a cada 9 s no máximo (nunca se perdem).
 - QA (`?debug`): `rainbow-level` 17, `rainbow-era` {arts|reset} (a época onde ela está); `bear` no debug. Scripts: `C:/tmp/rqa/s2fix-cave.mjs`, `s2fix-cave2.mjs`.
@@ -118,6 +118,22 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 | **Bichos maus** | **Ladrões do mercado**. |
 | **Ganha** | Ajudar o oleiro (2) · escrever o nome no barro (2). |
 | **Gasta** | Tâmaras e pão (1–2) · volta de carroça (2). |
+| **Artefactos** | Roda · jogo real de Ur · tábua de barro com escrita (2026-12-09). |
+
+**Construído (2026-12-09, por validar pelo Telmo).** Nível 19 do jogo (`CITIES[18]`, `kind: 'meso'`): `src/meso.ts` (mundo) e `src/mesoplay.ts` (o que se faz). Chega-se pela máquina do tempo das Cavernas ou pelas Definições → Season 2 → 3.
+- Mundo: cidade de tijolo de barro (casas de telhado plano, escadas para o telhado, jarros), palmeiras de tâmaras, o **Eufrates** ao longo de um lado com barcos de juncos a passar, dunas ao longe com uma caravana de burros. Céu quente, sempre de dia.
+- Chegada: "Estamos na Mesopotâmia!" + "Há cerca de cinco mil anos! Aqui, entre dois rios, nasceram as primeiras cidades." + objetivo (100 moedas + roda, tábua de barro com escrita, jogo real de Ur). Contador 🛞 🧱 🎲.
+- Guia **Kiri** (menina suméria, vestido em camadas, fita dourada): segue-a, dá pistas, faz as perguntas (13, `city: 'Mesopotâmia'`).
+- **Tesouros** (2 à vista + 1 difícil): **roda** no banco do carpinteiro (oficina) · **jogo real de Ur** no cimo do **zigurate** (3 patamares com contrafortes, santuário branco com faixa azul; sobe-se a escadaria com `towerClimb`: tocar nas escadas / Enter ao pé) · **tábua de barro**: um ladrão fugiu com a tábua do escriba e anda com ela no ar, a brilhar, pelo mercado; quando ela chega perto foge aos ziguezagues (6,1 m/s, quase tão rápido como ela) e ao fim de ~12 s de perseguição cansa-se (3,9 m/s); tocar-lhe = "Desculpa! Toma lá a tábua!" e vai-se embora.
+- **Oleiro:** tocar na roda do oleiro = ela faz um pote (o barro sobe a girar) → prateleira, +2 cada; a prateleira enche (6) e esvazia-se sozinha (alguém compra um a cada ~35 s).
+- **Escola dos escribas:** pátio com alunos a escrever; tocar na tábua de barro mole da mesa = escreve em cuneiforme (os sinais aparecem um a um), +2 da 1.ª vez. O escriba conta que o ladrão levou a tábua dele.
+- **Oficina da roda:** tocar no tronco = rola ("Assim nasceu a ideia da roda"). **Carroça** com rodas inteiras de madeira puxada por um burro, numa pista redonda: tocar / Enter = uma volta (2 moedas; sem moedas o burro abana a cabeça).
+- **Mercado:** 4 bancas com toldos às riscas — tâmaras (1) e pão (2) para comer, jarros, tecidos; burro com carga (tocar = zurra).
+- **Canal e comporta:** os campos estão secos; tocar na roda da comporta = a comporta sobe, a água corre pelo canal e o trigo cresce verde; o agricultor dá +3 (uma vez).
+- Pastor com 7 ovelhas (tocar = "mééé", com a lã fazia-se a roupa).
+- **Roupa dela:** vestido de lã em camadas com xaile num ombro (borda vermelha) e faixa (`era-sumeria`). As pessoas: homens de saia em camadas e xaile, barbas pretas; mulheres de vestido comprido em camadas e fita; o escriba rapado.
+- **Bichos maus:** ladrões do mercado (`Monsters` `look: 'thief'`: túnica às riscas, lenço vermelho, saco às costas, sorriso malandro; falam como os monstros: "Dá-me uma moeda!").
+- QA (`?debug`): `rainbow-level` 18, `rainbow-era` {arts|reset}; estado em `dino` no debug (`thief`, `water`, `shelf`, `riding`). Scripts: `C:/tmp/rqa/s2-meso1.mjs` … `s2-meso5.mjs`.
 
 ### 4 — Antigo Egito (África, há cerca de 4500 anos)
 | | |

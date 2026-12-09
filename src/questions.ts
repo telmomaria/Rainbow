@@ -300,6 +300,20 @@ export const QUESTIONS: Question[] = [
   { id: 'c-cav-11', city: 'Cavernas', subject: 'matematica', text: 'Na gruta dormem quatro pessoas. Chegam mais duas. Quantas são?', answers: ['6', '5', '8'] },
   { id: 'c-cav-12', city: 'Cavernas', subject: 'matematica', text: 'A mãe apanhou dez bagas e comeu duas. Quantas ficaram?', answers: ['8', '12', '7'] },
   { id: 'c-cav-13', city: 'Cavernas', subject: 'portugues', text: 'O fogo é quente e a neve é…', answers: ['Fria', 'Quente', 'Doce'] },
+  // Season 2, nível 3 — Mesopotâmia (2026-12-09): só a Kiri, a menina suméria, as faz (src/mesoplay.ts KIRI)
+  { id: 'c-mes-1', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'Que invenção muito importante nasceu na Mesopotâmia?', answers: ['A roda', 'O telemóvel', 'O avião'] },
+  { id: 'c-mes-2', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'Em que escreviam os escribas da Mesopotâmia?', answers: ['Em tábuas de barro', 'Em computadores', 'Em folhas de plástico'] },
+  { id: 'c-mes-3', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'A Mesopotâmia ficava entre dois rios. Quais?', answers: ['O Tigre e o Eufrates', 'O Tejo e o Douro', 'O Nilo e o Amazonas'] },
+  { id: 'c-mes-4', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'Como se chama o templo em degraus da Mesopotâmia?', answers: ['Zigurate', 'Castelo', 'Farol'] },
+  { id: 'c-mes-5', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'De que eram feitas as casas da Mesopotâmia?', answers: ['De tijolos de barro', 'De vidro', 'De gelo'] },
+  { id: 'c-mes-6', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'Para que servia o canal com a comporta?', answers: ['Para regar os campos', 'Para fazer neve', 'Para lavar carros'] },
+  { id: 'c-mes-7', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'Que fruto doce dão as palmeiras da Mesopotâmia?', answers: ['Tâmaras', 'Maçãs', 'Cerejas'] },
+  { id: 'c-mes-8', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'Em Ur encontrou-se um dos jogos mais antigos do mundo. Que jogo é?', answers: ['Um jogo de tabuleiro', 'Um jogo de vídeo', 'Um jogo de futebol'] },
+  { id: 'c-mes-9', city: 'Mesopotâmia', subject: 'estudo-do-meio', text: 'Que animal puxava as carroças e levava as cargas?', answers: ['O burro', 'O pinguim', 'O golfinho'] },
+  { id: 'c-mes-10', city: 'Mesopotâmia', subject: 'matematica', text: 'O oleiro fez três potes de manhã e quatro à tarde. Quantos potes fez?', answers: ['7', '6', '8'] },
+  { id: 'c-mes-11', city: 'Mesopotâmia', subject: 'matematica', text: 'Uma carroça tem duas rodas. Quantas rodas têm três carroças?', answers: ['6', '5', '3'] },
+  { id: 'c-mes-12', city: 'Mesopotâmia', subject: 'matematica', text: 'O pastor tinha dez ovelhas. Três foram beber ao rio. Quantas ficaram com ele?', answers: ['7', '6', '13'] },
+  { id: 'c-mes-13', city: 'Mesopotâmia', subject: 'portugues', text: 'O canal estava vazio. Depois a água chegou e ficou…', answers: ['Cheio', 'Vazio', 'Seco'] },
 ];
 
 /** Easy English questions (1.º ano) for the London police officer — spoken with the English voice. */

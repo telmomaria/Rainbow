@@ -880,7 +880,9 @@ export type ShopOutfitId =
   | 'srv-arcoiris'
   | 'srv-noite'
   /** Season 2 clothes of an age (not sold): furs in the age of the cave people (Character.setEra). */
-  | 'era-peles';
+  | 'era-peles'
+  /** Mesopotâmia: a long wool dress in tiers, a shawl over one shoulder, a headband. */
+  | 'era-sumeria';
 
 const SHOP_OUTFITS: Record<
   ShopOutfitId,
@@ -997,6 +999,29 @@ const SHOP_OUTFITS: Record<
         const a = (i / 5) * Math.PI * 2 + 0.4;
         b.kit.put(b.body, b.kit.sph(0.06, 5, 3), i % 2 ? light : dark, [Math.sin(a) * 0.33, 0.5 + (i % 3) * 0.12, Math.cos(a) * 0.33]);
       }
+    },
+  },
+  'era-sumeria': {
+    top: 0xefe0bf,
+    sleeve: 0xefe0bf,
+    legs: 0xefe0bf,
+    shoes: 0x8a6a44,
+    hips: 0xefe0bf,
+    shortSleeve: true,
+    decorate(b) {
+      // Sumerian look (statues of Ur and Mari, ~2500 BC): a long wool dress in stacked tiers, a shawl with a red border
+      // over the left shoulder, a red sash; no fringes
+      const wool = 0xefe0bf;
+      const tier = 0xdccaa2;
+      for (let i = 0; i < 4; i++) {
+        const y = 0.78 - i * 0.2;
+        const r0 = 0.24 + i * 0.06;
+        b.kit.put(b.body, b.kit.cyl(r0, r0 + 0.07, 0.21, 16), i % 2 ? tier : wool, [0, y, 0]);
+        b.kit.put(b.body, b.kit.cyl(r0 + 0.075, r0 + 0.075, 0.03, 16), 0xc9b48a, [0, y - 0.1, 0]);
+      }
+      b.kit.put(b.body, b.kit.box(0.16, 0.56, 0.46), wool, [0.08, 1.18, 0], [0, 0, 0.5]); // the shawl over the left shoulder
+      b.kit.put(b.body, b.kit.box(0.17, 0.05, 0.47), 0xb03a2e, [0.2, 0.96, 0], [0, 0, 0.5]); // its red border
+      b.kit.put(b.body, b.kit.cyl(0.255, 0.255, 0.06, 14), 0xb03a2e, [0, 0.92, 0]); // sash
     },
   },
   'srv-noite': {
