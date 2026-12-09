@@ -891,6 +891,8 @@ const SHOP_OUTFITS: Record<
     shoes: number;
     hips: number;
     shortSleeve?: boolean;
+    /** Bare legs (her own skin), e.g. the cave people's tunic. */
+    bareLegs?: boolean;
     decorate: (b: Biped) => void;
   }
 > = {
@@ -969,23 +971,32 @@ const SHOP_OUTFITS: Record<
     },
   },
   'era-peles': {
-    top: 0x9c6b3f,
-    sleeve: 0x9c6b3f,
-    legs: 0x7a5230,
+    top: 0x8b5a2b,
+    sleeve: 0x8b5a2b,
+    legs: 0x8b5a2b,
     shoes: 0x5c3a22,
-    hips: 0x7a5230,
+    hips: 0x8b5a2b,
     shortSleeve: true,
+    bareLegs: true,
     decorate(b) {
-      // a fur tunic with darker spots, tied with a cord, and fur boots
-      b.kit.put(b.body, b.kit.cyl(0.25, 0.4, 0.7, 12), 0x9c6b3f, [0, 0.62, 0]);
-      b.kit.put(b.body, b.kit.cyl(0.245, 0.245, 0.05, 12), 0x5c3a22, [0, 0.9, 0]);
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        const y = 0.45 + (i % 3) * 0.32;
-        const r = y < 0.9 ? 0.36 - (y - 0.45) * 0.2 : 0.25;
-        b.kit.put(b.body, b.kit.sph(0.05, 6, 4), 0x6b4423, [Math.sin(a) * r, y, Math.cos(a) * r]);
+      // Telmo 2026-12-09: "menos índios, mais homens das cavernas" — a rough fur tunic to the knees with a ragged hem,
+      // a fur strap over one shoulder (the other one bare), a rope belt and shaggy tufts; no spots, no neat collar
+      const fur = 0x8b5a2b;
+      const dark = 0x6b4423;
+      const light = 0xa8774a;
+      b.kit.put(b.body, b.kit.cyl(0.24, 0.4, 0.62), fur, [0, 0.66, 0]);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + (i % 3) * 0.12;
+        const h = 0.1 + (i % 3) * 0.05;
+        b.kit.put(b.body, b.kit.cone(0.07, h, 4), i % 3 ? fur : dark, [Math.sin(a) * 0.36, 0.35 - h / 2 + 0.02, Math.cos(a) * 0.36], [Math.PI, 0, 0]);
       }
-      b.kit.put(b.body, b.kit.cyl(0.2, 0.26, 0.1, 12), 0xc49a6c, [0, 1.36, 0]); // fur collar
+      b.kit.put(b.body, b.kit.sph(0.12, 8, 6), b.skin, [0.17, 1.3, 0]); // the bare shoulder
+      b.kit.put(b.body, b.kit.box(0.14, 0.5, 0.44), fur, [-0.08, 1.2, 0], [0, 0, -0.5]); // the strap
+      b.kit.put(b.body, b.kit.cyl(0.255, 0.255, 0.05, 12), 0x5c4630, [0, 0.92, 0]); // rope belt
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.4;
+        b.kit.put(b.body, b.kit.sph(0.06, 5, 3), i % 2 ? light : dark, [Math.sin(a) * 0.33, 0.5 + (i % 3) * 0.12, Math.cos(a) * 0.33]);
+      }
     },
   },
   'srv-noite': {
@@ -1067,7 +1078,7 @@ export function buildShopOutfit(id: string, outfit: ShopOutfitId): CharacterMode
     skin: orig.skin,
     top: look.top,
     sleeve: look.sleeve,
-    legs: look.legs,
+    legs: look.bareLegs ? orig.skin : look.legs,
     shoes: look.shoes,
     hips: look.hips,
     shortSleeve: look.shortSleeve,

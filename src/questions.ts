@@ -287,7 +287,7 @@ export const QUESTIONS: Question[] = [
   { id: 'c-dino-13', city: 'Dinossauros', subject: 'matematica', text: 'Um dinossauro comeu duas frutas de manhã e três à tarde. Quantas frutas comeu?', answers: ['5', '6', '1'] },
   { id: 'c-dino-14', city: 'Dinossauros', subject: 'portugues', text: 'O bebé dinossauro é pequeno. O braquiossauro adulto é…', answers: ['Enorme', 'Minúsculo', 'Baixinho'] },
   // Season 2, nível 2 — Cavernas (2026-12-08): só a Nara, a menina das cavernas, as faz (src/caveplay.ts NARA)
-  { id: 'c-cav-1', city: 'Cavernas', subject: 'estudo-do-meio', text: 'Onde viviam os homens das cavernas?', answers: ['Em grutas e tendas de peles', 'Em prédios altos', 'Em barcos'] },
+  { id: 'c-cav-1', city: 'Cavernas', subject: 'estudo-do-meio', text: 'Onde viviam os homens das cavernas?', answers: ['Em grutas, com fogo à porta', 'Em prédios altos', 'Em barcos'] },
   { id: 'c-cav-2', city: 'Cavernas', subject: 'estudo-do-meio', text: 'Como faziam fogo os homens das cavernas?', answers: ['A bater pedras', 'Com fósforos', 'Com um isqueiro'] },
   { id: 'c-cav-3', city: 'Cavernas', subject: 'estudo-do-meio', text: 'Que animal grande e peludo tinha presas compridas?', answers: ['Mamute', 'Girafa', 'Golfinho'] },
   { id: 'c-cav-4', city: 'Cavernas', subject: 'estudo-do-meio', text: 'Com que pintavam as paredes das grutas?', answers: ['Com terra e carvão', 'Com canetas', 'Com lápis de cor'] },
@@ -297,7 +297,7 @@ export const QUESTIONS: Question[] = [
   { id: 'c-cav-8', city: 'Cavernas', subject: 'estudo-do-meio', text: 'Que animal tem chifres grandes e vive no frio?', answers: ['Rena', 'Gato', 'Galinha'] },
   { id: 'c-cav-9', city: 'Cavernas', subject: 'estudo-do-meio', text: 'Em Portugal há desenhos de animais nas rochas, com milhares de anos. Onde?', answers: ['No Vale do Côa', 'No meio do mar', 'Na Lua'] },
   { id: 'c-cav-10', city: 'Cavernas', subject: 'matematica', text: 'O caçador tem duas lanças e faz mais três. Quantas lanças tem?', answers: ['5', '4', '6'] },
-  { id: 'c-cav-11', city: 'Cavernas', subject: 'matematica', text: 'Na tenda dormem quatro pessoas. Chegam mais duas. Quantas são?', answers: ['6', '5', '8'] },
+  { id: 'c-cav-11', city: 'Cavernas', subject: 'matematica', text: 'Na gruta dormem quatro pessoas. Chegam mais duas. Quantas são?', answers: ['6', '5', '8'] },
   { id: 'c-cav-12', city: 'Cavernas', subject: 'matematica', text: 'A mãe apanhou dez bagas e comeu duas. Quantas ficaram?', answers: ['8', '12', '7'] },
   { id: 'c-cav-13', city: 'Cavernas', subject: 'portugues', text: 'O fogo é quente e a neve é…', answers: ['Fria', 'Quente', 'Doce'] },
 ];

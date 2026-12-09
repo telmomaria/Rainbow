@@ -21,10 +21,10 @@ import { LANDER, createMoonWorld, moonHeight, seedMoonLoot } from './moon';
 import { Astronauts, buildApolloSite } from './apollo';
 import { Comets, DizzyStars, HopDust, LanderFood, TimeMachine } from './moonplay';
 import { createDinoWorld, type DinoWorld } from './dino';
-import { DinoPlay, type MachineHooks } from './dinoplay';
+import { DINO_ARTEFACTS, DinoPlay, type MachineHooks } from './dinoplay';
 import { DinoGuide } from './dinoguide';
 import { createCaveWorld, type CaveWorld } from './caves';
-import { CavePlay, NARA } from './caveplay';
+import { CAVE_ARTEFACTS, CavePlay, NARA } from './caveplay';
 import { setCoinStyle } from './collectibles';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
@@ -128,10 +128,10 @@ if (DEBUG) {
     writeSave(save);
     if (city.kind === prefix) loadCity();
   };
-  window.addEventListener('rainbow-dino', eraQa('dino', ['amonite', 'pegada', 'ovo']));
+  window.addEventListener('rainbow-dino', eraQa('dino', [...DINO_ARTEFACTS]));
   window.addEventListener('rainbow-era', (e) => {
-    if (city.kind === 'dino') eraQa('dino', ['amonite', 'pegada', 'ovo'])(e);
-    else if (city.kind === 'caves') eraQa('caves', ['pedra', 'flauta', 'lamparina'])(e);
+    if (city.kind === 'dino') eraQa('dino', [...DINO_ARTEFACTS])(e);
+    else if (city.kind === 'caves') eraQa('caves', [...CAVE_ARTEFACTS])(e);
   });
   // QA: drop a comet on her now (Moon only)
   window.addEventListener('rainbow-comet', () => moonPlay?.comets.dropNow());
@@ -402,6 +402,7 @@ const gameCtx: GameCtx = {
     input.releaseAll();
     lastActivity = performance.now();
   },
+  stopWalking: () => clearTarget(),
   walkAnim(speed, faceX, faceZ) {
     scriptedWalk = speed;
     if (faceX !== undefined && faceZ !== undefined) {
@@ -2205,6 +2206,7 @@ function tick(time: number): void {
   spaceport?.update(dt);
   usaLandmarks?.update(dt);
   eraPlay?.update(dt, paused);
+  hud.setTreasures(eraPlay ? eraPlay.treasureList() : null);
   if (moonPlay) {
     moonPlay.machine.update(dt);
     moonPlay.food.update(dt);

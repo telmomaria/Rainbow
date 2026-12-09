@@ -17,6 +17,11 @@ style.textContent = `
     box-shadow: inset 0 0 0 4px #e0a800; }
   .hud-jewel { width: 30px; height: 30px; margin: 4px; transform: rotate(45deg); border-radius: 6px;
     background: linear-gradient(135deg, #ffd1e8, #ff3b7f 45%, #b0005a); box-shadow: inset 0 0 0 3px rgba(255,255,255,.5); }
+  .hud-treasures { gap: 6px; padding: 6px 14px; font-size: 30px; }
+  .hud-treasure { display: inline-block; transition: transform .3s, filter .3s, opacity .3s; filter: grayscale(1) brightness(.75); opacity: .4; }
+  .hud-treasure.have { filter: drop-shadow(0 0 6px #ffd43b); opacity: 1; transform: scale(1.1); }
+  .hud-treasure.new { animation: treasure-pop .8s ease-out; }
+  @keyframes treasure-pop { 0% { transform: scale(2.2); } 60% { transform: scale(.9); } 100% { transform: scale(1.1); } }
   .hud-question { width: 38px; height: 38px; border-radius: 50%; background: #7c6cff; color: #fff;
     display: grid; place-items: center; font: 900 28px/1 system-ui, sans-serif; }
   .quiz {
@@ -89,10 +94,14 @@ export function setCoinWord(w: string): void {
 export class Hud {
   private readonly nums = {} as Record<HudCounter, HTMLSpanElement>;
   private readonly pills = {} as Record<HudCounter, HTMLDivElement>;
+  private readonly bar: HTMLDivElement;
+  private treasures: HTMLDivElement | null = null;
+  private treasureKey = '';
 
   constructor(values: Record<HudCounter, number>) {
     const bar = document.createElement('div');
     bar.className = 'hud';
+    this.bar = bar;
     const icons: Record<HudCounter, () => HTMLElement> = {
       coins: () => el('div', 'hud-coin'),
       jewels: () => el('div', 'hud-jewel'),
@@ -127,6 +136,37 @@ export class Hud {
     c.style.fontSize = icon ? '30px' : '';
     c.style.lineHeight = icon ? '38px' : '';
     c.style.textAlign = icon ? 'center' : '';
+  }
+
+  /**
+   * Season 2: the age's three treasures next to the counters — grey until found, golden when she has it (Telmo
+   * 2026-12-09: "não se percebe que tesouros são"). null = hide (Season 1 levels).
+   */
+  setTreasures(list: { icon: string; have: boolean }[] | null): void {
+    const key = list ? list.map((t) => t.icon + (t.have ? 1 : 0)).join('') : '';
+    if (key === this.treasureKey) return;
+    const before = this.treasureKey;
+    this.treasureKey = key;
+    if (!list) {
+      this.treasures?.remove();
+      this.treasures = null;
+      return;
+    }
+    if (!this.treasures) {
+      this.treasures = el('div', 'hud-coins hud-treasures') as HTMLDivElement;
+      this.treasures.dataset.counter = 'treasures';
+      this.bar.appendChild(this.treasures);
+    }
+    const sameAge = before.replace(/[01]/g, '') === key.replace(/[01]/g, '');
+    const had = before.match(/[01]/g) ?? [];
+    this.treasures.replaceChildren(
+      ...list.map((t, i) => {
+        const span = el('span', 'hud-treasure' + (t.have ? ' have' : '')) as HTMLSpanElement;
+        span.textContent = t.icon;
+        if (t.have && sameAge && had[i] === '0') span.classList.add('new');
+        return span;
+      }),
+    );
   }
 
   set(key: HudCounter, value: number): void {

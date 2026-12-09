@@ -1,19 +1,28 @@
 ---
 name: feedback-rainbow-season2
-description: Season 2 — tesouros sempre à vista e simples, nada escondido atrás de tarefas; moedas normais (perguntar antes de outra moeda da época)
+description: Season 2 — 2 tesouros à vista + 1 difícil (macaquinho do chinês), objetivo dito e contador no ecrã; nada cobrado por apanhar coisas da natureza; visual pré-histórico sem clichés de nativos americanos; moedas normais
 metadata:
   type: feedback
 ---
 
-Nas épocas da Season 2, os 3 tesouros de cada época ficam **à vista, a brilhar, e apanham-se só de lá chegar**. As atividades
-(pescar, apanhar bagas, pintar, acender o fogo…) dão moedas e diversão, nunca são condição para um tesouro. A moeda das
-Cavernas passou a ser a **moeda normal**; o docs/season2.md ainda prevê moedas da época noutros níveis (denários, prata…) —
-perguntar ao Telmo antes de fazer outra, a tendência dele é simplificar.
+Em cada época da Season 2: **dois tesouros à vista**, a brilhar, apanham-se só de lá chegar, e **um tesouro difícil**
+(desde 2026-12-09: apanhar sem acordar um bicho a dormir — `src/sleeper.ts`, "macaquinho do chinês"). O objetivo
+(100 moedas + 3 tesouros, pelo nome) é dito à chegada e os 3 tesouros aparecem no canto (`Hud.setTreasures`).
+As outras atividades dão moedas e diversão, nunca são condição para um tesouro.
 
-**Why:** a 2026-12-08 o Telmo jogou as Cavernas e disse "apanhar os tesouros é complicado… apanhei o peixe e as bagas e a
-lamparina e nada aconteceu" e "as moedas podem ser as moedas normais". Antes, os tesouros só apareciam depois de tarefas
-(4 pinturas, ouvir o avô, acender o fogo) e as conchas confundiam.
+**Why:** a 2026-12-08 o Telmo disse "apanhar os tesouros é complicado", porque os tesouros estavam escondidos atrás de tarefas
+que não se percebiam. A 2026-12-09 jogou outra vez e disse: "não se percebe que tesouros são… só agora é que há o conceito
+de tesouros"; "não podemos cobrar uma moeda por pegar fruta"; "a roupa e tendas parecem índios, queria mais homens
+das cavernas"; e pediu "alguma tarefa que seja difícil, sem acordar o tiranossauro". Difícil é bom quando a regra se
+vê e se ouve (ressonar / olhos abertos); o que é mau é ficar escondido.
 
-**How to apply:** ao fazer um nível novo da Season 2 (molde em [[project-rainbow-stack]]), pôr os tesouros com `glints()` +
-interação de contacto criada no construtor (main.ts só lê `things` uma vez); o guia diz onde há um tesouro a brilhar; cada
-toque dá sempre resposta visível + som + fala na fila `tell`. Ver também [[feedback-rainbow-workflow]].
+**How to apply:**
+- Num nível novo, explicar logo o objetivo e mostrar o contador.
+- Coisas da natureza (fruta, bagas) são grátis e servem para alguma coisa visível (a fruta faz o tricerátopo deixá-la subir).
+- O guia que a segue não pode "roubar" itens que ela leva.
+- Roupas e casas da época: evitar clichés de outros povos (tipis, franjas, missangas, flores no cabelo). Casa do homem das cavernas = gruta na rocha com fogo à porta (o Telmo pediu-o: o nome do nível tem de se ver).
+- Tesouros: perguntar ou propor coisas reconhecíveis e verdadeiras da época. O Telmo trocou a flauta de osso e a lamparina,
+  que são reais mas pouco conhecidas, por dente de mamute e agulha de osso.
+- Moeda = moedas normais em todas as épocas (perguntar antes de inventar outra).
+
+Molde em [[project-rainbow-stack]]; ver também [[feedback-rainbow-workflow]].

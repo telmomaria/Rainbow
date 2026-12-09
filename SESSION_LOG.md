@@ -251,3 +251,5 @@
   (2) nos scripts de QA da S2 o guia abre perguntas que pausam tudo — responder sempre; (3) "manter espaço livre" tem de ser ao longo do
   caminho, não só nos pontos; (4) recompensas escondidas atrás de tarefas não se percebem aos 7–8 anos — tesouros visíveis.
 - `.tmp/`: só capturas antigas, nada a promover. LINEAGE/bootstrap: N/A (uma janela).
+- **Adenda (2026-12-09):** o Telmo pediu "faz commit e push" → `4d42566` (Season 2 + docs) + `4cbbce7` (CONTEXT). Vercel publicou
+  (bundle `index-D18du5bS.js` = build local). Season 2 continua fechada no site (`SEASON2_OPEN`: só com `?debug`).

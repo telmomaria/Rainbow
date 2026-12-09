@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { audioContext, tone } from './audio';
 import { feel } from './bus';
-import { ammonite, babyDino, egg, footprintMark, footprintStone, fruit, glints, mat, nest, ptero, rng, spinGlints, trike } from './dino-models';
-import { FALLS, FOSSILS, FRUIT_BUSH, GEYSER, LOST_EGGS, MACHINE, MEADOW, NEST, TRAIL, circleBoxes, type DinoWorld } from './dino';
+import { ammonite, babyDino, egg, footprintMark, footprintStone, fruit, glints, mat, nest, ptero, rex, rexTooth, rng, spinGlints, trike } from './dino-models';
+import { FALLS, FOSSILS, FRUIT_BUSH, GEYSER, LOST_EGGS, MACHINE, MEADOW, NEST, REX, REX_TOOTH, TRAIL, circleBoxes, type DinoWorld } from './dino';
 import { EraMachine, type EraMachineOpts } from './eramachine';
 import type { GameCtx } from './gamectx';
 import { registerItem } from './items';
 import type { SwingSeat } from './props';
+import { Sleeper } from './sleeper';
 import { addNoSpawnZone } from './spawn';
 import type { Interactable, Obstacle } from './world';
 
@@ -14,13 +15,15 @@ import type { Interactable, Obstacle } from './world';
  * What she does in the dinosaur valley (Season 2, level 1 — docs/season2.md). Everything is found by walking up to it
  * or tapping it; no UI in the world:
  *  - Nest: coming near, its eggs crack and baby dinosaurs pop out. Three eggs rolled away across the valley: touching
- *    one picks it up (bag 🐣); bringing it back to the nest = it hatches too, +3 coins. With all three back, a stone egg
- *    shows in the straw → artefact "ovo".
+ *    one picks it up (bag 🐣); bringing it back to the nest = it hatches too, +3 coins.
+ *  - A tyrannosaurus asleep in the west with a tooth by its nose → artefact "dente de tiranossauro" (sleeper.ts: she may
+ *    only walk while it snores; if she moves while it looks, it roars and pushes her away — Telmo 2026-12-09).
  *  - Fossil valley: four sandy mounds with a bone sticking out (touch = dig, +2 coins once each); the big rock in the
  *    middle splits open → artefact "fóssil de amonite".
  *  - Giant footprints from near her arrival to the waterfall: at the end, a slab with a footprint → artefact "pegada".
- *  - Triceratops: tap it (or Enter beside it) = 2 coins, she climbs on its back and it walks one lap of its meadow.
- *  - Fruit bush: tap = 1 coin, a fruit in her hand; walking up to a dinosaur with it = it eats it (hearts).
+ *  - Fruit bush: tap = a fruit in her hand (free — Telmo 2026-12-09: "não podemos cobrar uma moeda por pegar fruta").
+ *  - Triceratops: give it a fruit (walk up with it, or tap it) = it lets her climb on its back and walks one lap of its
+ *    meadow. Without a fruit it shakes its head ("Traz-lhe uma fruta!"). Other dinosaurs eat a fruit too (hearts).
  *  - Geyser (erupts by itself, when she comes near and when touched), waterfall pool (drink = energy), ferns that rustle
  *    as she walks through, a pterosaur that keeps her company overhead.
  *  - Time machine (where she arrived): touching it gives a snack (energy) and says what it still needs to jump to the
@@ -29,13 +32,19 @@ import type { Interactable, Obstacle } from './world';
  */
 
 /** The three artefacts of this age (flag `dino:art:<id>`, bag item `art-<id>`). */
-export const DINO_ARTEFACTS = ['amonite', 'pegada', 'ovo'] as const;
+export const DINO_ARTEFACTS = ['amonite', 'pegada', 'dente'] as const;
 type ArtId = (typeof DINO_ARTEFACTS)[number];
-const ART_NAME: Record<ArtId, string> = { amonite: 'o fóssil de amonite', pegada: 'a pegada de pedra', ovo: 'o ovo de pedra' };
+const ART_NAME: Record<ArtId, string> = { amonite: 'o fóssil de amonite', pegada: 'a pegada de pedra', dente: 'o dente de tiranossauro' };
+/** Top-left treasure counter (ui.ts Hud.setTreasures): grey until found. */
+const ART_ICON: Record<ArtId, string> = { amonite: '🐚', pegada: '🦶', dente: '🦷' };
+/** A short fact when it is found (the game is didactic). */
+const ART_FACT: Record<ArtId, string> = {
+  amonite: 'A amonite era um animal do mar com uma concha em caracol.',
+  pegada: 'Um dinossauro enorme pisou aqui!',
+  dente: 'O tiranossauro tinha dentes maiores do que uma banana!',
+};
 /** What main.ts gives the time machine (eramachine.ts). */
 export type MachineHooks = Pick<EraMachineOpts, 'energyFull' | 'hasNext' | 'setPlayerVisible' | 'onJump'>;
-const RIDE_COST = 2;
-const FRUIT_COST = 1;
 const EGG_REWARD = 3;
 const FOSSIL_REWARD = 2;
 const RIDE_SPEED = 2.4; // m/s round the meadow
@@ -44,6 +53,8 @@ registerItem('dino-ovo', { name: 'ovo perdido', icon: '🐣', build: () => egg(0
 registerItem('dino-fruta', { name: 'fruta', icon: '🍒', build: fruit, edible: false });
 registerItem('art-amonite', { name: 'fóssil de amonite', icon: '🐚', build: () => ammonite(0.45), edible: false });
 registerItem('art-pegada', { name: 'pegada de pedra', icon: '🦶', build: () => footprintStone(0.4), edible: false });
+registerItem('art-dente', { name: 'dente de tiranossauro', icon: '🦷', build: () => rexTooth(1.4), edible: false });
+// (2026-12-09: the stone egg is no longer a treasure; kept registered so an old bag still shows it)
 registerItem('art-ovo', { name: 'ovo de pedra', icon: '🥚', build: () => egg(0xb8a58a, 0x8a7a62, 0.7), edible: false });
 
 /** Soft round sprite (dust, hearts' glow, geyser water). */
@@ -159,8 +170,6 @@ export class DinoPlay {
   // nest
   private readonly nestEggs: THREE.Group[] = [];
   private readonly babies: Baby[] = [];
-  private stoneEgg: THREE.Group | null = null;
-  private eggGlint: THREE.Group | null = null;
   private rockGlint: THREE.Group | null = null;
   private hatching = 0;
   // lost eggs
@@ -177,6 +186,14 @@ export class DinoPlay {
   private readonly babyTri = trike();
   private readonly triBox: Obstacle = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, height: 2.6 };
   private triAngle = 0;
+  /** She gave it a fruit: it lets her ride once. */
+  private triFed = false;
+  // the sleeping tyrannosaurus and its tooth
+  private readonly rexRig = rex();
+  private readonly sleeper: Sleeper;
+  private tooth: THREE.Group | null = null;
+  private toothGlint: THREE.Group | null = null;
+  private rexWakeTalk = 0;
   private shake = 0;
   readonly ride = new TrikeRide(this);
   // fruit bush
@@ -216,6 +233,9 @@ export class DinoPlay {
     this.buildBush(obstacles);
     this.buildGeyser(obstacles);
     this.buildFalls();
+    this.sleeper = this.buildRex(obstacles);
+    // old saves (before 2026-12-09): the stone egg was a treasure
+    if (ctx.bagCount('art-ovo') > 0) ctx.useUp('art-ovo', ctx.bagCount('art-ovo'));
     this.machine = new EraMachine(scene, obstacles, ctx, {
       at: MACHINE,
       prefix: 'dino',
@@ -310,7 +330,8 @@ export class DinoPlay {
         const left = DINO_ARTEFACTS.length - n;
         this.tell([
           `Encontraste um tesouro: ${ART_NAME[a]}!`,
-          left > 0 ? `Já tens ${n === 1 ? 'um' : 'dois'}. Falta${left > 1 ? 'm' : ''} ${left === 1 ? 'um' : 'dois'}!` : 'Já tens os três tesouros!',
+          ART_FACT[a],
+          left > 0 ? `Já tens ${n === 1 ? 'um' : 'dois'}. Falta${left > 1 ? 'm' : ''} ${left === 1 ? 'um' : 'dois'}!` : 'Já tens os três tesouros! Vamos à máquina do tempo!',
         ]);
       },
     });
@@ -339,7 +360,6 @@ export class DinoPlay {
     LOST_EGGS.forEach((_, i) => {
       if (this.flag(`dino:egg:${i}`) === 2) this.addBaby(3 + i);
     });
-    if (!this.hasArt('ovo')) this.showStoneEgg(); // a treasure in plain sight (Telmo 2026-12-08)
     this.things.push({
       object: n,
       position: new THREE.Vector3(NEST.x, 0, NEST.z),
@@ -365,14 +385,6 @@ export class DinoPlay {
     this.addBaby(i);
     chirpSfx(2000 + i * 150);
   }
-  private showStoneEgg(): void {
-    const s = egg(0xb8a58a, 0x8a7a62, 1.1);
-    s.position.set(NEST.x, 0.12, NEST.z);
-    this.eggGlint = glints(0.5, 0.55);
-    s.add(this.eggGlint);
-    this.root.add(s);
-    this.stoneEgg = s;
-  }
   private atNest(): void {
     // eggs she carries (bag 🐣) go back into the nest and hatch
     const carrying = LOST_EGGS.map((_, i) => i).filter((i) => this.flag(`dino:egg:${i}`) === 1);
@@ -391,12 +403,6 @@ export class DinoPlay {
       const left = LOST_EGGS.length - this.delivered();
       if (left > 0) this.tell([carrying.length > 1 ? 'Os ovos voltaram para o ninho!' : 'O ovo voltou para o ninho!', `Falta${left > 1 ? 'm' : ''} ${left === 1 ? 'um ovo' : `${left} ovos`}.`]);
       else this.tell(['Todos os ovos voltaram para o ninho! Obrigado!']);
-    }
-    if (this.stoneEgg && !this.hasArt('ovo')) {
-      this.eggGlint?.removeFromParent();
-      const s = this.stoneEgg;
-      this.stoneEgg = null;
-      this.award('ovo', s);
     }
   }
   private buildLostEggs(): void {
@@ -585,13 +591,14 @@ export class DinoPlay {
       seat: this.ride,
       interact: () => {
         if (this.ride.active) return false;
-        if (this.ctx.coins() < RIDE_COST) {
+        if (!this.triFed && this.ctx.carried() === 'dino-fruta') this.feedTrike();
+        if (!this.triFed) {
           this.shake = 1;
           tone(160, 0, 0.25, 'sawtooth', 0.05);
-          this.tell([`Uma volta de tricerátopo custa ${RIDE_COST} moedas.`]);
+          this.tell(['O tricerátopo tem fome.', 'Traz-lhe uma fruta do arbusto e ele deixa-te subir!']);
           return false;
         }
-        this.ctx.addCoins(-RIDE_COST);
+        this.triFed = false;
         feel('play');
         return true;
       },
@@ -654,19 +661,14 @@ export class DinoPlay {
       requiresClick: true,
       interact: () => {
         this.bushShake = 1;
-        if (this.ctx.coins() < FRUIT_COST) {
-          tone(200, 0, 0.2, 'triangle', 0.04);
-          this.tell(['Uma fruta custa uma moeda.']);
-          return false;
-        }
-        this.ctx.addCoins(-FRUIT_COST);
+        if (this.ctx.carried() === 'dino-fruta') return false; // one at a time
         this.ctx.give('dino-fruta');
         tone(880, 0, 0.08, 'triangle', 0.05);
         if (!this.flag('dino:fruit')) {
           this.ctx.setFlag('dino:fruit', 1);
-          this.tell(['Uma fruta!', 'Leva-a a um dinossauro.']);
+          this.tell(['Uma fruta!', 'Leva-a ao tricerátopo. Ele deixa-te subir para as costas dele!']);
         }
-        return true;
+        return false; // nothing paid, no seat
       },
     });
   }
@@ -682,17 +684,31 @@ export class DinoPlay {
       ...this.world.brachios.map((b) => ({ at: b.root.position, r: 5.5, name: 'O braquiossauro', head: () => b.head.getWorldPosition(head), key: 'brachio' })),
       ...this.babies.map((b) => ({ at: b.root.position, r: 1.8, name: 'O bebé dinossauro', head: () => b.head.getWorldPosition(head), key: 'baby' })),
     ];
-    if (this.guidePos) cands.push({ at: this.guidePos, r: 2.4, name: 'O Pipo', head: () => this.guidePos!.clone().setY(1.3), key: 'pipo' });
+    // (not Pipo: he follows her everywhere and ate every fruit before it reached the triceratops — 2026-12-09)
     for (const c of cands) {
       if (Math.hypot(p.x - c.at.x, p.z - c.at.z) > c.r) continue;
       this.ctx.setCarried(null); // eaten
       munch();
       this.hearts(c.head().clone().add(new THREE.Vector3(0, 0.5, 0)));
       feel('kind');
-      if (c.key === 'tri') this.shake = -1; // a happy nod
+      if (c.key === 'tri') {
+        this.triFed = true;
+        this.shake = -1; // a happy nod
+        this.tell(['Nham! O tricerátopo adorou a fruta!', 'Agora toca nele para subires!']);
+        return;
+      }
       this.tell([`Nham! ${c.name} adorou a fruta!`]);
       return;
     }
+  }
+  /** Tapping the triceratops with a fruit in her hand: it eats it and lets her climb up. */
+  private feedTrike(): void {
+    this.ctx.setCarried(null);
+    munch();
+    this.hearts(this.tri.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.5, 0)));
+    feel('kind');
+    this.triFed = true;
+    this.shake = -1;
   }
   /** Pipo's position (dinoguide.ts), so he can be fed too. */
   guidePos: THREE.Vector3 | null = null;
@@ -733,6 +749,66 @@ export class DinoPlay {
     if (this.near(GEYSER.x, GEYSER.z, 14)) this.once('dino:geyser', ['Um géiser!', 'A água quente sai da terra e salta muito alto!']);
   }
 
+  // ------------------------------------------------------------------ the sleeping tyrannosaurus + its tooth
+  private buildRex(obstacles: Obstacle[]): Sleeper {
+    const r = this.rexRig;
+    r.root.position.set(REX.x, 0, REX.z);
+    r.root.scale.setScalar(1.5); // huge: about twice her height even lying down
+    this.root.add(r.root); // faces +Z: from the valley (east) she sees it side-on
+    // body + head, and the tail curling towards +X
+    obstacles.push(
+      { minX: REX.x - 3.3, maxX: REX.x + 3.3, minZ: REX.z - 4.5, maxZ: REX.z + 7.6, height: 3.8 },
+      { minX: REX.x - 1.5, maxX: REX.x + 4.2, minZ: REX.z - 14, maxZ: REX.z - 4.5, height: 2 },
+    );
+    addNoSpawnZone({ minX: REX.x - 6, maxX: REX_TOOTH.x + 6, minZ: REX.z - 15, maxZ: REX_TOOTH.z + 5 });
+    const sleeper = new Sleeper({
+      rig: { root: r.root, head: r.head, lids: r.lids, jaw: r.jaw, chest: r.chest },
+      at: { x: (REX.x + REX_TOOTH.x) / 2, z: (REX.z + REX_TOOTH.z) / 2 },
+      zone: 15,
+      headDown: 0.28,
+      headUp: -0.3,
+      voice: 70,
+      ctx: this.ctx,
+      onWake: () => {
+        this.rexWakeTalk++;
+        const still = this.ctx.isBoy() ? 'quietinho' : 'quietinha';
+        this.tell(
+          this.rexWakeTalk === 1
+            ? ['Ups! O tiranossauro acordou!', `Só podes andar quando ele ressona. Quando ele parar, fica ${still}!`]
+            : this.rexWakeTalk % 2
+              ? [`Acordou outra vez! Quando ele parar de ressonar, fica ${still}!`]
+              : ['Acordou! Tenta outra vez!'],
+        );
+      },
+    });
+    if (this.hasArt('dente')) sleeper.deep = true;
+    else {
+      const t = new THREE.Group();
+      const m = rexTooth(3);
+      t.add(m);
+      this.toothGlint = glints(0.55, 0.6);
+      t.add(this.toothGlint);
+      t.position.set(REX_TOOTH.x, 0, REX_TOOTH.z);
+      this.root.add(t);
+      this.tooth = t;
+    }
+    if (this.tooth) this.things.push({
+      object: this.tooth,
+      position: new THREE.Vector3(REX_TOOTH.x, 0, REX_TOOTH.z),
+      radius: 1.8,
+      interact: () => {
+        const t = this.tooth;
+        if (!t || this.hasArt('dente') || sleeper.phase === 'awake') return;
+        this.tooth = null;
+        this.toothGlint?.removeFromParent();
+        this.toothGlint = null;
+        sleeper.deep = true; // got it: it sleeps soundly now
+        this.award('dente', t);
+      },
+    });
+    return sleeper;
+  }
+
   // ------------------------------------------------------------------ waterfall pool (drink)
   private buildFalls(): void {
     const marker = new THREE.Object3D();
@@ -757,15 +833,22 @@ export class DinoPlay {
   // ------------------------------------------------------------------ Pipo's hints (dinoguide.ts asks)
   /** Something not done yet, as a short hint in Pipo's voice (null = all done). */
   hint(): string | null {
+    if (this.ready()) return 'Já tens tudo! Vamos à máquina do tempo!';
+    const still = this.ctx.isBoy() ? 'quietinho' : 'quietinha';
+    const treasure: Record<ArtId, string> = {
+      amonite: 'Um tesouro: no vale dos fósseis há uma pedra grande. O que estará lá dentro?',
+      pegada: 'Um tesouro: vi pegadas gigantes ao pé da máquina do tempo! Vão dar à cascata!',
+      dente: `Um tesouro: ao pé do tiranossauro a dormir há um dente! Só andas quando ele ressona. Quando ele parar, fica ${still}!`,
+    };
+    const missing = DINO_ARTEFACTS.filter((a) => !this.hasArt(a));
+    // the treasures are what moves her on: most hints are about one of them
+    if (missing.length && Math.random() < 0.7) return treasure[missing[Math.floor(Math.random() * missing.length)]];
     const opts: string[] = [];
-    if (!this.hasArt('ovo')) opts.push('No ninho há um ovo de pedra a brilhar. É um tesouro!');
     if (LOST_EGGS.some((_, i) => this.flag(`dino:egg:${i}`) === 0)) opts.push('Há ovos perdidos pelo vale. A mãe quer os ovos no ninho!');
     if (LOST_EGGS.some((_, i) => this.flag(`dino:egg:${i}`) === 1)) opts.push('Leva o ovo ao ninho!');
-    if (!this.hasArt('amonite')) opts.push('No vale dos fósseis há uma pedra grande. O que estará lá dentro?');
-    if (!this.hasArt('pegada')) opts.push('Vi pegadas gigantes ao pé da máquina do tempo! Vão dar à cascata!');
-    if (!this.flag('dino:rode')) opts.push('O tricerátopo deixa-te subir para as costas dele!');
+    if (!this.flag('dino:rode')) opts.push('O tricerátopo gosta de fruta. Dá-lhe uma e ele deixa-te subir!');
     if (this.mounds.some((m) => !m.dug)) opts.push('Há ossos escondidos na areia, no vale dos fósseis!');
-    if (this.ready()) return 'Já tens tudo! Vamos à máquina do tempo!';
+    for (const a of missing) opts.push(treasure[a]);
     if (opts.length === 0) return null;
     return opts[Math.floor(Math.random() * opts.length)];
   }
@@ -782,6 +865,22 @@ export class DinoPlay {
 
     // first arrival
     if (this.born > 2.5 && !this.flag('dino:arrived')) this.once('dino:arrived', ['Há mais de sessenta e seis milhões de anos!', 'Ainda não havia pessoas. Só dinossauros!']);
+    // what to do here (Telmo 2026-12-09: "não se percebe que tesouros são"): the machine needs 100 coins + 3 treasures
+    if (this.born > 4 && !this.flag('dino:goal'))
+      this.once('dino:goal', [
+        'Para a máquina do tempo voltar a andar, precisa de cem moedas e de três tesouros desta época:',
+        'um fóssil de amonite, uma pegada de pedra e um dente de tiranossauro.',
+        'Lá em cima, ao pé das moedas, vês os tesouros que já tens.',
+      ]);
+    // the tyrannosaurus: the first time she comes near
+    if (!this.hasArt('dente') && this.near(REX_TOOTH.x, REX_TOOTH.z, 24))
+      this.once('dino:rex', ['Chiu! Um tiranossauro a dormir!', 'Ao pé dele há um dente. É um tesouro!', `Só podes andar quando ele ressona. Quando ele parar, fica ${this.ctx.isBoy() ? 'quietinho' : 'quietinha'}!`]);
+    this.sleeper.update(dt, paused);
+    if (this.tooth && this.toothGlint) {
+      spinGlints(this.toothGlint, this.t);
+      this.tooth.rotation.y += dt * 0.8;
+      this.tooth.position.y = Math.abs(Math.sin(this.t * 2)) * 0.08;
+    }
 
     // ferns rustle as she walks through them
     for (const f of this.ferns) {
@@ -823,8 +922,6 @@ export class DinoPlay {
         b.head.rotation.x = Math.sin(b.hop * 3) * 0.15;
       }
     }
-    if (this.stoneEgg) this.stoneEgg.rotation.y += dt * 0.6;
-    if (this.eggGlint) spinGlints(this.eggGlint, this.t);
     if (this.rockGlint) spinGlints(this.rockGlint, this.t);
     // lost eggs wobble a little
     this.lost.forEach((e, i) => {
@@ -973,9 +1070,15 @@ export class DinoPlay {
     }
   }
 
+  /** The age's three treasures for the top-left counter (ui.ts): found or not yet. */
+  treasureList(): { icon: string; have: boolean }[] {
+    return DINO_ARTEFACTS.map((a) => ({ icon: ART_ICON[a], have: this.hasArt(a) }));
+  }
+
   debug(): Record<string, unknown> {
     return {
       arts: DINO_ARTEFACTS.filter((a) => this.hasArt(a)),
+      rex: this.sleeper.debug(),
       eggs: LOST_EGGS.map((_, i) => this.flag(`dino:egg:${i}`)),
       fossils: this.mounds.map((m) => m.dug),
       babies: this.babies.length,
@@ -988,6 +1091,7 @@ export class DinoPlay {
 
   dispose(): void {
     this.machine.dispose();
+    this.sleeper.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
     this.heart.dispose();

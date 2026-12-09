@@ -108,7 +108,7 @@ Jogo para lançar **internacionalmente**: história do mundo, não só de Portug
 | v1.6 | 2026-11-11 | Aeroporto e voo, ícone, Casa, 10 personagens, carro, pobre, 12 adereços |
 | v1.7 | 2026-11-11 | Cidade viva: lojas, pombos, adeptos, bar, trânsito, hospital, tempo real, gato na árvore; ecrã inicial e definições |
 | v1.8 | 2026-11-11 | Compra por clique, inventário, definições no início, dia/noite real com candeeiros |
-| v3.2 | 2026-12-08 | #SEP: Season 2 níveis 1 (Dinossauros) e 2 (Cavernas) jogáveis só em testes (SEASON2_OPEN); máquina do tempo partilhada salta entre épocas; tesouros à vista; moedas normais — sem commit |
+| v3.2 | 2026-12-08 | #SEP: Season 2 níveis 1 (Dinossauros) e 2 (Cavernas) jogáveis só em testes (SEASON2_OPEN); máquina do tempo partilhada salta entre épocas; tesouros à vista; moedas normais — `4d42566` + `4cbbce7`, publicado fechado |
 | v3.1 | 2026-11-29 | #SEP: todos os ex-líbris (México, Madrid, Vilnius, Nuuk, Reiquiavique) com joias ×3; praia do Rio, ponte e rodeo nos EUA, padaria, animais, pássaros, correios, parede de pintar; London Eye, SPA, hospital, massagem corrigidos |
 | v3.0 | 2026-11-27 | #SEP: personagens renomeadas (Emma, Íris, Maria, Valentina) |
 | v2.9 | 2026-11-26 | #SEP: registo de IPs (dev + Vercel Blob, `npm run ips`), dev com --host; deploy na Vercel registado |

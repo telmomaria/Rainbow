@@ -11,7 +11,7 @@ import { SPAWN, type Obstacle, type World } from './world';
  *
  * Layout (she arrives at SPAWN (7, 7) facing +X, the time machine right behind her):
  *   lake NW (−X −Z) · nest NE (+X −Z) · triceratops meadow E · fossil valley SE (+X +Z) · waterfall SW corner (−X +Z)
- *   · geyser N · the volcano far beyond the lake (−Z).
+ *   · geyser N · sleeping tyrannosaurus W · the volcano far beyond the lake (−Z).
  */
 
 /** She walks inside ±DINO_HALF m (the hills rise beyond). */
@@ -27,6 +27,9 @@ export const FOSSILS = { x: 30, z: 36, r: 11 } as const;
 export const FALLS = { x: -40, z: 40, r: 4.2 } as const;
 export const GEYSER = { x: 2, z: -40 } as const;
 export const FRUIT_BUSH = { x: 16, z: 22 } as const;
+/** The sleeping tyrannosaurus (west, lying along Z with its head to +Z: seen side-on from the valley) and the tooth by its nose (a treasure). */
+export const REX = { x: -45, z: 2 } as const;
+export const REX_TOOTH = { x: -40.5, z: 12.5 } as const;
 /** Giant footprints: from right in front of her arrival (ahead-left) to the waterfall, ending at the stone slab (an artefact). */
 export const TRAIL = [
   { x: 14, z: 13 },
@@ -37,7 +40,7 @@ export const TRAIL = [
 ] as const;
 /** Three eggs that rolled away from the nest. */
 export const LOST_EGGS = [
-  { x: -47, z: -2 },
+  { x: -24, z: -50 },
   { x: 8, z: -52 },
   { x: -14, z: 50 },
 ] as const;
@@ -53,6 +56,8 @@ const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
   { x: FALLS.x, z: FALLS.z, r: 9 },
   { x: GEYSER.x, z: GEYSER.z, r: 6 },
   { x: FRUIT_BUSH.x, z: FRUIT_BUSH.z, r: 4 },
+  { x: REX.x, z: REX.z - 2, r: 13 },
+  { x: REX_TOOTH.x, z: REX_TOOTH.z, r: 5 },
   ...TRAIL.map((p) => ({ x: p.x, z: p.z, r: 3.5 })),
   ...LOST_EGGS.map((p) => ({ x: p.x, z: p.z, r: 3 })),
 ];

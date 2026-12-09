@@ -6,23 +6,28 @@ import { SPAWN, type Obstacle, type World } from './world';
 
 /**
  * Season 2, level 2 — Homens das cavernas (Paleolítico, docs/season2.md): a cold valley with snow patches and pines,
- * a river along one side, a big rock shelter (the painted cave) and the family's camp with skin tents. Mammoths and
+ * a river along one side, a big rock shelter (the painted cave) and the family's camp in front of a rock cliff with their caves (a fire at each door). Mammoths and
  * reindeer walk slowly beyond the hills. This file builds the scenery and animates it; caveplay.ts adds everything
  * she plays with (fire, painting, fishing, drum, berries, the family…).
  *
  * Layout (she arrives at SPAWN (7, 7) facing +X, the time machine right behind her):
- *   camp E (+X −Z) · cave W/NW (−X −Z, open towards +X) · river along +Z · berry bushes all round.
+ *   camp E (+X −Z) · cave W/NW (−X −Z, open towards +X) · bear den SW · river along +Z · berry bushes all round.
  */
 
 export const CAVE_HALF = 60;
 export const CAVE_MACHINE = { x: SPAWN.x - 8, z: SPAWN.z } as const;
 /** The family's camp: the hearth in the middle. */
 export const CAMP = { x: 30, z: -10 } as const;
+/** The family's homes: caves in a rock cliff behind the camp (front face at x, mouths at `doors` z, open towards −X), a fire at each door. */
+export const CLIFF = { x: 46, z0: -28, z1: 8, doors: [-20, -10, 0] } as const;
 /** Rock shelter: back wall at x = CAVE.back (painted on its inner face, towards +X), open on the +X side. */
 export const CAVE = { back: -44, front: -30, z0: -40, z1: -22, roof: 6.2 } as const;
 /** River: a band along +Z (she can't go in; the fishing rocks are on its bank). */
 export const RIVER = { z0: 41, z1: 50 } as const;
 export const FISHING = { x: 18, z: 38.6 } as const;
+/** The cave bear asleep at the mouth of its den (SW, facing +X) and the mammoth tusk by its nose (a treasure). */
+export const BEAR = { x: -41, z: 24 } as const;
+export const TUSK = { x: -33.5, z: 27 } as const;
 export const BERRY_BUSHES = [
   { x: -8, z: -24 },
   { x: 8, z: 28 },
@@ -37,8 +42,11 @@ const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
   { x: SPAWN.x, z: SPAWN.z, r: 9 },
   { x: CAVE_MACHINE.x, z: CAVE_MACHINE.z, r: 5 },
   { x: CAMP.x, z: CAMP.z, r: 15 },
+  ...[-28, -19, -10, -1, 8].map((z) => ({ x: CLIFF.x + 3, z, r: 7 })),
   { x: (CAVE.back + CAVE.front) / 2, z: (CAVE.z0 + CAVE.z1) / 2, r: 16 },
   { x: FISHING.x, z: FISHING.z, r: 6 },
+  { x: BEAR.x - 2, z: BEAR.z, r: 10 },
+  { x: TUSK.x, z: TUSK.z, r: 5 },
   ...BERRY_BUSHES.map((b) => ({ x: b.x, z: b.z, r: 3.5 })),
 ];
 const clearOf = (x: number, z: number, extra = 0) => KEEP_CLEAR.every((c) => Math.hypot(x - c.x, z - c.z) > c.r + extra) && (z < RIVER.z0 - 2 || z > RIVER.z1 + 2);

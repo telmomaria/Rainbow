@@ -53,8 +53,8 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Personagens** | Nenhuma pessoa (guia: um bebé dinossauro que a segue). |
 | **Bichos maus** | **Velocirraptores** (pequenos, guinchos, fogem quando ela pára). |
 | **Ganha** | Fósseis escondidos (2) · levar os ovos perdidos ao ninho (3). |
-| **Gasta** | Fruta para dar de comer aos dinossauros (1) · volta de tricerátopo (2). |
-| **Artefactos** | Fóssil de amonite · pegada em pedra · ovo. |
+| **Gasta** | Nada (a fruta é grátis — Telmo 2026-12-09). |
+| **Artefactos** | Fóssil de amonite · pegada em pedra · dente de tiranossauro (era o ovo até 2026-12-09). |
 
 **Construído (2026-12-08, por validar pelo Telmo).** Nível 17 do jogo (`CITIES[16]`, `kind: 'dino'`): `src/dino.ts` (vale),
 `src/dinoplay.ts` (o que se faz), `src/dinoguide.ts` (Pipo), `src/dino-models.ts` (modelos). Chega-se pelo botão
@@ -62,21 +62,23 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 **Ainda não aparece na versão publicada** (`SEASON2_OPEN` em cities.ts: só `npm run dev` em localhost ou `?debug`).
 - Chegada: "Estamos no tempo dos dinossauros!" + "Há mais de sessenta e seis milhões de anos! Ainda não havia pessoas."
 - Guia **Pipo** (bebé dinossauro verde): segue-a, dá pistas do que falta fazer e faz as perguntas (14 da época, `city: 'Dinossauros'`, + gerais), com a voz aguda.
-- Ninho: ao chegar perto os 3 ovos partem-se (bebés). O **ovo de pedra** (artefacto) está no ninho desde o início, a brilhar (Telmo 2026-12-08: os tesouros eram complicados). 3 ovos perdidos pelo vale (tocar = 🐣 no inventário) → levá-los ao ninho = +3 moedas cada.
+- **Objetivo explicado à chegada** (Telmo 2026-12-09: "não se percebe que tesouros são"): a narradora diz que a máquina precisa de 100 moedas e de 3 tesouros desta época e diz os nomes. **Contador de tesouros** no canto superior esquerdo, ao lado dos outros (`Hud.setTreasures`): 🐚 🦶 🦷, cinzentos até serem apanhados. As pistas do Pipo são sobretudo sobre os tesouros que faltam.
+- Ninho: ao chegar perto os 3 ovos partem-se (bebés). 3 ovos perdidos pelo vale (tocar = 🐣 no inventário) → levá-los ao ninho = +3 moedas cada. (O ovo de pedra deixou de ser tesouro a 2026-12-09.)
+- **Tiranossauro a dormir** (Telmo 2026-12-09: "alguma tarefa que seja difícil, sem acordar o tiranossauro"), a oeste, deitado de lado para o vale; o **dente de tiranossauro** (tesouro) brilha à frente do focinho. Jogo do "macaquinho do chinês" (`src/sleeper.ts`): enquanto ressona (som + "Z" a subir) ela pode andar; para de ressonar, resmunga e levanta a cabeça (~1,4 s, quem ia por toque para) → abre os olhos ~2,6 s: se ela se mexer dentro da zona (15 m), acorda, ruge e empurra-a para trás (sem perder moedas), e volta a dormir. Depois de apanhar o dente dorme descansado.
 - Vale dos fósseis: 4 montes com um osso (tocar = escava, +2 cada); a pedra grande do meio (com brilhos dourados) abre-se → **fóssil de amonite**.
 - Pegadas gigantes (grandes e escuras, sem fetos por cima) desde mesmo à frente da chegada até à cascata → laje com brilhos dourados e a **pegada de pedra**.
-- Tricerátopo: tocar / Enter = 2 moedas, ela sobe para as costas e dá uma volta ao prado. Arbusto de fruta: tocar = 1 moeda, fruta na mão; chegar a um dinossauro com ela = come (corações).
+- Arbusto de fruta: tocar = fruta na mão, **grátis** (uma de cada vez). A fruta serve para o **tricerátopo**: chegar ao pé dele com ela = come e deixa-a subir; tocar nele / Enter = sobe e dá uma volta ao prado. Sem fruta abana a cabeça ("O tricerátopo tem fome. Traz-lhe uma fruta do arbusto!"). Os braquiossauros e os bebés também comem fruta (corações); o Pipo não (andava sempre ao pé dela e comia a fruta toda).
 - Géiser (sozinho, ao chegar perto, ao tocar) · cascata com arco-íris (beber = energia) · fetos que abanam quando ela passa · pterossauro que a acompanha lá no alto · braquiossauros a beber no lago · vulcão ao longe (fumega).
 - Bichos maus: **velocirraptores** (guincham, não falam; fogem quando ela pára; mesmas regras dos monstros).
 - Máquina do tempo (onde chegou): tocar = lanche (energia cheia) e diz o que falta (100 moedas + 3 tesouros). Com tudo, a bússola aponta para ela e diz "pronta… a próxima época ainda está a ser preparada".
-- **Decidido sem o Telmo (a confirmar):** a fruta vem de um arbusto que "custa" 1 moeda (não há vendedor no nível 1); moeda = as moedas normais (o nível 1 não tem moeda da época); a roupa dela não muda (não há roupa de época para os dinossauros); a energia vem da máquina do tempo e da cascata.
-- QA (`?debug`): `rainbow-level` 16, `rainbow-dino` {arts: true} (os 3 tesouros) / {reset: true}; estado em `dino` no debug.
+- **Confirmado pelo Telmo (2026-12-09):** a roupa dela não muda; os tesouros da época anterior ficam na máquina; moeda = as moedas normais. A energia vem da máquina do tempo e da cascata.
+- QA (`?debug`): `rainbow-level` 16, `rainbow-dino` {arts: true} (os 3 tesouros) / {reset: true}; estado em `dino` no debug (`rex`: fase, vezes que acordou). Script: `C:/tmp/rqa/s2fix-dino.mjs`, `s2fix-dino2.mjs`.
 
 ### 2 — Homens das cavernas (Paleolítico)
 | | |
 |---|---|
 | **Ambiente** | Vale frio, gruta grande, rio, mamutes e renas ao longe. |
-| **Atrações** | Gruta pintada (como Lascaux, Altamira ou Foz Côa) · acampamento com tendas de peles · rio de pesca. |
+| **Atrações** | Gruta pintada (como Lascaux, Altamira ou Foz Côa) · acampamento em frente às grutas onde a família vive (fogueira à porta de cada uma) · rio de pesca · toca do urso-das-cavernas. |
 | **Interativos** | Pintar a parede da gruta (mãos e animais) · fazer fogo a bater pedras · pescar com lança no rio (o peixe salta) · tocar tambor de pele. |
 | **Objetos** | Fogueira, peles, ossos de mamute, pedras lascadas, bagas. |
 | **Personagens** | Família com roupas de peles: caçador, mulher a curtir peles, avô contador de histórias, crianças a brincar. |
@@ -90,19 +92,20 @@ gruta-abrigo, pinheiros, mamutes e renas ao longe, neve a cair), `src/caveplay.t
 tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pelas Definições → Season 2 → 2.
 - **Partilhado entre épocas:** `src/eramachine.ts` (máquina do tempo: lanche, o que falta, salto para a época seguinte; os tesouros ficam lá e saem do inventário; o que sobra das 100 passa) e o guia de `src/dinoguide.ts` (`GuideLook`: Pipo / Nara).
 - **Moeda = as moedas normais** (Telmo 2026-12-08). O aspeto de conchas ficou no código (`setCoinStyle`, `Hud.setCoinIcon`, `setCoinWord`), sem uso, se um dia se quiser moeda da época.
-- **Tesouros à vista** (Telmo 2026-12-08: "apanhar os tesouros é complicado"): três coisas a brilhar que se apanham só de lá chegar — **pedra lascada** ao pé da fogueira, **flauta de osso** nas pedras do rio, **lamparina de pedra** no rebordo da gruta. As atividades dão moedas e diversão, não tesouros. A Nara diz onde há um tesouro a brilhar.
-- **Roupa da época:** ela veste peles (`era-peles`, mesma cara e cabelo; não se vende nem se grava). Fora das Cavernas volta à roupa dela.
-- Guia **Nara** (menina das cavernas, com uma flor no cabelo): segue-a, dá pistas, faz as perguntas (13, `city: 'Cavernas'`).
+- **Tesouros (Telmo 2026-12-09):** **pedra lascada** ao pé da fogueira e **agulha de osso** ao pé da pele esticada da mãe (à vista, a brilhar, apanham-se só de lá chegar) + **dente de mamute** (uma presa) ao pé do **urso-das-cavernas a dormir** à entrada da toca (sudoeste) — o mesmo "macaquinho do chinês" do tiranossauro (`sleeper.ts`, zona 13 m). Saíram a flauta de osso e a lamparina (o Telmo pediu "dente de mamute e outras coisas da época"). Objetivo dito à chegada; contador 🪨 🦷 🪡 no canto. A Nara diz onde está cada tesouro.
+- **Visual "menos índios, mais homens das cavernas"** (Telmo 2026-12-09): as tendas cónicas com paus no cimo deram lugar a **grutas numa parede de rocha, com fogo à porta** (Telmo: "porque não há cavernas nas rochas a servir de casa com fogo à porta?"; ela pode entrar e ver a cama de peles); as pessoas têm **túnica de pele até ao joelho com a orla rasgada, um ombro e os braços à mostra, pernas nuas com peles nos pés, cabelo desgrenhado e barbas cerradas** — sem franjas, pintinhas tipo missangas, golas certinhas nem flores.
+- **Roupa da época:** ela veste peles (`era-peles`: túnica rasgada, alça num ombro, cinto de corda, pernas à mostra; mesma cara e cabelo; não se vende nem se grava). Fora das Cavernas volta à roupa dela.
+- Guia **Nara** (menina das cavernas, cabelo desgrenhado): segue-a, dá pistas, faz as perguntas (13, `city: 'Cavernas'`).
 - **Fogueira** apagada: tocar = bate as pedras (3 faíscas) → fogo. Com fogo: peixe apanhado + fogueira = peixe assado (comer = energia); o espeto vende um por 1 concha. Ao pé do fogo: "Que quentinho!".
-- **Avô** sentado ao lume (tocar / Enter): conta uma história e toca flauta.
+- **Avô** sentado ao lume (tocar / Enter): conta uma história e toca flauta (a flauta já não é tesouro).
 - **Gruta pintada:** 2 pinturas antigas; tocar na parede = ela pinta (mão, bisonte, cavalo, veado, mamute…, aparecem devagar). 4 pinturas = +3 moedas.
 - **Bagas** em 7 arbustos (voltam a crescer em 60 s) → cesto da mãe = +2 moedas cada mão-cheia. **Colar** de conchas e dentes no tapete da mãe = 3 moedas (fica nela, gravado).
-- **Tambor** (tocar / Enter): bum-bum e as crianças dançam. **Rio**: nas pedras salta um peixe de vez em quando; tocar / Enter com ele no ar = apanhado (🐟). O caçador faz uma lança, a mãe raspa uma pele, duas crianças correm à volta das tendas.
+- **Tambor** (tocar / Enter): bum-bum e as crianças dançam. **Rio**: nas pedras salta um peixe de vez em quando; tocar / Enter com ele no ar = apanhado (🐟). O caçador faz uma lança, a mãe raspa uma pele, duas crianças correm à volta das cabanas.
 - **Lobos** (bichos maus): uivam, perseguem; **têm medo do fogo aceso** (não se aproximam da fogueira e fogem dela quando está ao pé do lume).
 - Máquina com 100 moedas + 3 tesouros: "a próxima época ainda está a ser preparada" (o nível 3 não existe).
-- **Decidido sem o Telmo (a confirmar):** quais são os 3 tesouros (o documento não os dizia): pedra lascada, flauta de osso, lamparina de pedra · os tesouros da época anterior ficam na máquina · bagas valem 2 cada mão-cheia.
+- **Confirmado pelo Telmo (2026-12-09):** os tesouros da época anterior ficam na máquina · bagas valem 2 cada mão-cheia · tesouros = pedra lascada, agulha de osso, dente de mamute.
 - **Falas das épocas** numa fila (`tell`) que espera que ninguém esteja a falar nem haja pergunta; se a voz parecer presa, uma fala a cada 9 s no máximo (nunca se perdem).
-- QA (`?debug`): `rainbow-level` 17, `rainbow-era` {arts|reset} (a época onde ela está).
+- QA (`?debug`): `rainbow-level` 17, `rainbow-era` {arts|reset} (a época onde ela está); `bear` no debug. Scripts: `C:/tmp/rqa/s2fix-cave.mjs`, `s2fix-cave2.mjs`.
 
 ### 3 — Mesopotâmia (há cerca de 5000 anos)
 | | |

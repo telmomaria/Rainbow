@@ -563,3 +563,137 @@ export function spinGlints(g: THREE.Group, t: number): void {
     c.position.set(Math.cos(a) * r, y + Math.sin(t * 3 + i) * 0.15, Math.sin(a) * r);
   });
 }
+
+/**
+ * Tyrannosaurus lying asleep (chin on the ground), big but cartoon-friendly. Faces +Z. Returns a Sleeper rig
+ * (sleeper.ts): `head` lifts (rotation.x), `lids` cover the eyes, `jaw` opens to roar, `chest` breathes.
+ */
+export function rex(): { root: THREE.Group; head: THREE.Group; lids: THREE.Mesh[]; jaw: THREE.Group; chest: THREE.Group } {
+  const root = new THREE.Group();
+  const skin = mat(0x6f8f3f);
+  const dark = mat(0x557030);
+  const belly = mat(0xd8c98f);
+  const ivory = mat(0xfffbe8, { roughness: 0.5 });
+  const chest = new THREE.Group();
+  chest.position.y = 1.15;
+  root.add(chest);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), skin);
+  body.scale.set(1.6, 1.2, 2.6);
+  body.castShadow = true;
+  chest.add(body);
+  const bel = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), belly);
+  bel.scale.set(1.35, 0.9, 2.3);
+  bel.position.set(0, -0.35, 0.2);
+  chest.add(bel);
+  // stripes on the back
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.35), dark);
+    s.position.set(0, 1.0 - Math.abs(i - 2) * 0.08, -1.4 + i * 0.7);
+    chest.add(s);
+  }
+  // folded legs: big thighs, feet forward
+  for (const s of [-1, 1]) {
+    const thigh = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), skin);
+    thigh.scale.set(0.8, 1, 1.25);
+    thigh.position.set(s * 1.35, 0.85, -0.7);
+    thigh.castShadow = true;
+    root.add(thigh);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 1.4), dark);
+    foot.position.set(s * 1.5, 0.18, 0.4);
+    root.add(foot);
+    for (let k = -1; k <= 1; k++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.25, 5), ivory);
+      claw.rotation.x = Math.PI / 2;
+      claw.position.set(s * 1.5 + k * 0.18, 0.12, 1.15);
+      root.add(claw);
+    }
+    // tiny arms
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.7, 6), skin);
+    arm.position.set(s * 0.75, 0.9, 2.2);
+    arm.rotation.x = 1.1;
+    root.add(arm);
+  }
+  // tail resting on the ground, curling to one side
+  for (let i = 0; i < 7; i++) {
+    const seg = new THREE.Mesh(new THREE.SphereGeometry(0.85 - i * 0.11, 10, 8), skin);
+    const u = i / 6;
+    seg.scale.z = 1.5;
+    seg.position.set(Math.sin(u * 1.6) * 1.8, 1.0 - u * 0.75, -2.6 - i * 0.95);
+    seg.castShadow = true;
+    root.add(seg);
+  }
+  // neck + head (pivot at the neck; rotation.x > 0 = chin down)
+  const head = new THREE.Group();
+  head.position.set(0, 1.55, 2.3);
+  root.add(head);
+  const neck = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), skin);
+  neck.scale.set(1, 1, 1.2);
+  neck.position.set(0, 0.05, 0.3);
+  head.add(neck);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), skin);
+  skull.scale.set(0.8, 0.6, 1.45);
+  skull.position.set(0, 0.15, 1.35);
+  skull.castShadow = true;
+  head.add(skull);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.18, 0.5), dark);
+  brow.position.set(0, 0.6, 1.05);
+  head.add(brow);
+  for (const s of [-1, 1]) {
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), mat(0x2b2b2b));
+    nostril.position.set(s * 0.2, 0.42, 2.65);
+    head.add(nostril);
+  }
+  // eyes on the sides, each with a lid (closed while asleep)
+  const lids: THREE.Mesh[] = [];
+  const white = mat(0xfffbe8, { roughness: 0.4 });
+  const pupil = mat(0x1a1a1a, { roughness: 0.3 });
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), white);
+    e.position.set(s * 0.62, 0.42, 1.0);
+    head.add(e);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), pupil);
+    p.position.set(s * 0.12, 0.02, 0.08);
+    e.add(p);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.235, 10, 8), skin);
+    lid.position.copy(e.position);
+    head.add(lid);
+    lids.push(lid);
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.34), dark); // the closed-eye line
+    line.position.set(s * 0.24, -0.02, 0);
+    lid.add(line);
+  }
+  // teeth along the upper jaw (pointing down) — big friendly ones
+  for (const s of [-1, 1])
+    for (let k = 0; k < 5; k++) {
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 5), ivory);
+      t.rotation.x = Math.PI;
+      t.position.set(s * (0.5 - k * 0.05), -0.32, 1.2 + k * 0.3);
+      head.add(t);
+    }
+  // lower jaw (pivot under the head; opens to roar)
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.3, 0.5);
+  head.add(jaw);
+  const lower = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), belly);
+  lower.scale.set(0.68, 0.28, 1.3);
+  lower.position.set(0, -0.05, 1.0);
+  jaw.add(lower);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 1.8), mat(0xb03a48));
+  mouth.position.set(0, 0.2, 1.0);
+  jaw.add(mouth);
+  return { root, head, lids, jaw, chest };
+}
+
+/** A tyrannosaurus tooth (curved, cream, as long as her hand). Stands up on its root. */
+export function rexTooth(size = 1): THREE.Group {
+  const g = new THREE.Group();
+  const m = mat(0xf3e6c4, { roughness: 0.5 });
+  const t = new THREE.Mesh(new THREE.ConeGeometry(0.07 * size, 0.32 * size, 7), m);
+  t.position.y = 0.16 * size;
+  t.rotation.z = -0.25; // a little curve
+  g.add(t);
+  const root = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * size, 0.07 * size, 0.08 * size, 7), mat(0xc9a26b));
+  root.position.y = 0.02 * size;
+  g.add(root);
+  return g;
+}

@@ -1,40 +1,49 @@
 import * as THREE from 'three';
 import { audioContext, tone } from './audio';
 import { feel } from './bus';
-import { BERRY_BUSHES, CAMP, CAVE, CAVE_MACHINE, FISHING, RIVER, type CaveWorld } from './caves';
+import { BEAR, BERRY_BUSHES, CAMP, CAVE, CAVE_MACHINE, CLIFF, FISHING, RIVER, TUSK, type CaveWorld } from './caves';
 import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
 import type { GameCtx } from './gamectx';
 import { registerItem, registerWearable } from './items';
+import { Sleeper } from './sleeper';
 import { addNoSpawnZone } from './spawn';
 import { buildFolk, type Folk } from './venue';
 import type { Interactable, Obstacle } from './world';
 
 /**
  * What she does in the age of the cave people (Season 2, level 2 — docs/season2.md). Found by walking up / tapping:
- *  - Camp: the family in furs — the hunter shaping a spear, the mother scraping a skin (her basket takes the berries:
- *    +2 shells for each handful), the grandfather by the fire (tap = a story; the first time he gives her his bone
- *    flute → artefact), two children running round the tents. Skin tents, a mammoth-tusk arch, a drum (tap = it
- *    booms and the children dance).
+ *  - Camp: the family in furs (ragged one-shoulder tunics, bare arms, shaggy hair — Telmo 2026-12-09: "menos índios,
+ *    mais homens das cavernas") — the hunter shaping a spear, the mother scraping a skin (her basket takes the berries:
+ *    +2 coins for each handful), the grandfather by the fire (tap = a story), two children running round the camp.
+ *    Their homes are caves in a rock cliff behind the camp, a fire burning at each door (no tipis, no huts), a mammoth-tusk arch, a drum (tap = it booms, the kids dance).
+ *  - A cave bear asleep at its den with a mammoth tusk by its nose → artefact "dente de mamute" (sleeper.ts: walk
+ *    only while it snores; move while it looks = it growls and pushes her away).
  *  - Hearth: unlit at first — touching it, she strikes two stones: sparks, sparks… fire! (the flint → artefact
  *    "pedra lascada"). A lit fire keeps the wolves away. A fish she caught + the fire = roasted fish (eat = energy);
  *    without a fish, the roasting stick sells one for 1 shell.
  *  - Berry bushes all round the valley: touch = a handful of berries (they grow back).
  *  - The painted cave: old paintings on the back wall; touching an empty bit of wall, she paints (a hand, a bison, a
- *    horse, a deer, a mammoth…). Four paintings = +3 shells, and the stone oil lamp on the ledge → artefact.
+ *    horse, a deer, a mammoth…). Four paintings = +3 coins.
  *  - River: at the fishing rocks a fish jumps now and then; tap / Enter while it is in the air = caught (bag 🐟).
  *  - Necklace of shells and teeth on the mother's skin mat: tap = 3 shells, she wears it (saved).
  *  - Time machine (where she arrived): eramachine.ts — 100 shells + the 3 artefacts.
  * Money: the normal coins (Telmo 2026-12-08 — the shells idea was dropped).
- * Treasures (Telmo 2026-12-08: "apanhar os tesouros é complicado"): three sparkling things lying in plain sight —
- * the flint by the fire, the bone flute on the river rocks, the stone lamp on the ledge in the cave. Walk up = it's hers.
+ * Treasures (Telmo 2026-12-08/09): the flint by the fire and the bone needle by the mother's skin frame lie in plain
+ * sight, sparkling (walk up = it's hers); the mammoth tusk is the hard one, by the sleeping bear.
  * Progress: flags `caves:*` (Novo jogo clears them).
  */
 
-export const CAVE_ARTEFACTS = ['pedra', 'flauta', 'lamparina'] as const;
+export const CAVE_ARTEFACTS = ['pedra', 'mamute', 'agulha'] as const;
 type ArtId = (typeof CAVE_ARTEFACTS)[number];
-const ART_NAME: Record<ArtId, string> = { pedra: 'a pedra lascada', flauta: 'a flauta de osso', lamparina: 'a lamparina de pedra' };
+const ART_NAME: Record<ArtId, string> = { pedra: 'a pedra lascada', mamute: 'o dente de mamute', agulha: 'a agulha de osso' };
+const ART_ICON: Record<ArtId, string> = { pedra: '🪨', mamute: '🦷', agulha: '🪡' };
+const ART_FACT: Record<ArtId, string> = {
+  pedra: 'Com pedras lascadas cortavam a carne e as peles.',
+  mamute: 'As presas do mamute são dentes muito compridos!',
+  agulha: 'Com agulhas de osso coziam as peles para fazer roupa.',
+};
 const BERRY_REWARD = 2;
 const PAINT_REWARD = 3;
 const ROAST_COST = 1;
@@ -115,6 +124,33 @@ function fluteModel(): THREE.Group {
   }
   return g;
 }
+/** A mammoth tusk (a long curved tooth, ivory). */
+function tuskModel(): THREE.Group {
+  const g = new THREE.Group();
+  // an arc standing up from the ground, thicker at the root (two tori: root half + thinner tip half)
+  const ivory = mat(0xfff3d6, { roughness: 0.5 });
+  const root = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 6, 10, Math.PI * 0.4), ivory);
+  g.add(root);
+  const tip = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 6, 10, Math.PI * 0.4), ivory);
+  tip.rotation.z = Math.PI * 0.4;
+  g.add(tip);
+  g.position.x = -0.1;
+  const wrap = new THREE.Group();
+  wrap.add(g);
+  return wrap;
+}
+/** A bone needle (long, thin, with an eye). */
+function needleModel(): THREE.Group {
+  const g = new THREE.Group();
+  const bone = mat(0xfff3d6, { roughness: 0.5 });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.004, 0.24, 6), bone);
+  shaft.position.y = 0.14;
+  g.add(shaft);
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.006, 4, 10), bone);
+  eye.position.y = 0.27;
+  g.add(eye);
+  return g;
+}
 function lampModel(lit = true): THREE.Group {
   const g = new THREE.Group();
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.11, 0.1, 10), mat(0xa8957a));
@@ -131,36 +167,154 @@ registerItem('bagas', { name: 'bagas', icon: '🫐', build: berriesModel, edible
 registerItem('peixe', { name: 'peixe', icon: '🐟', build: () => fishModel(false), edible: false });
 registerItem('assado', { name: 'peixe assado', icon: '🍢', build: () => fishModel(true), edible: true });
 registerItem('art-pedra', { name: 'pedra lascada', icon: '🪨', build: flintModel, edible: false });
+registerItem('art-mamute', { name: 'dente de mamute', icon: '🦷', build: tuskModel, edible: false });
+registerItem('art-agulha', { name: 'agulha de osso', icon: '🪡', build: needleModel, edible: false });
+// (2026-12-09: no longer treasures; kept registered so an old bag still shows them)
 registerItem('art-flauta', { name: 'flauta de osso', icon: '🦴', build: fluteModel, edible: false });
 registerItem('art-lamparina', { name: 'lamparina de pedra', icon: '🪔', build: () => lampModel(false), edible: false });
 registerWearable('era-colar', { name: 'colar de conchas e dentes', slot: 'neck', build: necklaceModel });
 
-/** A cave person (furs, friendly). Faces −Z like every person in the game. */
+/**
+ * A cave person (friendly). Faces −Z like every person in the game. Telmo 2026-12-09: "menos índios, mais homens das
+ * cavernas" — so no fringed suits, bead-like spots, neat collars or flowers: a ragged fur tunic over one shoulder (the
+ * other shoulder and the arms bare), bare legs with fur wraps on the feet, shaggy uncombed hair, bushy beards.
+ */
 export function cavePerson(o: { fur: number; skin: number; hair: number; dress?: boolean; long?: boolean; beard?: boolean; scale?: number }): Folk {
-  const f = buildFolk({ shirt: o.fur, pants: new THREE.Color(o.fur).multiplyScalar(0.7).getHex(), skin: o.skin, hair: o.hair, dress: o.dress, longHair: o.long });
-  const spot = mat(new THREE.Color(o.fur).multiplyScalar(0.6).getHex());
-  const r = rng(Math.floor(o.fur / 13));
-  for (let i = 0; i < 6; i++) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), spot);
-    const a = r() * Math.PI * 2;
-    s.position.set(Math.cos(a) * 0.33, 1.0 + r() * 0.5, Math.sin(a) * 0.33);
-    s.scale.set(1, 0.6, 0.4);
-    s.lookAt(0, s.position.y, 0);
-    f.body.add(s);
+  const f = buildFolk({ shirt: o.fur, pants: o.skin, skin: o.skin, hair: o.hair, longHair: o.long, bare: true });
+  const r = rng(Math.floor(o.fur / 13) + (o.long ? 7 : 0));
+  const fur = mat(o.fur);
+  const furDark = mat(new THREE.Color(o.fur).multiplyScalar(0.72).getHex());
+  const furLight = mat(new THREE.Color(o.fur).multiplyScalar(1.18).getHex());
+  // the tunic: a wide fur cone down to the knees (longer for the women), its hem cut in ragged points
+  const len = o.dress ? 0.95 : 0.72;
+  const rad = o.dress ? 0.6 : 0.52;
+  const tunic = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 9), fur);
+  tunic.position.y = 1.32 - len / 2;
+  tunic.castShadow = true;
+  f.body.add(tunic);
+  const hemY = 1.32 - len;
+  for (let i = 0; i < 9; i++) {
+    const ang = (i / 9) * Math.PI * 2 + r() * 0.3;
+    const h = 0.12 + r() * 0.12;
+    const p = new THREE.Mesh(new THREE.ConeGeometry(0.1, h, 4), i % 3 ? fur : furDark);
+    p.rotation.x = Math.PI; // pointing down
+    p.position.set(Math.cos(ang) * rad * 0.88, hemY - h / 2 + 0.02, Math.sin(ang) * rad * 0.88);
+    f.body.add(p);
   }
-  // a fur collar / shoulder wrap
-  const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.1, 6, 14), mat(new THREE.Color(o.fur).multiplyScalar(1.15).getHex()));
-  wrap.rotation.x = Math.PI / 2;
-  wrap.position.y = 1.55;
-  f.body.add(wrap);
+  // one bare shoulder (left), the strap of fur over the right one
+  const bareShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 6), mat(o.skin));
+  bareShoulder.position.set(0.22, 1.56, 0);
+  f.body.add(bareShoulder);
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.72), fur);
+  strap.position.set(-0.12, 1.42, 0);
+  strap.rotation.z = -0.55;
+  f.body.add(strap);
+  // shaggy tufts of fur on the strap and the tunic
+  for (let i = 0; i < 6; i++) {
+    const t = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09 + r() * 0.05, 0), i % 2 ? furLight : furDark);
+    const ang = r() * Math.PI * 2;
+    t.position.set(Math.cos(ang) * 0.38, 0.75 + r() * 0.45, Math.sin(ang) * 0.38);
+    f.body.add(t);
+  }
+  // a rope belt
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 5, 14), mat(0x5c4630));
+  belt.rotation.x = Math.PI / 2;
+  belt.position.y = 1.0;
+  f.body.add(belt);
+  // fur wraps on the feet
+  for (const leg of [f.legL, f.legR]) {
+    const wrap = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17, 0), furDark);
+    wrap.scale.set(1, 0.8, 1.3);
+    wrap.position.set(0, -0.36, -0.04);
+    leg.add(wrap);
+  }
+  // shaggy, uncombed hair: tufts all over the cap, more of them hanging at the back when it is long
+  const hair = mat(o.hair);
+  const tufts = o.long ? 14 : 9;
+  for (let i = 0; i < tufts; i++) {
+    const t = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1 + r() * 0.06, 0), hair);
+    const ang = r() * Math.PI * 2;
+    const up = 0.1 + r() * 0.22;
+    const back = o.long && i > 8;
+    t.position.set(Math.cos(ang) * (back ? 0.22 : 0.27), back ? -0.15 - r() * 0.35 : up, back ? 0.18 + r() * 0.08 : Math.sin(ang) * 0.27 + 0.05);
+    t.rotation.set(r(), r(), r());
+    f.head.add(t);
+  }
   if (o.beard) {
-    const beard = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat(o.hair));
-    beard.scale.set(1, 1.1, 0.6);
-    beard.position.set(0, -0.2, -0.2);
-    f.head.add(beard);
+    for (let i = 0; i < 5; i++) {
+      const t = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + r() * 0.04, 0), hair);
+      t.position.set((i - 2) * 0.08, -0.2 - (i % 2) * 0.08 - (i === 2 ? 0.1 : 0), -0.2);
+      f.head.add(t);
+    }
   }
   if (o.scale) f.group.scale.setScalar(o.scale);
   return f;
+}
+
+/** A cave bear lying asleep, head on its paws. Faces +Z. A Sleeper rig (sleeper.ts). */
+function caveBear(): { root: THREE.Group; head: THREE.Group; lids: THREE.Mesh[]; jaw: THREE.Group; chest: THREE.Group } {
+  const root = new THREE.Group();
+  const fur = mat(0x6b4a2e);
+  const light = mat(0x9a7350);
+  const chest = new THREE.Group();
+  chest.position.y = 0.95;
+  root.add(chest);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), fur);
+  body.scale.set(1.25, 0.95, 1.8);
+  body.castShadow = true;
+  chest.add(body);
+  for (const sd of [-1, 1]) {
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), fur);
+    paw.scale.set(1, 0.6, 1.5);
+    paw.position.set(sd * 0.5, 0.2, 1.75);
+    root.add(paw);
+    const hind = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), fur);
+    hind.position.set(sd * 0.95, 0.45, -1.1);
+    root.add(hind);
+  }
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), fur);
+  tail.position.set(0, 1.0, -1.8);
+  root.add(tail);
+  const head = new THREE.Group();
+  head.position.set(0, 1.05, 1.45);
+  root.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 10), fur);
+  skull.position.set(0, 0, 0.35);
+  skull.castShadow = true;
+  head.add(skull);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), light);
+  snout.scale.set(1, 0.8, 1.3);
+  snout.position.set(0, -0.12, 0.88);
+  head.add(snout);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), mat(0x1a1a1a));
+  nose.position.set(0, -0.02, 1.25);
+  head.add(nose);
+  for (const sd of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), fur);
+    ear.position.set(sd * 0.4, 0.45, 0.15);
+    head.add(ear);
+  }
+  const lids: THREE.Mesh[] = [];
+  for (const sd of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0x1a1a1a, { roughness: 0.3 }));
+    e.position.set(sd * 0.24, 0.16, 0.85);
+    head.add(e);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), mat(0xffffff));
+    shine.position.set(sd * 0.02, 0.03, 0.06);
+    e.add(shine);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), fur);
+    lid.position.copy(e.position);
+    head.add(lid);
+    lids.push(lid);
+  }
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.3, 0.7);
+  head.add(jaw);
+  const lower = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), light);
+  lower.scale.set(1, 0.45, 1.3);
+  lower.position.set(0, 0, 0.25);
+  jaw.add(lower);
+  return { root, head, lids, jaw, chest };
 }
 
 /** Nara, the cave girl who guides her (eraguide: follows her, hints, asks the age's questions). Faces +Z. */
@@ -170,11 +324,7 @@ export const NARA: GuideLook = {
   intro: ['Olá! Eu sou a Nara!', 'Vivo aqui com a minha família. Anda conhecer o nosso vale!'],
   pitch: 1.35,
   build: () => {
-    const f = cavePerson({ fur: 0xc08a5a, skin: 0xc68b5e, hair: 0x2b1d14, dress: true, long: true });
-    // a flower in her hair
-    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0xff8fab));
-    flower.position.set(0.22, 0.2, -0.1);
-    f.head.add(flower);
+    const f = cavePerson({ fur: 0xb08a62, skin: 0xd9a77c, hair: 0x6b3a1e, dress: true, long: true });
     const root = new THREE.Group();
     f.group.rotation.y = Math.PI; // people face −Z; the guide code wants +Z
     root.add(f.group);
@@ -338,6 +488,9 @@ export class CavePlay {
   private dance = 0;
   // fire
   private readonly flames: THREE.Mesh[] = [];
+  /** The fires at the cave doors (always burning). */
+  private readonly doorFlames: THREE.Mesh[] = [];
+  private readonly doorGlows: THREE.Sprite[] = [];
   private readonly fireLight: THREE.PointLight;
   private striking = -1;
   // berries
@@ -353,6 +506,9 @@ export class CavePlay {
   private spear: { mesh: THREE.Mesh; t: number; to: THREE.Vector3 } | null = null;
   // flying artefacts
   private readonly flying: { g: THREE.Object3D; from: THREE.Vector3; t: number; done: () => void }[] = [];
+  // the sleeping cave bear and the mammoth tusk
+  private readonly sleeper: Sleeper;
+  private bearWakeTalk = 0;
 
   constructor(
     scene: THREE.Scene,
@@ -435,7 +591,10 @@ export class CavePlay {
     this.buildWall();
     // --- the three treasures, sparkling, in plain sight
     this.placeTreasure('pedra', flintModel(), 3.6, CAMP.x, CAMP.z + 2.8);
-    this.placeTreasure('flauta', fluteModel(), 3.4, FISHING.x - 3.6, FISHING.z - 1.2);
+    this.placeTreasure('agulha', needleModel(), 3.4, CAMP.x - 8.6, CAMP.z + 2.6);
+    this.sleeper = this.buildBear(obstacles);
+    // old saves (before 2026-12-09): the bone flute and the stone lamp were treasures
+    for (const k of ['art-flauta', 'art-lamparina']) if (ctx.bagCount(k) > 0) ctx.useUp(k, ctx.bagCount(k));
     // --- fishing
     this.fishMesh = fishModel(false);
     this.fishMesh.scale.setScalar(2.2);
@@ -487,7 +646,8 @@ export class CavePlay {
   }
   /** Is (x, z) near the lit fire? The wolves keep away from it (and from her while she is by it). */
   fireNear(x: number, z: number): boolean {
-    return this.lit() && Math.hypot(x - CAMP.x, z - CAMP.z) < 13;
+    if (this.lit() && Math.hypot(x - CAMP.x, z - CAMP.z) < 13) return true;
+    return CLIFF.doors.some((d) => Math.hypot(x - (CLIFF.x - 2.4), z - (d - 1.6)) < 7); // the fires at the cave doors
   }
   private lit(): boolean {
     return this.flag('caves:fire') > 0;
@@ -534,7 +694,8 @@ export class CavePlay {
         const left = CAVE_ARTEFACTS.length - n;
         this.tell([
           `Encontraste um tesouro: ${ART_NAME[a]}!`,
-          left > 0 ? `Já tens ${n === 1 ? 'um' : 'dois'}. Falta${left > 1 ? 'm' : ''} ${left === 1 ? 'um' : 'dois'}!` : 'Já tens os três tesouros!',
+          ART_FACT[a],
+          left > 0 ? `Já tens ${n === 1 ? 'um' : 'dois'}. Falta${left > 1 ? 'm' : ''} ${left === 1 ? 'um' : 'dois'}!` : 'Já tens os três tesouros! Vamos à máquina do tempo!',
         ]);
       },
     });
@@ -542,34 +703,7 @@ export class CavePlay {
 
   // ------------------------------------------------------------------ camp
   private buildCamp(obstacles: Obstacle[]): void {
-    const skins = [0xa47148, 0x8a5a34, 0xc49a6c];
-    const tents = [
-      [CAMP.x + 9, CAMP.z + 6],
-      [CAMP.x - 1, CAMP.z - 10],
-      [CAMP.x + 10, CAMP.z - 9],
-    ];
-    tents.forEach(([x, z], i) => {
-      const g = new THREE.Group();
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.2, 9, 1, true), mat(skins[i], { side: THREE.DoubleSide }));
-      cone.position.y = 2.1;
-      cone.castShadow = true;
-      g.add(cone);
-      const door = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.6), mat(0x3b2a1a, { side: THREE.DoubleSide }));
-      door.position.set(0, 0.8, 2.05);
-      door.rotation.x = -0.45;
-      g.add(door);
-      for (let k = 0; k < 5; k++) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 4), mat(0x6b4f35));
-        const a = (k / 5) * Math.PI * 2;
-        pole.position.set(Math.cos(a) * 0.15, 4.4, Math.sin(a) * 0.15);
-        pole.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4);
-        g.add(pole);
-      }
-      g.position.set(x, 0, z);
-      g.lookAt(CAMP.x, 0, CAMP.z); // the door faces the fire
-      this.root.add(g);
-      obstacles.push(box(x, z, 2.2));
-    });
+    this.buildCliff(obstacles);
     // mammoth-tusk arch at the camp's entrance (towards her arrival, −X)
     const ivory = mat(0xfff3d6);
     for (const s of [-1, 1]) {
@@ -596,6 +730,122 @@ export class CavePlay {
     this.root.add(frame);
     obstacles.push(box(CAMP.x - 6.2, CAMP.z + 3.3, 0.8));
     addNoSpawnZone({ minX: CAMP.x - 14, maxX: CAMP.x + 13, minZ: CAMP.z - 12, maxZ: CAMP.z + 9 });
+  }
+
+  // ------------------------------------------------------------------ the family's caves
+  /**
+   * A rock cliff behind the camp with three cave mouths (their homes), a fire burning at each door (Telmo 2026-12-09:
+   * "cavernas nas rochas a servir de casa com fogo à porta"). She can step into a mouth: inside, a bed of furs.
+   */
+  private buildCliff(obstacles: Obstacle[]): void {
+    const X = CLIFF.x;
+    const DEPTH = 9;
+    const HW = 1.9; // half width of a mouth
+    const MH = 3.0; // mouth height
+    const IN = 3.4; // how deep the cave goes
+    const rock = mat(0x8d8174);
+    const rockDark = mat(0x766b5f);
+    const cr = rng(77);
+    const heightAt = (z: number) => 6.5 + Math.sin(z * 0.23) * 1.2 + Math.sin(z * 0.61 + 1) * 0.6;
+    // wall segments between the mouths
+    const edges = [CLIFF.z0, ...CLIFF.doors.flatMap((d) => [d - HW, d + HW]), CLIFF.z1];
+    for (let i = 0; i < edges.length; i += 2) {
+      const za = edges[i];
+      const zb = edges[i + 1];
+      const h = heightAt((za + zb) / 2);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(DEPTH, h, zb - za), i % 4 ? rockDark : rock);
+      seg.position.set(X + DEPTH / 2, h / 2, (za + zb) / 2);
+      seg.castShadow = seg.receiveShadow = true;
+      this.root.add(seg);
+      obstacles.push({ minX: X - 0.6, maxX: X + DEPTH, minZ: za, maxZ: zb });
+    }
+    for (const d of CLIFF.doors) {
+      const h = heightAt(d);
+      // the rock above the mouth and behind the cave
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(DEPTH, h - MH, HW * 2), rock);
+      lintel.position.set(X + DEPTH / 2, MH + (h - MH) / 2, d);
+      lintel.castShadow = true;
+      this.root.add(lintel);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(DEPTH - IN, MH, HW * 2), rockDark);
+      back.position.set(X + IN + (DEPTH - IN) / 2, MH / 2, d);
+      this.root.add(back);
+      obstacles.push({ minX: X + IN - 0.3, maxX: X + DEPTH, minZ: d - HW, maxZ: d + HW });
+      // inside: a dark lining (seen from the inside only), so it reads as a hole in the rock
+      const lining = new THREE.Mesh(new THREE.BoxGeometry(IN, MH - 0.02, HW * 2 - 0.04), mat(0x3b2b1f, { side: THREE.BackSide }));
+      lining.position.set(X + IN / 2 + 0.01, MH / 2 + 0.01, d);
+      this.root.add(lining);
+      // rounded top corners of the mouth
+      for (const s of [-1, 1]) {
+        const c = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), rockDark);
+        c.position.set(X - 0.1, MH - 0.15, d + s * (HW - 0.2));
+        this.root.add(c);
+      }
+      // a bed of furs and a few bones inside
+      const bed = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 5), mat(0xa47148));
+      bed.scale.set(1.1, 0.18, 0.75);
+      bed.position.set(X + IN - 1.1, 0.12, d + 0.4);
+      this.root.add(bed);
+      const bed2 = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 5), mat(0xd9b48a));
+      bed2.scale.set(1, 0.16, 0.8);
+      bed2.position.set(X + IN - 1.0, 0.16, d - 0.6);
+      this.root.add(bed2);
+      // a hide hanging by the door
+      const hide = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), mat(0xc49a6c, { side: THREE.DoubleSide }));
+      hide.position.set(X - 0.62, 1.6, d + HW + 0.9);
+      hide.rotation.y = -Math.PI / 2;
+      this.root.add(hide);
+      // the fire at the door (always burning: it keeps them warm and the animals away)
+      const fx = X - 2.4;
+      const fz = d - 1.6;
+      const stone = mat(0x6e7073);
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2;
+        const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), stone);
+        s.position.set(fx + Math.cos(a) * 0.62, 0.12, fz + Math.sin(a) * 0.62);
+        this.root.add(s);
+      }
+      const wood = mat(0x5c3d24);
+      for (let k = 0; k < 3; k++) {
+        const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), wood);
+        l.rotation.z = Math.PI / 2 - 0.5;
+        l.rotation.y = (k / 3) * Math.PI;
+        l.position.set(fx, 0.25, fz);
+        this.root.add(l);
+      }
+      const cols = [0xffd43b, 0xff922b, 0xff6b3b];
+      for (let k = 0; k < 4; k++) {
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.2 - k * 0.03, 0.75 - k * 0.08, 7), new THREE.MeshBasicMaterial({ color: cols[k % 3], transparent: true, opacity: 0.9 }));
+        f.position.set(fx + (k - 1.5) * 0.11, 0.48, fz + ((k * 5) % 3 - 1) * 0.1);
+        this.root.add(f);
+        this.doorFlames.push(f);
+      }
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff9a3c, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.position.set(fx, 0.9, fz);
+      glow.scale.setScalar(3.2);
+      this.root.add(glow);
+      this.doorGlows.push(glow);
+      obstacles.push(box(fx, fz, 0.75, 0.5));
+    }
+    // a lumpy top and lumpy corners, so it reads as rock, not a wall
+    for (let i = 0; i < 26; i++) {
+      const z = CLIFF.z0 + cr() * (CLIFF.z1 - CLIFF.z0);
+      const s = 1.4 + cr() * 1.6;
+      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), i % 2 ? rock : rockDark);
+      b.position.set(X + 1 + cr() * (DEPTH - 1), heightAt(z) - 0.3 + cr() * 0.8, z);
+      b.rotation.set(cr() * 3, cr() * 3, 0);
+      b.castShadow = true;
+      this.root.add(b);
+    }
+    for (const z of [CLIFF.z0, CLIFF.z1]) {
+      for (let k = 0; k < 3; k++) {
+        const b = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2 - k * 0.4, 0), k % 2 ? rock : rockDark);
+        b.position.set(X + 1.2 + k * 2.6, 1.4 + k * 0.6, z + (z < 0 ? -0.6 : 0.6));
+        b.rotation.y = k;
+        this.root.add(b);
+      }
+      obstacles.push({ minX: X - 1.2, maxX: X + DEPTH, minZ: z - 2.6, maxZ: z + 2.6 });
+    }
+    addNoSpawnZone({ minX: X - 4, maxX: X + DEPTH + 2, minZ: CLIFF.z0 - 3, maxZ: CLIFF.z1 + 3 });
   }
 
   // ------------------------------------------------------------------ hearth
@@ -749,7 +999,7 @@ export class CavePlay {
       interact: () => {
         const n = this.ctx.bagCount('bagas');
         if (n <= 0) {
-          this.greet(this.mother, ['Olá! Apanhas bagas para nós? Põe-nas aqui no cesto.']);
+          this.greet(this.mother, ['Olá! Estou a preparar uma pele para fazer roupa.', 'Apanhas bagas para nós? Põe-nas aqui no cesto.']);
           return;
         }
         this.ctx.useUp('bagas', n);
@@ -850,7 +1100,7 @@ export class CavePlay {
   // ------------------------------------------------------------------ treasures
   private readonly treasures: { g: THREE.Group; glint: THREE.Group; id: ArtId; y: number }[] = [];
   /** A treasure lying in plain sight with golden sparkles: walking up to it (or tapping it) = it's hers. */
-  private placeTreasure(id: ArtId, model: THREE.Object3D, scale: number, x: number, z: number, y = 0): THREE.Group {
+  private placeTreasure(id: ArtId, model: THREE.Object3D, scale: number, x: number, z: number, y = 0, canTake: () => boolean = () => true): THREE.Group {
     const g = new THREE.Group();
     model.scale.setScalar(scale);
     g.add(model);
@@ -865,12 +1115,72 @@ export class CavePlay {
       position: new THREE.Vector3(x, 0, z),
       radius: 1.7,
       interact: () => {
-        if (this.hasArt(id)) return;
+        if (this.hasArt(id) || !canTake()) return;
         glint.removeFromParent();
         this.award(id, g);
       },
     });
     return g;
+  }
+
+  // ------------------------------------------------------------------ the sleeping cave bear + the mammoth tusk
+  private buildBear(obstacles: Obstacle[]): Sleeper {
+    const rig = caveBear();
+    rig.root.position.set(BEAR.x, 0, BEAR.z);
+    rig.root.rotation.y = Math.PI / 2; // faces +X
+    this.root.add(rig.root);
+    obstacles.push({ minX: BEAR.x - 2, maxX: BEAR.x + 3.3, minZ: BEAR.z - 1.4, maxZ: BEAR.z + 1.4, height: 1.9 });
+    // its den: big rocks behind and round it, open towards +X
+    const rock = mat(0x8d8174);
+    const rockDark = mat(0x766b5f);
+    const rr = rng(61);
+    const rocks: [number, number, number][] = [
+      [-4.2, 0, 3.2], [-3.6, -3, 2.6], [-3.6, 3, 2.6], [-1.2, -3.8, 2.0], [-1.2, 3.8, 2.0], [-2.6, 0, 2.4],
+    ];
+    for (const [dx, dz, sz] of rocks) {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), rr() > 0.5 ? rock : rockDark);
+      m.position.set(BEAR.x + dx, sz * 0.55, BEAR.z + dz);
+      m.rotation.set(rr(), rr(), rr());
+      m.castShadow = true;
+      this.root.add(m);
+      obstacles.push({ minX: BEAR.x + dx - sz * 0.75, maxX: BEAR.x + dx + sz * 0.75, minZ: BEAR.z + dz - sz * 0.75, maxZ: BEAR.z + dz + sz * 0.75 });
+    }
+    // old mammoth bones scattered in front of the den
+    const bone = mat(0xefe3c8);
+    for (let i = 0; i < 6; i++) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.9 + rr() * 0.6, 6), bone);
+      b.rotation.set(Math.PI / 2, rr() * Math.PI, 0);
+      b.position.set(BEAR.x + 3.5 + rr() * 4, 0.1, BEAR.z - 3 + rr() * 6);
+      this.root.add(b);
+    }
+    addNoSpawnZone({ minX: BEAR.x - 8, maxX: TUSK.x + 4, minZ: BEAR.z - 7, maxZ: BEAR.z + 7 });
+    const sleeper = new Sleeper({
+      rig: { root: rig.root, head: rig.head, lids: rig.lids, jaw: rig.jaw, chest: rig.chest },
+      at: { x: (BEAR.x + TUSK.x) / 2, z: (BEAR.z + TUSK.z) / 2 },
+      zone: 13,
+      headDown: 0.3,
+      headUp: -0.25,
+      voice: 95,
+      ctx: this.ctx,
+      onWake: () => {
+        this.bearWakeTalk++;
+        const still = this.ctx.isBoy() ? 'quietinho' : 'quietinha';
+        this.tell(
+          this.bearWakeTalk === 1
+            ? ['Ups! O urso acordou!', `Só podes andar quando ele ressona. Quando ele parar, fica ${still}!`]
+            : this.bearWakeTalk % 2
+              ? [`Acordou outra vez! Quando ele parar de ressonar, fica ${still}!`]
+              : ['Acordou! Tenta outra vez!'],
+        );
+      },
+    });
+    if (this.hasArt('mamute')) sleeper.deep = true;
+    this.placeTreasure('mamute', tuskModel(), 3.2, TUSK.x, TUSK.z, 0, () => {
+      if (sleeper.phase === 'awake') return false;
+      sleeper.deep = true; // got it: it sleeps soundly now
+      return true;
+    });
+    return sleeper;
   }
 
   // ------------------------------------------------------------------ painting
@@ -893,13 +1203,6 @@ export class CavePlay {
         interact: () => this.paint(i),
       });
     }
-    // the lamp on a ledge (shows once the wall has PAINT_NEED new paintings). Its interactable is made now:
-    // main.ts reads `things` only once, when the age is built.
-    // the stone lamp, lit, on a ledge by the paintings: a treasure, there from the start
-    const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 1.2), mat(0x766b5f));
-    ledge.position.set(this.world.wallX + 0.6, 0.25, CAVE.z1 - 1.6);
-    this.root.add(ledge);
-    this.placeTreasure('lamparina', lampModel(true), 2.2, ledge.position.x + 0.3, ledge.position.z, 0.5);
   }
   private painted(): number {
     let n = 0;
@@ -978,9 +1281,14 @@ export class CavePlay {
   // ------------------------------------------------------------------ Nara's hints (eraguide.ts asks)
   hint(): string | null {
     const opts: string[] = [];
-    const where: Record<ArtId, string> = { pedra: 'ao pé da fogueira', flauta: 'nas pedras do rio', lamparina: 'dentro da gruta' };
+    const still = this.ctx.isBoy() ? 'quietinho' : 'quietinha';
+    const where: Record<ArtId, string> = {
+      pedra: 'Há um tesouro a brilhar ao pé da fogueira!',
+      agulha: 'Há um tesouro a brilhar ao pé da minha mãe, junto à pele esticada!',
+      mamute: `O dente de mamute está ao pé do urso a dormir! Só andas quando ele ressona. Quando ele parar, fica ${still}!`,
+    };
     const missing = CAVE_ARTEFACTS.filter((a) => !this.hasArt(a));
-    if (missing.length && !this.ready()) return `Há um tesouro a brilhar ${where[missing[Math.floor(Math.random() * missing.length)]]}!`;
+    if (missing.length && !this.ready()) return where[missing[Math.floor(Math.random() * missing.length)]];
     if (!this.lit()) opts.push('A fogueira está apagada. Bate as pedras para fazer fogo!');
     opts.push('O meu avô conta histórias ao pé do fogo. Toca nele!');
     if (this.painted() < PAINT_NEED) opts.push('Vamos pintar a parede da gruta? É ali, nas rochas!');
@@ -999,6 +1307,11 @@ export class CavePlay {
     const p = this.ctx.player;
 
     if (this.born > 2.5) this.once('caves:arrived', ['Há muitos milhares de anos!', 'As pessoas viviam em grutas e vestiam peles.']);
+    if (this.born > 4)
+      this.once('caves:goal', ['Aqui a máquina do tempo também precisa de cem moedas e de três tesouros:', 'uma pedra lascada, uma agulha de osso e um dente de mamute.']);
+    if (!this.hasArt('mamute') && this.near(TUSK.x, TUSK.z, 22))
+      this.once('caves:bear', ['Chiu! Um urso das cavernas a dormir!', 'Ao pé dele há um dente de mamute. É um tesouro!', `Só podes andar quando ele ressona. Quando ele parar, fica ${this.ctx.isBoy() ? 'quietinho' : 'quietinha'}!`]);
+    this.sleeper.update(dt, paused);
     if (this.near(CAMP.x, CAMP.z, 14)) this.once('caves:camp', ['O acampamento da família!', 'Olá! Olá!']);
     if (this.near((CAVE.back + CAVE.front) / 2, (CAVE.z0 + CAVE.z1) / 2, 11)) this.once('caves:cave', ['Uma gruta com pinturas!', 'Toca na parede para pintares também.']);
     if (this.near(FISHING.x, FISHING.z, 4)) this.once('caves:river', ['Quando o peixe saltar, toca nele!']);
@@ -1025,6 +1338,8 @@ export class CavePlay {
       f.visible = lit;
       f.scale.set(1, 0.8 + Math.abs(Math.sin(this.t * 9 + i * 1.7)) * 0.5, 1);
     });
+    this.doorFlames.forEach((f, i) => f.scale.set(1, 0.75 + Math.abs(Math.sin(this.t * 8 + i * 2.1)) * 0.55, 1));
+    this.doorGlows.forEach((g, i) => (g.material.opacity = 0.45 + Math.sin(this.t * 11 + i * 3) * 0.1));
     this.fireLight.intensity = lit ? 9 + Math.sin(this.t * 13) * 1.5 : 0;
     if (lit && Math.random() < dt * 3) this.burst(new THREE.Vector3(CAMP.x, 1.1, CAMP.z), 1, 0xffa94d, 0.6, 0.12, true);
 
@@ -1051,7 +1366,7 @@ export class CavePlay {
         k.armL.rotation.z = -2.4;
         k.armR.rotation.z = 2.4;
       } else {
-        // chasing each other round the tents
+        // chasing each other round the camp
         const a = this.t * 0.35 + i * 0.6;
         const R = 12;
         k.group.position.set(CAMP.x + Math.cos(a) * R, Math.abs(Math.sin(this.t * 9 + i)) * 0.08, CAMP.z + Math.sin(a) * R * 0.75);
@@ -1151,9 +1466,15 @@ export class CavePlay {
     }
   }
 
+  /** The age's three treasures for the top-left counter (ui.ts): found or not yet. */
+  treasureList(): { icon: string; have: boolean }[] {
+    return CAVE_ARTEFACTS.map((a) => ({ icon: ART_ICON[a], have: this.hasArt(a) }));
+  }
+
   debug(): Record<string, unknown> {
     return {
       ...this.machine.debug(),
+      bear: this.sleeper.debug(),
       fire: this.lit(),
       painted: this.painted(),
       fish: !!this.fish,
@@ -1163,10 +1484,27 @@ export class CavePlay {
 
   dispose(): void {
     this.machine.dispose();
+    this.sleeper.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
     this.wallTex.dispose();
   }
+}
+
+let glowTex: THREE.CanvasTexture | null = null;
+/** A soft round glow (the light of a fire, without a real light). */
+function glowTexture(): THREE.CanvasTexture {
+  if (glowTex) return glowTex;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  const g = cv.getContext("2d")!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)");
+  gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  glowTex = new THREE.CanvasTexture(cv);
+  return glowTex;
 }
 
 function box(x: number, z: number, h: number, height?: number): Obstacle {

@@ -68,6 +68,8 @@ export interface GameCtx {
    * the idle pause is held off. Always call it again with false. Do not use it for questions (main does that).
    */
   hold(on: boolean): void;
+  /** Cancel a walk-by-tap in progress (she stops where she is; held arrow keys are not touched). */
+  stopWalking?(): void;
   /**
    * While hold()'d on stairs: keep the walk cycle running at `speed` m/s (legs swing). Pass the next point
    * `(faceX, faceZ)` so she faces the step she's walking to. Call with 0 when the climb ends (hold(false) also clears it).
