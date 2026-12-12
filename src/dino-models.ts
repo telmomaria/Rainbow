@@ -697,3 +697,72 @@ export function rexTooth(size = 1): THREE.Group {
   g.add(root);
   return g;
 }
+
+/** A drop of amber (honey-coloured, see-through) with a little mosquito inside; ~0.3 m tall at size 1. */
+export function amber(size = 1): THREE.Group {
+  const g = new THREE.Group();
+  const drop = new THREE.Mesh(
+    new THREE.SphereGeometry(0.15, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xffa31a, emissive: 0x7a3c00, emissiveIntensity: 0.35, roughness: 0.15, transparent: true, opacity: 0.72, depthWrite: false }),
+  );
+  drop.scale.set(1, 1.25, 0.8);
+  drop.position.y = 0.17;
+  drop.renderOrder = 2;
+  g.add(drop);
+  // the mosquito: dark body, two thin wings, long legs
+  const bug = new THREE.Group();
+  const dark = mat(0x2a1a0a);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.09, 5), dark);
+  body.rotation.z = Math.PI / 2;
+  bug.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 5), dark);
+  head.position.x = 0.05;
+  bug.add(head);
+  const wingM = new THREE.MeshBasicMaterial({ color: 0xfff3d0, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.CircleGeometry(0.03, 8), wingM);
+    w.scale.set(1.6, 0.6, 1);
+    w.position.set(-0.01, 0.012, s * 0.03);
+    w.rotation.x = -Math.PI / 2 + s * 0.4;
+    bug.add(w);
+  }
+  for (const s of [-1, 1])
+    for (const k of [-0.025, 0, 0.025]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.07, 3), dark);
+      leg.position.set(k, -0.02, s * 0.022);
+      leg.rotation.x = s * 0.9;
+      bug.add(leg);
+    }
+  bug.position.y = 0.17;
+  bug.rotation.y = 0.5;
+  g.add(bug);
+  g.scale.setScalar(size);
+  return g;
+}
+
+/** A very old conifer (thick trunk, layered dark crown) with golden resin running down the trunk; ~9 m tall. */
+export function ancientTree(): THREE.Group {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 6, 9), mat(0x6b4a2e, { roughness: 1 }));
+  trunk.position.y = 3;
+  g.add(trunk);
+  const crown = mat(0x2f5a2c);
+  [
+    [2.6, 2.2, 5.4],
+    [2.1, 2, 6.8],
+    [1.5, 1.8, 8],
+    [0.8, 1.4, 9],
+  ].forEach(([r, h, y]) => {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), crown);
+    c.position.y = y;
+    g.add(c);
+  });
+  // resin runs (on the +Z side, where the amber hangs)
+  const resin = mat(0xd98a1a, { roughness: 0.3, emissive: 0x4a2200, emissiveIntensity: 0.3 });
+  for (const [x, len, y] of [[-0.18, 0.9, 1.9], [0.15, 0.6, 2.4], [0.02, 1.2, 1.5]]) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, len, 5), resin);
+    r.position.set(x, y, 0.66 - (y - 1.4) * 0.05);
+    g.add(r);
+  }
+  return g;
+}

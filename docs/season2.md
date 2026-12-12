@@ -54,7 +54,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 | **Bichos maus** | **Velocirraptores** (pequenos, guinchos, fogem quando ela pára). |
 | **Ganha** | Fósseis escondidos (2) · levar os ovos perdidos ao ninho (3). |
 | **Gasta** | Nada (a fruta é grátis — Telmo 2026-12-09). |
-| **Artefactos** | Fóssil de amonite · pegada em pedra · dente de tiranossauro (era o ovo até 2026-12-09). |
+| **Artefactos** | Fóssil de amonite · âmbar com um mosquito (era a pegada em pedra até 2026-12-12) · dente de tiranossauro (era o ovo até 2026-12-09). |
 
 **Construído (2026-12-08, por validar pelo Telmo).** Nível 17 do jogo (`CITIES[16]`, `kind: 'dino'`): `src/dino.ts` (vale),
 `src/dinoplay.ts` (o que se faz), `src/dinoguide.ts` (Pipo), `src/dino-models.ts` (modelos). Chega-se pelo botão
@@ -66,7 +66,7 @@ camelo…), lembranças e acessórios que ficam na personagem, bilhetes para esp
 - Ninho: ao chegar perto os 3 ovos partem-se (bebés). 3 ovos perdidos pelo vale (tocar = 🐣 no inventário) → levá-los ao ninho = +3 moedas cada. (O ovo de pedra deixou de ser tesouro a 2026-12-09.)
 - **Tiranossauro a dormir** (Telmo 2026-12-09: "alguma tarefa que seja difícil, sem acordar o tiranossauro"), a oeste, deitado de lado para o vale; o **dente de tiranossauro** (tesouro) brilha à frente do focinho. Jogo do "macaquinho do chinês" (`src/sleeper.ts`): enquanto ressona (som + "Z" a subir) ela pode andar; para de ressonar, resmunga e levanta a cabeça (~1,4 s, quem ia por toque para) → abre os olhos ~2,6 s: se ela se mexer dentro da zona (15 m), acorda, ruge e empurra-a para trás (sem perder moedas), e volta a dormir. Depois de apanhar o dente dorme descansado.
 - Vale dos fósseis: 4 montes com um osso (tocar = escava, +2 cada); a pedra grande do meio (com brilhos dourados) abre-se → **fóssil de amonite**.
-- Pegadas gigantes (grandes e escuras, sem fetos por cima) desde mesmo à frente da chegada até à cascata → laje com brilhos dourados e a **pegada de pedra**.
+- Pegadas gigantes (grandes e escuras, sem fetos por cima) desde mesmo à frente da chegada até à cascata → árvore muito antiga com o **âmbar com um mosquito** no tronco (brilhos dourados; até 2026-12-12 era a laje com a pegada de pedra). Há mais pegadas soltas, mais pequenas, pelo vale.
 - Arbusto de fruta: tocar = fruta na mão, **grátis** (uma de cada vez). A fruta serve para o **tricerátopo**: chegar ao pé dele com ela = come e deixa-a subir; tocar nele / Enter = sobe e dá uma volta ao prado. Sem fruta abana a cabeça ("O tricerátopo tem fome. Traz-lhe uma fruta do arbusto!"). Os braquiossauros e os bebés também comem fruta (corações); o Pipo não (andava sempre ao pé dela e comia a fruta toda).
 - Géiser (sozinho, ao chegar perto, ao tocar) · cascata com arco-íris (beber = energia) · fetos que abanam quando ela passa · pterossauro que a acompanha lá no alto · braquiossauros a beber no lago · vulcão ao longe (fumega).
 - Bichos maus: **velocirraptores** (guincham, não falam; fogem quando ela pára; mesmas regras dos monstros).
@@ -100,7 +100,7 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 - **Avô** sentado ao lume (tocar / Enter): conta uma história e toca flauta (a flauta já não é tesouro).
 - **Gruta pintada:** 2 pinturas antigas; tocar na parede = ela pinta (mão, bisonte, cavalo, veado, mamute…, aparecem devagar). 4 pinturas = +3 moedas.
 - **Bagas** em 7 arbustos (voltam a crescer em 60 s) → cesto da mãe = +2 moedas cada mão-cheia. **Colar** de conchas e dentes no tapete da mãe = 3 moedas (fica nela, gravado).
-- **Tambor** (tocar / Enter): bum-bum e as crianças dançam. **Rio**: nas pedras salta um peixe de vez em quando; tocar / Enter com ele no ar = apanhado (🐟). O caçador faz uma lança, a mãe raspa uma pele, duas crianças correm à volta das cabanas.
+- **Tambor** (tocar / Enter): bum-bum e as crianças dançam. **Rio**: nas pedras salta um peixe a cada 15 s, devagar (2,1 s no ar); tem de se tocar no peixe (ou Enter) com ele no ar = apanhado (🐟) — Telmo 2026-12-12. O caçador faz uma lança, a mãe raspa uma pele, duas crianças correm à volta das cabanas.
 - **Lobos** (bichos maus): uivam, perseguem; **têm medo do fogo aceso** (não se aproximam da fogueira e fogem dela quando está ao pé do lume).
 - Máquina com 100 moedas + 3 tesouros: salta para a Mesopotâmia (nível 3, desde 2026-12-09).
 - **Confirmado pelo Telmo (2026-12-09):** os tesouros da época anterior ficam na máquina · bagas valem 2 cada mão-cheia · tesouros = pedra lascada, agulha de osso, dente de mamute.

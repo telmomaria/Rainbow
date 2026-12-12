@@ -15,9 +15,10 @@ import { PERSON_CLEAR, type Obstacle } from './world';
  */
 
 const MEET_RADIUS = PERSON_CLEAR + 0.35;
-const FOLLOW_DIST = 3.2; // he keeps this far behind her (outside the question radius)
+const FOLLOW_DIST = 6; // he keeps this far behind her (Telmo 2026-12-12: 3,2 m = always bumping into him)
+const PERSONAL = 4; // closer than this (she turned round / walked back) he steps out of her way
 const RUN_SPEED = 7.2; // a bit faster than her (6.5 m/s), so he keeps up
-const QUESTION_EVERY = 40; // s between questions
+const QUESTION_EVERY = 90; // s between questions (40 s was too often)
 const HINT_EVERY = 55; // s between hints
 const BODY_R = 0.5;
 /** Guides who already introduced themselves (this page session). */
@@ -55,7 +56,8 @@ export class DinoGuide {
   private readonly reserved = new Set<string>();
   private ready = false;
   private armed = true;
-  private qWait = 12; // first question soon after arriving
+  private qWait = 25; // first question a little after arriving
+  private ignored = 0;
   private hintWait = 30;
   private t = 0;
   private waitSpot: THREE.Vector3 | null = null;
@@ -124,7 +126,7 @@ export class DinoGuide {
       chirp(this.look.intro, this.look.pitch);
     }
 
-    // a question gets ready every ~40 s; then he runs a little ahead of her and waits
+    // a question gets ready every ~90 s; then he runs a little ahead of her and waits
     if (!this.ready) {
       this.qWait -= dt;
       if (this.qWait <= 0) {
@@ -154,11 +156,21 @@ export class DinoGuide {
     } else this.stuck = 0;
     if (this.ready && this.armed) {
       // wait a few metres in front of her (where she is looking); if she wanders off, pick a new spot
+      // to one SIDE of her path, not in it: she only gets the question if she goes up to him (Telmo 2026-12-12)
       if (!this.waitSpot || Math.hypot(this.waitSpot.x - player.x, this.waitSpot.z - player.z) > 14) {
+        if (this.waitSpot && ++this.ignored >= 3) {
+          // she walked past him three times: she is busy — he asks later
+          this.reserved.delete(this.pipo.question.id);
+          this.ready = false;
+          this.waitSpot = null;
+          this.ignored = 0;
+          this.qWait = 60;
+          return null;
+        }
         const h = this.heading();
         this.waitSpot = g.position.clone();
-        for (const off of [0, 0.5, -0.5, 1, -1]) {
-          const spot = new THREE.Vector3(player.x - Math.sin(h + off) * 4.5, 0, player.z - Math.cos(h + off) * 4.5);
+        for (const off of [0.9, -0.9, 1.2, -1.2, 0.7, -0.7]) {
+          const spot = new THREE.Vector3(player.x - Math.sin(h + off) * 6.5, 0, player.z - Math.cos(h + off) * 6.5);
           if (isFree(spot.x, spot.z, BODY_R + 0.3, this.obstacles)) {
             this.waitSpot = spot;
             break;
@@ -172,7 +184,13 @@ export class DinoGuide {
       if (d > FOLLOW_DIST) {
         const k = (d - FOLLOW_DIST) / d;
         const to = new THREE.Vector3(g.position.x + (player.x - g.position.x) * k, 0, g.position.z + (player.z - g.position.z) * k);
-        speed = this.moveTo(to, dt, 0.2, d > 8 ? RUN_SPEED : 4);
+        speed = this.moveTo(to, dt, 0.2, d > 10 ? RUN_SPEED : 4);
+      } else if (d < PERSONAL && d > 0.01) {
+        // she came towards him: he trots out of her way (back and to the side)
+        const ax = (g.position.x - player.x) / d;
+        const az = (g.position.z - player.z) / d;
+        const to = new THREE.Vector3(player.x + (ax - az * 0.6) * FOLLOW_DIST, 0, player.z + (az + ax * 0.6) * FOLLOW_DIST);
+        speed = this.moveTo(to, dt, 0.2, 5);
       } else face = { x: player.x, z: player.z };
     }
     if (face && speed === 0) turnTo(g, face.x - g.position.x, face.z - g.position.z, dt * 5);
@@ -236,12 +254,13 @@ export class DinoGuide {
     }
   }
 
-  /** The question was asked (right or wrong): he goes back to following her; the next one in ~40 s. */
+  /** The question was asked (right or wrong): he goes back to following her; the next one in ~90 s. */
   dismiss(n: QuestionNpc): void {
     this.reserved.delete(n.question.id);
     this.ready = false;
     this.armed = false;
     this.waitSpot = null;
+    this.ignored = 0;
     this.qWait = QUESTION_EVERY;
   }
 

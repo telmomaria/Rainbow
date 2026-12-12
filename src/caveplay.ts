@@ -68,6 +68,11 @@ function berriesModel(): THREE.Group {
   }
   return g;
 }
+/** Seconds a jumping fish stays in the air (was 1.3 s — too quick for 7-year-olds). */
+const FISH_AIR = 2.1;
+/** Seconds between jumps while she stands at the rocks (Telmo 2026-12-12: one every 15 s). */
+const FISH_EVERY = 15;
+
 function fishModel(cooked = false): THREE.Group {
   const g = new THREE.Group();
   const m = mat(cooked ? 0xc9762b : 0x8fb3c8, { roughness: 0.5 });
@@ -599,7 +604,6 @@ export class CavePlay {
     this.fishMesh = fishModel(false);
     this.fishMesh.scale.setScalar(2.2);
     this.fishMesh.visible = false;
-    this.root.add(this.fishMesh);
     this.buildFishing();
   }
 
@@ -1244,9 +1248,8 @@ export class CavePlay {
       r.position.set(FISHING.x - 1.6 + k * 1.6, 0.12, FISHING.z + (k % 2) * 0.4);
       this.root.add(r);
     }
-    const spot = new THREE.Object3D();
-    spot.position.set(FISHING.x, 0, FISHING.z);
-    this.root.add(spot);
+    // she has to hit the fish itself (Telmo 2026-12-12); it flies slowly (FISH_AIR) so she can
+    this.root.add(this.fishMesh);
     this.things.push({
       object: this.fishMesh,
       position: new THREE.Vector3(FISHING.x, 0, FISHING.z),
@@ -1266,7 +1269,7 @@ export class CavePlay {
     this.root.add(m);
     this.spear = { mesh: m, t: 0, to };
     noise(0.3, 1200, 0.08);
-    if (this.fish && this.fish.t > 0.15 && this.fish.t < 1.15) {
+    if (this.fish && this.fish.t > 0.05 && this.fish.t < FISH_AIR - 0.05) {
       // caught! (it lands in her hands — no harm shown: it just flops into her bag)
       this.fish = null;
       this.fishMesh.visible = false;
@@ -1402,7 +1405,7 @@ export class CavePlay {
       spinGlints(tr.glint, this.t);
     }
 
-    // fishing: while she stands at the rocks a fish jumps every few seconds
+    // fishing: while she stands at the rocks a fish jumps every 15 s (the first one soon)
     if (this.near(FISHING.x, FISHING.z, 4.5) && !paused) {
       this.nextFish -= dt;
       if (!this.fish && this.nextFish <= 0) {
@@ -1414,14 +1417,14 @@ export class CavePlay {
     if (this.fish) {
       const f = this.fish;
       f.t += dt;
-      const u = f.t / 1.3;
+      const u = f.t / FISH_AIR;
       this.fishMesh.position.set(f.x + u * 1.5, Math.sin(Math.min(1, u) * Math.PI) * 1.8, RIVER.z0 + 2.4);
       this.fishMesh.rotation.x = -1.2 + u * 2.4;
       if (u >= 1) {
         this.burst(this.fishMesh.position.clone().setY(0.1), 6, 0xd0ebff, 1.4, 0.3);
         this.fish = null;
         this.fishMesh.visible = false;
-        this.nextFish = 2.5 + Math.random() * 2;
+        this.nextFish = FISH_EVERY;
       }
     }
     if (this.spear) {

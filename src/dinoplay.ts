@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { audioContext, tone } from './audio';
 import { feel } from './bus';
-import { ammonite, babyDino, egg, footprintMark, footprintStone, fruit, glints, mat, nest, ptero, rex, rexTooth, rng, spinGlints, trike } from './dino-models';
+import { amber, ammonite, ancientTree, babyDino, egg, footprintMark, footprintStone, fruit, glints, mat, nest, ptero, rex, rexTooth, rng, spinGlints, trike } from './dino-models';
 import { FALLS, FOSSILS, FRUIT_BUSH, GEYSER, LOST_EGGS, MACHINE, MEADOW, NEST, REX, REX_TOOTH, TRAIL, circleBoxes, type DinoWorld } from './dino';
 import { EraMachine, type EraMachineOpts } from './eramachine';
 import type { GameCtx } from './gamectx';
@@ -20,7 +20,8 @@ import type { Interactable, Obstacle } from './world';
  *    only walk while it snores; if she moves while it looks, it roars and pushes her away — Telmo 2026-12-09).
  *  - Fossil valley: four sandy mounds with a bone sticking out (touch = dig, +2 coins once each); the big rock in the
  *    middle splits open → artefact "fóssil de amonite".
- *  - Giant footprints from near her arrival to the waterfall: at the end, a slab with a footprint → artefact "pegada".
+ *  - Giant footprints from near her arrival towards the waterfall: they lead to a very old tree with a drop of amber on
+ *    its trunk (a mosquito inside) → artefact "âmbar" (Telmo 2026-12-12: replaces the stone footprint).
  *  - Fruit bush: tap = a fruit in her hand (free — Telmo 2026-12-09: "não podemos cobrar uma moeda por pegar fruta").
  *  - Triceratops: give it a fruit (walk up with it, or tap it) = it lets her climb on its back and walks one lap of its
  *    meadow. Without a fruit it shakes its head ("Traz-lhe uma fruta!"). Other dinosaurs eat a fruit too (hearts).
@@ -32,15 +33,15 @@ import type { Interactable, Obstacle } from './world';
  */
 
 /** The three artefacts of this age (flag `dino:art:<id>`, bag item `art-<id>`). */
-export const DINO_ARTEFACTS = ['amonite', 'pegada', 'dente'] as const;
+export const DINO_ARTEFACTS = ['amonite', 'ambar', 'dente'] as const;
 type ArtId = (typeof DINO_ARTEFACTS)[number];
-const ART_NAME: Record<ArtId, string> = { amonite: 'o fóssil de amonite', pegada: 'a pegada de pedra', dente: 'o dente de tiranossauro' };
+const ART_NAME: Record<ArtId, string> = { amonite: 'o fóssil de amonite', ambar: 'o âmbar com um mosquito', dente: 'o dente de tiranossauro' };
 /** Top-left treasure counter (ui.ts Hud.setTreasures): grey until found. */
-const ART_ICON: Record<ArtId, string> = { amonite: '🐚', pegada: '🦶', dente: '🦷' };
+const ART_ICON: Record<ArtId, string> = { amonite: '🐚', ambar: '🟠', dente: '🦷' };
 /** A short fact when it is found (the game is didactic). */
 const ART_FACT: Record<ArtId, string> = {
   amonite: 'A amonite era um animal do mar com uma concha em caracol.',
-  pegada: 'Um dinossauro enorme pisou aqui!',
+  ambar: 'O âmbar é resina de árvore que ficou dura. Este mosquito está lá dentro há milhões de anos!',
   dente: 'O tiranossauro tinha dentes maiores do que uma banana!',
 };
 /** What main.ts gives the time machine (eramachine.ts). */
@@ -52,6 +53,8 @@ const RIDE_SPEED = 2.4; // m/s round the meadow
 registerItem('dino-ovo', { name: 'ovo perdido', icon: '🐣', build: () => egg(0xfff3d6, 0xc9a26b, 0.7), edible: false });
 registerItem('dino-fruta', { name: 'fruta', icon: '🍒', build: fruit, edible: false });
 registerItem('art-amonite', { name: 'fóssil de amonite', icon: '🐚', build: () => ammonite(0.45), edible: false });
+registerItem('art-ambar', { name: 'âmbar com um mosquito', icon: '🟠', build: () => amber(1.6), edible: false });
+// (2026-12-12: the stone footprint is no longer a treasure; kept registered so an old bag still shows it)
 registerItem('art-pegada', { name: 'pegada de pedra', icon: '🦶', build: () => footprintStone(0.4), edible: false });
 registerItem('art-dente', { name: 'dente de tiranossauro', icon: '🦷', build: () => rexTooth(1.4), edible: false });
 // (2026-12-09: the stone egg is no longer a treasure; kept registered so an old bag still shows it)
@@ -179,7 +182,7 @@ export class DinoPlay {
   private readonly rockHalves: THREE.Mesh[] = [];
   private rockOpen = 0;
   private readonly ammo: THREE.Group;
-  // footprints
+  // footprints → the old tree with the amber
   private readonly slab: THREE.Group;
   // triceratops
   private readonly tri = trike();
@@ -228,14 +231,14 @@ export class DinoPlay {
     this.buildNest(obstacles);
     this.buildLostEggs();
     this.ammo = this.buildFossils(obstacles);
-    this.slab = this.buildTrail();
+    this.slab = this.buildTrail(obstacles);
     this.buildTrike(obstacles);
     this.buildBush(obstacles);
     this.buildGeyser(obstacles);
     this.buildFalls();
     this.sleeper = this.buildRex(obstacles);
-    // old saves (before 2026-12-09): the stone egg was a treasure
-    if (ctx.bagCount('art-ovo') > 0) ctx.useUp('art-ovo', ctx.bagCount('art-ovo'));
+    // old saves: the stone egg (before 2026-12-09) and the stone footprint (before 2026-12-12) were treasures
+    for (const k of ['art-ovo', 'art-pegada']) if (ctx.bagCount(k) > 0) ctx.useUp(k, ctx.bagCount(k));
     this.machine = new EraMachine(scene, obstacles, ctx, {
       at: MACHINE,
       prefix: 'dino',
@@ -530,7 +533,7 @@ export class DinoPlay {
   }
 
   // ------------------------------------------------------------------ footprints
-  private buildTrail(): THREE.Group {
+  private buildTrail(obstacles: Obstacle[]): THREE.Group {
     const pts = TRAIL.map((p) => new THREE.Vector2(p.x, p.z));
     let side = 1;
     for (let k = 0; k < pts.length - 1; k++) {
@@ -547,29 +550,49 @@ export class DinoPlay {
         side = -side;
       }
     }
+    // a few short tracks of smaller dinosaurs elsewhere in the valley (decoration, Telmo 2026-12-12)
+    for (const [x, z, h] of [[-5, -15, 0.6], [40, -10, 2.2], [-20, 10, -1], [10, 45, 3.6], [-40, -45, 1.2]]) {
+      for (let k = 0; k < 5; k++) {
+        const m = footprintMark(0x5a4a34, 1.3);
+        const f = k * 1.6;
+        const sd = k % 2 ? 0.45 : -0.45;
+        m.position.set(x - Math.sin(h) * f + Math.cos(h) * sd, 0.012, z - Math.cos(h) * f - Math.sin(h) * sd);
+        m.rotation.y = h;
+        this.root.add(m);
+      }
+    }
+    // at the end: a very old tree with a drop of amber on its trunk, facing the trail (she comes from +X)
     const end = TRAIL[TRAIL.length - 1];
-    const slab = footprintStone(2.2);
-    slab.position.set(end.x, 0, end.z);
-    this.root.add(slab);
+    const tx = end.x - 1.2;
+    const tz = end.z;
+    const tree = ancientTree();
+    tree.position.set(tx, 0, tz);
+    tree.rotation.y = Math.PI / 2; // its resin side (+Z local) towards +X
+    this.root.add(tree);
+    obstacles.push({ minX: tx - 0.8, maxX: tx + 0.8, minZ: tz - 0.8, maxZ: tz + 0.8, height: 6 });
+    const drop = amber(2.2);
+    drop.position.set(tx + 0.78, 1.05, tz);
+    drop.rotation.y = Math.PI / 2;
     // golden sparkles circling it, so the treasure shows from far away
     for (let i = 0; i < 4; i++) {
       const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.puff, color: 0xffe066, transparent: true, depthWrite: false }));
-      g.scale.setScalar(0.5);
+      g.scale.setScalar(0.25);
       g.userData.glint = i;
-      slab.add(g);
+      drop.add(g);
     }
-    slab.visible = !this.hasArt('pegada');
+    this.root.add(drop);
+    drop.visible = !this.hasArt('ambar');
     this.things.push({
-      object: slab,
-      position: new THREE.Vector3(end.x, 0, end.z),
+      object: tree,
+      position: new THREE.Vector3(tx + 0.8, 0, tz),
       radius: 2.4,
       interact: () => {
-        if (this.hasArt('pegada')) return;
-        this.burst(new THREE.Vector3(end.x, 0.3, end.z), 8, 0xffe066, 2, 0.4);
-        this.award('pegada', slab);
+        if (this.hasArt('ambar')) return;
+        this.burst(new THREE.Vector3(tx + 0.9, 1.2, tz), 8, 0xffe066, 2, 0.4);
+        this.award('ambar', drop);
       },
     });
-    return slab;
+    return drop;
   }
 
   // ------------------------------------------------------------------ triceratops
@@ -837,7 +860,7 @@ export class DinoPlay {
     const still = this.ctx.isBoy() ? 'quietinho' : 'quietinha';
     const treasure: Record<ArtId, string> = {
       amonite: 'Um tesouro: no vale dos fósseis há uma pedra grande. O que estará lá dentro?',
-      pegada: 'Um tesouro: vi pegadas gigantes ao pé da máquina do tempo! Vão dar à cascata!',
+      ambar: 'Um tesouro: segue as pegadas gigantes! Vão dar a uma árvore muito antiga.',
       dente: `Um tesouro: ao pé do tiranossauro a dormir há um dente! Só andas quando ele ressona. Quando ele parar, fica ${still}!`,
     };
     const missing = DINO_ARTEFACTS.filter((a) => !this.hasArt(a));
@@ -869,7 +892,7 @@ export class DinoPlay {
     if (this.born > 4 && !this.flag('dino:goal'))
       this.once('dino:goal', [
         'Para a máquina do tempo voltar a andar, precisa de cem moedas e de três tesouros desta época:',
-        'um fóssil de amonite, uma pegada de pedra e um dente de tiranossauro.',
+        'um fóssil de amonite, um âmbar com um mosquito e um dente de tiranossauro.',
         'Lá em cima, ao pé das moedas, vês os tesouros que já tens.',
       ]);
     // the tyrannosaurus: the first time she comes near
@@ -953,16 +976,15 @@ export class DinoPlay {
 
     // footprints: the first one she steps near
     if (this.near(TRAIL[0].x, TRAIL[0].z, 7)) this.once('dino:trail', ['Pegadas gigantes!', 'Vamos ver onde vão dar?']);
-    if (!this.hasArt('pegada')) {
-      this.slab.position.y = Math.abs(Math.sin(this.t * 2)) * 0.06;
+    if (!this.hasArt('ambar') && this.slab.parent === this.root && !this.flying.some((f) => f.g === this.slab)) {
       for (const c of this.slab.children) {
         const i = c.userData.glint as number | undefined;
         if (i === undefined) continue;
         const a = this.t * 1.5 + (i * Math.PI) / 2;
-        c.position.set(Math.cos(a) * 0.55, 0.45 + Math.sin(this.t * 3 + i) * 0.15, Math.sin(a) * 0.55); // (slab scale 2.2)
+        c.position.set(Math.cos(a) * 0.2, 0.17 + Math.sin(this.t * 3 + i) * 0.1, Math.sin(a) * 0.2); // (amber scale 2.2)
       }
       const end = TRAIL[TRAIL.length - 1];
-      if (this.near(end.x, end.z, 8)) this.once('dino:slab', ['Olha! Uma pedra com uma pegada!']);
+      if (this.near(end.x, end.z, 9)) this.once('dino:amber', ['Olha! Na árvore há uma pedra cor de mel!', 'Tem um mosquito lá dentro!']);
     }
 
     // triceratops: grazes, or walks its lap with her on its back
