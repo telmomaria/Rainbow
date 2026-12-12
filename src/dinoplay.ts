@@ -239,6 +239,17 @@ export class DinoPlay {
     this.sleeper = this.buildRex(obstacles);
     // old saves: the stone egg (before 2026-12-09) and the stone footprint (before 2026-12-12) were treasures
     for (const k of ['art-ovo', 'art-pegada']) if (ctx.bagCount(k) > 0) ctx.useUp(k, ctx.bagCount(k));
+    // a treasure counted as found but missing from her bag (the page closed while it flew to her, or she came back to
+    // this age after the machine kept it — Telmo 2026-12-12: "nem estão no terreno nem os tenho") goes back into the bag
+    // (after the game has finished starting: giving an item while the level is still being built breaks the start)
+    setTimeout(() => {
+      for (const a of DINO_ARTEFACTS) {
+        if (this.hasArt(a) && ctx.bagCount(`art-${a}`) === 0) {
+          ctx.give(`art-${a}`);
+          ctx.stowCarried();
+        }
+      }
+    }, 0);
     this.machine = new EraMachine(scene, obstacles, ctx, {
       at: MACHINE,
       prefix: 'dino',

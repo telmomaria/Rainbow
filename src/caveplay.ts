@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { audioContext, tone } from './audio';
 import { feel } from './bus';
-import { BEAR, BERRY_BUSHES, CAMP, CAVE, CAVE_MACHINE, CLIFF, FISHING, RIVER, TUSK, type CaveWorld } from './caves';
+import { BEAR, BERRY_BUSHES, CAMP, CAVE, CAVE_MACHINE, CLIFF, FISHING, RIVER, SEW, TUSK, type CaveWorld } from './caves';
 import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
 import type { GameCtx } from './gamectx';
 import { registerItem, registerWearable } from './items';
+import { rockFace } from './rockface';
 import { Sleeper } from './sleeper';
 import { addNoSpawnZone } from './spawn';
 import { buildFolk, type Folk } from './venue';
@@ -30,7 +31,7 @@ import type { Interactable, Obstacle } from './world';
  *  - Necklace of shells and teeth on the mother's skin mat: tap = 3 shells, she wears it (saved).
  *  - Time machine (where she arrived): eramachine.ts — 100 shells + the 3 artefacts.
  * Money: the normal coins (Telmo 2026-12-08 — the shells idea was dropped).
- * Treasures (Telmo 2026-12-08/09): the flint by the fire and the bone needle by the mother's skin frame lie in plain
+ * Treasures (Telmo 2026-12-08/09): the flint by the fire and the bone needle by the grandmother sewing near the river (2026-12-12) lie in plain
  * sight, sparkling (walk up = it's hers); the mammoth tusk is the hard one, by the sleeping bear.
  * Progress: flags `caves:*` (Novo jogo clears them).
  */
@@ -489,6 +490,9 @@ export class CavePlay {
   private readonly mother: Folk;
   private readonly grandpa: Folk;
   private readonly kids: Folk[] = [];
+  /** More of the family (Telmo 2026-12-12: "coloca mais gente"): workers with a looping arm move, and a woodcutter. */
+  private readonly workers: { f: Folk; arm: 'R' | 'L'; speed: number; amp: number; base: number }[] = [];
+  private wood: { f: Folk; t: number } | null = null;
   private grandpaTalk = 0;
   private dance = 0;
   // fire
@@ -507,6 +511,12 @@ export class CavePlay {
   // fishing
   private fish: { mesh: THREE.Group; t: number; x: number } | null = null;
   private nextFish = 2;
+  /** Where the next fish jumps (x) and whether the water already rippled for it. */
+  private fishX: number = FISHING.x;
+  private rippled = false;
+  private atBank = false;
+  /** The fishing interactable's spot: it follows her along the bank. */
+  private readonly fishSpot = new THREE.Vector3(FISHING.x, 0, FISHING.z);
   private readonly fishMesh: THREE.Group;
   private spear: { mesh: THREE.Mesh; t: number; to: THREE.Vector3 } | null = null;
   // flying artefacts
@@ -523,6 +533,17 @@ export class CavePlay {
   ) {
     scene.add(this.root);
     const obstacles = world.obstacles;
+    // a treasure counted as found but missing from her bag (the page closed while it flew to her, or she came back to
+    // this age after the machine kept it — Telmo 2026-12-12: "nem estão no terreno nem os tenho") goes back into the bag
+    // (after the game has finished starting: giving an item while the level is still being built breaks the start)
+    setTimeout(() => {
+      for (const a of CAVE_ARTEFACTS) {
+        if (this.hasArt(a) && ctx.bagCount(`art-${a}`) === 0) {
+          ctx.give(`art-${a}`);
+          ctx.stowCarried();
+        }
+      }
+    }, 0);
     this.machine = new EraMachine(scene, obstacles, ctx, {
       at: CAVE_MACHINE,
       prefix: 'caves',
@@ -555,8 +576,8 @@ export class CavePlay {
     log.rotation.y = this.grandpa.group.rotation.y;
     log.position.set(CAMP.x - 3.4, 0.25, CAMP.z - 2);
     this.root.add(log);
-    for (let i = 0; i < 2; i++) {
-      const k = cavePerson({ fur: i ? 0xc08a5a : 0x9a6a3a, skin: i ? 0xc68b5e : 0xe0b18b, hair: i ? 0x2b1d14 : 0x8a4a1a, dress: i === 1, long: i === 1, scale: 0.58 });
+    for (let i = 0; i < 3; i++) {
+      const k = cavePerson({ fur: [0x9a6a3a, 0xc08a5a, 0x7a5236][i], skin: [0xe0b18b, 0xc68b5e, 0xa8744e][i], hair: [0x8a4a1a, 0x2b1d14, 0x3b2414][i], dress: i === 1, long: i === 1, scale: 0.58 });
       this.root.add(k.group);
       this.kids.push(k);
     }
@@ -596,7 +617,8 @@ export class CavePlay {
     this.buildWall();
     // --- the three treasures, sparkling, in plain sight
     this.placeTreasure('pedra', flintModel(), 3.6, CAMP.x, CAMP.z + 2.8);
-    this.placeTreasure('agulha', needleModel(), 3.4, CAMP.x - 8.6, CAMP.z + 2.6);
+    this.buildMorePeople(obstacles);
+    this.placeTreasure('agulha', needleModel(), 3.4, SEW.x + 1.7, SEW.z - 0.6);
     this.sleeper = this.buildBear(obstacles);
     // old saves (before 2026-12-09): the bone flute and the stone lamp were treasures
     for (const k of ['art-flauta', 'art-lamparina']) if (ctx.bagCount(k) > 0) ctx.useUp(k, ctx.bagCount(k));
@@ -736,6 +758,117 @@ export class CavePlay {
     addNoSpawnZone({ minX: CAMP.x - 14, maxX: CAMP.x + 13, minZ: CAMP.z - 12, maxZ: CAMP.z + 9 });
   }
 
+  // ------------------------------------------------------------------ more people
+  private sit(f: Folk, x: number, z: number, rotY: number, obstacles: Obstacle[]): void {
+    f.group.position.set(x, -0.55, z);
+    f.group.rotation.y = rotY;
+    f.legL.rotation.x = f.legR.rotation.x = -1.3;
+    f.legL.position.z = f.legR.position.z = -0.3;
+    f.legL.position.y = f.legR.position.y = 0.62;
+    this.root.add(f.group);
+    obstacles.push(box(x, z, 0.85));
+  }
+  private buildMorePeople(obstacles: Obstacle[]): void {
+    const face = (fx: number, fz: number, tx: number, tz: number) => Math.atan2(-(tx - fx), -(tz - fz));
+    // the grandmother sewing furs on a log by the river path, a pile of furs and a drying frame beside her
+    const gran = cavePerson({ fur: 0x8f7a62, skin: 0xd9a77c, hair: 0xdfe3e6, dress: true, long: true });
+    this.sit(gran, SEW.x, SEW.z, face(SEW.x, SEW.z, SEW.x + 3, SEW.z - 2), obstacles);
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.4, 8), mat(0x6b4f35));
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = gran.group.rotation.y;
+    log.position.set(SEW.x, 0.25, SEW.z);
+    this.root.add(log);
+    for (let k = 0; k < 4; k++) {
+      const pelt = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 5), mat([0xa47148, 0xd9b48a, 0x7a5236, 0xc49a6c][k]));
+      pelt.scale.set(1, 0.14, 0.75);
+      pelt.position.set(SEW.x - 1.5, 0.08 + k * 0.1, SEW.z + 0.9);
+      pelt.rotation.y = k * 0.7;
+      this.root.add(pelt);
+    }
+    const frame = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2, 5), mat(0x6b4f35));
+      post.position.set(s * 0.9, 1, 0);
+      frame.add(post);
+    }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2, 5), mat(0x6b4f35));
+    bar.rotation.z = Math.PI / 2;
+    bar.position.y = 1.9;
+    frame.add(bar);
+    const hide = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.2), mat(0xc49a6c, { side: THREE.DoubleSide }));
+    hide.position.y = 1.25;
+    frame.add(hide);
+    frame.position.set(SEW.x - 2.6, 0, SEW.z - 2);
+    frame.rotation.y = 0.9;
+    this.root.add(frame);
+    obstacles.push(box(SEW.x - 2.6, SEW.z - 2, 0.8));
+    this.workers.push({ f: gran, arm: 'R', speed: 4, amp: 0.35, base: -1.1 });
+    this.things.push({
+      object: gran.group,
+      position: new THREE.Vector3(SEW.x, 0, SEW.z),
+      radius: 2.6,
+      keepClear: 1.7,
+      interact: () => this.greet(gran, ['Olá! Sou a avó.', 'Estou a coser peles para fazer roupa quentinha.']),
+    });
+    addNoSpawnZone({ minX: SEW.x - 4, maxX: SEW.x + 4, minZ: SEW.z - 4, maxZ: SEW.z + 3 });
+
+    // at the cliff: a young man knapping stone at the first fire, a mother with her baby at the second
+    const X = CLIFF.x;
+    const knap = cavePerson({ fur: 0x6e4a2c, skin: 0xc68b5e, hair: 0x1f150e, beard: false });
+    this.sit(knap, X - 3.4, CLIFF.doors[0] - 3.6, face(X - 3.4, CLIFF.doors[0] - 3.6, X - 2.4, CLIFF.doors[0] - 1.6), obstacles);
+    this.workers.push({ f: knap, arm: 'R', speed: 9, amp: 0.5, base: -0.9 });
+    const chips = mat(0x6e7073);
+    for (let k = 0; k < 5; k++) {
+      const c = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07, 0), chips);
+      c.position.set(X - 3.0 + (k % 3) * 0.2, 0.05, CLIFF.doors[0] - 3.0 + k * 0.1);
+      this.root.add(c);
+    }
+    const mum = cavePerson({ fur: 0xa06a40, skin: 0xd9a77c, hair: 0x5a3418, dress: true, long: true });
+    this.sit(mum, X - 3.4, CLIFF.doors[1] - 3.8, face(X - 3.4, CLIFF.doors[1] - 3.8, X - 2.4, CLIFF.doors[1] - 1.6), obstacles);
+    const baby = new THREE.Group();
+    const wrap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat(0xd9b48a));
+    wrap.scale.set(1, 0.8, 1.5);
+    baby.add(wrap);
+    const bh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), mat(0xe0b18b));
+    bh.position.set(0, 0.08, -0.25);
+    baby.add(bh);
+    baby.position.set(0, 1.25, -0.3);
+    mum.body.add(baby);
+    mum.armL.rotation.x = mum.armR.rotation.x = -1.2;
+    this.workers.push({ f: mum, arm: 'L', speed: 1.6, amp: 0.12, base: -1.2 });
+    this.things.push({
+      object: mum.group,
+      position: new THREE.Vector3(X - 3.4, 0, CLIFF.doors[1] - 3.8),
+      radius: 2.4,
+      keepClear: 1.7,
+      interact: () => this.greet(mum, ['Chiu… o bebé está a dormir.']),
+    });
+
+    // a woodcutter carrying a bundle of branches from the trees to the camp and back
+    const wc = cavePerson({ fur: 0x7a5a3a, skin: 0xb07a52, hair: 0x2b1d14, beard: true });
+    const bundle = new THREE.Group();
+    for (let k = 0; k < 5; k++) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5), mat(0x5c3d24));
+      b.rotation.z = Math.PI / 2;
+      b.position.set(0, (k % 2) * 0.09, (k - 2) * 0.08);
+      bundle.add(b);
+    }
+    bundle.position.set(0, 1.75, 0.05);
+    wc.body.add(bundle);
+    wc.armL.rotation.x = wc.armR.rotation.x = -2.6;
+    this.root.add(wc.group);
+    this.wood = { f: wc, t: 0 };
+    // the woodpile at the camp end of his path
+    for (let k = 0; k < 7; k++) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.4, 5), mat(0x5c3d24));
+      b.rotation.z = Math.PI / 2;
+      b.rotation.y = 0.4;
+      b.position.set(CAMP.x - 9 + (k % 3) * 0.05, 0.08 + Math.floor(k / 3) * 0.14, CAMP.z - 8 + (k % 3) * 0.16);
+      this.root.add(b);
+    }
+    obstacles.push(box(CAMP.x - 9, CAMP.z - 8, 0.7, 0.5));
+  }
+
   // ------------------------------------------------------------------ the family's caves
   /**
    * A rock cliff behind the camp with three cave mouths (their homes), a fire burning at each door (Telmo 2026-12-09:
@@ -747,43 +880,21 @@ export class CavePlay {
     const HW = 1.9; // half width of a mouth
     const MH = 3.0; // mouth height
     const IN = 3.4; // how deep the cave goes
-    const rock = mat(0x8d8174);
-    const rockDark = mat(0x766b5f);
-    const cr = rng(77);
     const heightAt = (z: number) => 6.5 + Math.sin(z * 0.23) * 1.2 + Math.sin(z * 0.61 + 1) * 0.6;
-    // wall segments between the mouths
-    const edges = [CLIFF.z0, ...CLIFF.doors.flatMap((d) => [d - HW, d + HW]), CLIFF.z1];
-    for (let i = 0; i < edges.length; i += 2) {
-      const za = edges[i];
-      const zb = edges[i + 1];
-      const h = heightAt((za + zb) / 2);
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(DEPTH, h, zb - za), i % 4 ? rockDark : rock);
-      seg.position.set(X + DEPTH / 2, h / 2, (za + zb) / 2);
-      seg.castShadow = seg.receiveShadow = true;
-      this.root.add(seg);
-      obstacles.push({ minX: X - 0.6, maxX: X + DEPTH, minZ: za, maxZ: zb });
-    }
+    // one rough rock face with the three homes dug into it (rockface.ts; no boxes — Telmo 2026-12-12)
+    const cliff = rockFace({
+      x: X,
+      facing: -1,
+      z0: CLIFF.z0 - 4,
+      z1: CLIFF.z1 + 4,
+      height: heightAt,
+      capDepth: DEPTH + 2,
+      niches: CLIFF.doors.map((d) => ({ z: d, hw: HW + 0.5, h: MH + 0.4, depth: IN + 0.4, flat: 0.5 })),
+      seed: 7,
+    });
+    this.root.add(cliff.mesh);
+    obstacles.push(...cliff.obstacles);
     for (const d of CLIFF.doors) {
-      const h = heightAt(d);
-      // the rock above the mouth and behind the cave
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(DEPTH, h - MH, HW * 2), rock);
-      lintel.position.set(X + DEPTH / 2, MH + (h - MH) / 2, d);
-      lintel.castShadow = true;
-      this.root.add(lintel);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(DEPTH - IN, MH, HW * 2), rockDark);
-      back.position.set(X + IN + (DEPTH - IN) / 2, MH / 2, d);
-      this.root.add(back);
-      obstacles.push({ minX: X + IN - 0.3, maxX: X + DEPTH, minZ: d - HW, maxZ: d + HW });
-      // inside: a dark lining (seen from the inside only), so it reads as a hole in the rock
-      const lining = new THREE.Mesh(new THREE.BoxGeometry(IN, MH - 0.02, HW * 2 - 0.04), mat(0x3b2b1f, { side: THREE.BackSide }));
-      lining.position.set(X + IN / 2 + 0.01, MH / 2 + 0.01, d);
-      this.root.add(lining);
-      // rounded top corners of the mouth
-      for (const s of [-1, 1]) {
-        const c = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), rockDark);
-        c.position.set(X - 0.1, MH - 0.15, d + s * (HW - 0.2));
-        this.root.add(c);
-      }
       // a bed of furs and a few bones inside
       const bed = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 5), mat(0xa47148));
       bed.scale.set(1.1, 0.18, 0.75);
@@ -795,7 +906,7 @@ export class CavePlay {
       this.root.add(bed2);
       // a hide hanging by the door
       const hide = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), mat(0xc49a6c, { side: THREE.DoubleSide }));
-      hide.position.set(X - 0.62, 1.6, d + HW + 0.9);
+      hide.position.set(X - 0.95, 1.6, d + HW + 1.1);
       hide.rotation.y = -Math.PI / 2;
       this.root.add(hide);
       // the fire at the door (always burning: it keeps them warm and the animals away)
@@ -830,26 +941,7 @@ export class CavePlay {
       this.doorGlows.push(glow);
       obstacles.push(box(fx, fz, 0.75, 0.5));
     }
-    // a lumpy top and lumpy corners, so it reads as rock, not a wall
-    for (let i = 0; i < 26; i++) {
-      const z = CLIFF.z0 + cr() * (CLIFF.z1 - CLIFF.z0);
-      const s = 1.4 + cr() * 1.6;
-      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), i % 2 ? rock : rockDark);
-      b.position.set(X + 1 + cr() * (DEPTH - 1), heightAt(z) - 0.3 + cr() * 0.8, z);
-      b.rotation.set(cr() * 3, cr() * 3, 0);
-      b.castShadow = true;
-      this.root.add(b);
-    }
-    for (const z of [CLIFF.z0, CLIFF.z1]) {
-      for (let k = 0; k < 3; k++) {
-        const b = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2 - k * 0.4, 0), k % 2 ? rock : rockDark);
-        b.position.set(X + 1.2 + k * 2.6, 1.4 + k * 0.6, z + (z < 0 ? -0.6 : 0.6));
-        b.rotation.y = k;
-        this.root.add(b);
-      }
-      obstacles.push({ minX: X - 1.2, maxX: X + DEPTH, minZ: z - 2.6, maxZ: z + 2.6 });
-    }
-    addNoSpawnZone({ minX: X - 4, maxX: X + DEPTH + 2, minZ: CLIFF.z0 - 3, maxZ: CLIFF.z1 + 3 });
+    addNoSpawnZone({ minX: X - 4, maxX: X + DEPTH + 4, minZ: CLIFF.z0 - 5, maxZ: CLIFF.z1 + 5 });
   }
 
   // ------------------------------------------------------------------ hearth
@@ -1252,7 +1344,7 @@ export class CavePlay {
     this.root.add(this.fishMesh);
     this.things.push({
       object: this.fishMesh,
-      position: new THREE.Vector3(FISHING.x, 0, FISHING.z),
+      position: this.fishSpot,
       radius: 3,
       requiresClick: true,
       interact: () => {
@@ -1263,7 +1355,7 @@ export class CavePlay {
   }
   private throwSpear(): void {
     if (this.spear) return;
-    const to = this.fish ? this.fishMesh.position.clone() : new THREE.Vector3(FISHING.x, 0, RIVER.z0 + 2);
+    const to = this.fish ? this.fishMesh.position.clone() : new THREE.Vector3(this.ctx.player.x, 0, RIVER.z0 + 2);
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 5), mat(0x8a6a44));
     m.position.copy(this.ctx.player).setY(1.3);
     this.root.add(m);
@@ -1287,7 +1379,7 @@ export class CavePlay {
     const still = this.ctx.isBoy() ? 'quietinho' : 'quietinha';
     const where: Record<ArtId, string> = {
       pedra: 'Há um tesouro a brilhar ao pé da fogueira!',
-      agulha: 'Há um tesouro a brilhar ao pé da minha mãe, junto à pele esticada!',
+      agulha: 'Há um tesouro a brilhar ao pé da minha avó, que está a coser peles perto do rio!',
       mamute: `O dente de mamute está ao pé do urso a dormir! Só andas quando ele ressona. Quando ele parar, fica ${still}!`,
     };
     const missing = CAVE_ARTEFACTS.filter((a) => !this.hasArt(a));
@@ -1360,11 +1452,34 @@ export class CavePlay {
       this.grandpa.armR.rotation.x = -0.6;
       this.grandpa.armL.rotation.x = -0.6; // warming his hands
     }
+    for (const w of this.workers) {
+      const arm = w.arm === 'R' ? w.f.armR : w.f.armL;
+      arm.rotation.x = w.base + Math.sin(this.t * w.speed) * w.amp;
+    }
+    if (this.wood) {
+      // to and fro between the trees (12, −26) and the woodpile, 1.2 m/s, a short rest at each end
+      const A = new THREE.Vector2(12, -26);
+      const B = new THREE.Vector2(CAMP.x - 10.2, CAMP.z - 7.4);
+      const len = A.distanceTo(B);
+      const leg = len / 1.2;
+      const cycle = 2 * leg + 6;
+      this.wood.t = (this.wood.t + (paused ? 0 : dt)) % cycle;
+      const t = this.wood.t;
+      const u = t < leg ? t / leg : t < leg + 3 ? 1 : t < 2 * leg + 3 ? 1 - (t - leg - 3) / leg : 0;
+      const walking = (t < leg) || (t > leg + 3 && t < 2 * leg + 3);
+      const g = this.wood.f.group;
+      g.position.set(A.x + (B.x - A.x) * u, walking ? Math.abs(Math.sin(this.t * 7)) * 0.05 : 0, A.y + (B.y - A.y) * u);
+      const dir = t < leg + 3 ? 1 : -1;
+      g.rotation.y = Math.atan2(-(B.x - A.x) * dir, -(B.y - A.y) * dir);
+      const sw = walking ? Math.sin(this.t * 7) * 0.5 : 0;
+      this.wood.f.legL.rotation.x = sw;
+      this.wood.f.legR.rotation.x = -sw;
+    }
     this.dance = Math.max(0, this.dance - dt);
     this.kids.forEach((k, i) => {
       if (this.dance > 0) {
         // dance by the drum
-        const a = i * Math.PI + this.t;
+        const a = (i * Math.PI * 2) / 3 + this.t;
         k.group.position.set(CAMP.x + 3.5 + Math.cos(a) * 1.8, Math.abs(Math.sin(this.t * 8 + i)) * 0.25, CAMP.z + 6 + Math.sin(a) * 1.8 - 2.5);
         k.armL.rotation.z = -2.4;
         k.armR.rotation.z = 2.4;
@@ -1405,11 +1520,24 @@ export class CavePlay {
       spinGlints(tr.glint, this.t);
     }
 
-    // fishing: while she stands at the rocks a fish jumps every 15 s (the first one soon)
-    if (this.near(FISHING.x, FISHING.z, 4.5) && !paused) {
+    // fishing: anywhere on the river bank (Telmo 2026-12-12: away from the rocks no fish ever came) a fish jumps in front
+    // of her every 15 s; the first one soon after she gets there; rings on the water a second before each jump
+    const bank = (p.z > RIVER.z0 - 3.5 && p.z < RIVER.z0 + 1) || this.near(FISHING.x, FISHING.z, 4.5);
+    if (bank && !this.atBank) {
+      this.nextFish = Math.min(this.nextFish, 1.8);
+      this.fishX = p.x + (Math.random() - 0.5) * 4;
+      this.rippled = false;
+    }
+    this.atBank = bank;
+    if (bank) this.fishSpot.set(p.x, 0, Math.min(p.z, RIVER.z0 - 0.5));
+    if (bank && !paused) {
       this.nextFish -= dt;
+      if (!this.fish && !this.rippled && this.nextFish < 1) {
+        this.rippled = true;
+        this.burst(new THREE.Vector3(this.fishX, 0.05, RIVER.z0 + 2.4), 6, 0xd0ebff, 0.8, 0.35);
+      }
       if (!this.fish && this.nextFish <= 0) {
-        this.fish = { mesh: this.fishMesh, t: 0, x: FISHING.x + (Math.random() - 0.5) * 5 };
+        this.fish = { mesh: this.fishMesh, t: 0, x: this.fishX };
         this.fishMesh.visible = true;
         noise(0.3, 1800, 0.08);
       }
@@ -1425,6 +1553,8 @@ export class CavePlay {
         this.fish = null;
         this.fishMesh.visible = false;
         this.nextFish = FISH_EVERY;
+        this.fishX = p.x + (Math.random() - 0.5) * 4;
+        this.rippled = false;
       }
     }
     if (this.spear) {

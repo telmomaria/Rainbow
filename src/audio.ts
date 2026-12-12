@@ -17,14 +17,17 @@ function pickVoice(): void {
   const voices = speechSynthesis.getVoices();
   const ptPT = voices.filter((v) => v.lang.toLowerCase().replace('_', '-') === 'pt-pt');
   const pt = voices.filter((v) => v.lang.toLowerCase().startsWith('pt'));
+  // the neural voices (Edge: "Microsoft Raquel Online (Natural)") speak far better than the old Windows ones (Helia)
+  const NATURAL = /natural|online|neural/i;
   voice =
+    ptPT.find((v) => FEMALE.test(v.name) && NATURAL.test(v.name)) ??
     ptPT.find((v) => FEMALE.test(v.name)) ??
     ptPT.find((v) => !MALE_PT.test(v.name)) ??
     ptPT[0] ??
     pt.find((v) => !MALE_PT.test(v.name)) ??
     pt[0] ??
     null;
-  const male = ptPT.find((v) => MALE_PT_PT.test(v.name)) ?? ptPT.find((v) => MALE_PT.test(v.name)) ?? null;
+  const male = ptPT.find((v) => MALE_PT_PT.test(v.name) && NATURAL.test(v.name)) ?? ptPT.find((v) => MALE_PT_PT.test(v.name)) ?? ptPT.find((v) => MALE_PT.test(v.name)) ?? null;
   monsterIsMale = male !== null;
   monsterVoice = male ?? voice;
 }
@@ -55,12 +58,19 @@ const PRONOUNCE: [RegExp, string | ((m: string, ...g: string[]) => string)][] = 
   [/\b(e)mma\b/gi, (_m, e) => `${e === 'E' ? 'É' : 'é'}ma`],
   // "Cibeles" diz-se [Cibéles] (tónica no "be"); o $1 guarda o C/c.
   [/\b(c)ibeles\b/gi, '$1ibéles'],
-  // "Juntaste" diz-se [juntáste] (tónica no "tas"); o $1 guarda o J/j tal como estava.
-  [/\b(j)untaste\b/gi, '$1untáste'],
+  // Pretérito "-aste" (juntaste, pintaste, apanhaste, encontraste…) diz-se [-áste], tónica no "as" (Telmo 2026-12-08
+  // "Juntaste", 2026-12-12 "pintaste"). Regra geral: qualquer palavra de 4+ letras acabada em "aste".
+  [/(?<!\p{L})(\p{L}{2,})aste(?!\p{L})/giu, '$1áste'],
   // "Vilnius" diz-se [Vílnius] (tónica no "Vil"); o $1 guarda o V/v tal como estava.
   [/\b(v)ilnius\b/gi, '$1ílnius'],
   // "Cavernas" diz-se [Cavérnas], "é" aberto (Telmo 2026-12-08); também "caverna" e "homens das cavernas". $1 guarda o C/c.
   [/\b(c)avern(as?)\b/gi, '$1avérn$2'],
+  // "ressona" / "ressonas" / "ressonam" dizem-se [Ressóna], "o" aberto (Telmo 2026-12-12: a voz dizia [Ressuna]).
+  [/\b(r)esson(a|as|am)\b/gi, '$1essón$2'],
+  // "Partenon" diz-se [Pártenon] (tónica no "Par").
+  [/\b(p)artenon\b/gi, '$1ártenon'],
+  // "crocodilo(s)" diz-se [Crucudilo] (Telmo 2026-12-12: a voz dizia [Crocolidos]). $1 guarda o C/c.
+  [/\b(c)rocodil(os?)\b/gi, '$1rucudíl$2'],
   // "Leonardo da Vinci" diz-se [Leonardo Dá Vínci].
   [/\bda\s+vinci\b/gi, 'Dá Vínci'],
   // Risos escritos ("Hi hi hi!", "Hihi", "Ha-ha", "Eh eh eh eh!", "Ah ah!") a voz lia "hi hi hi"; dizem-se "A-A-A-A"

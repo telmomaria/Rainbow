@@ -357,6 +357,11 @@ export interface SwingSeat {
    * her off (Space / Enter / tapping her car = get off). throttle and turn are in [-1, 1].
    */
   steer?(dt: number, throttle: number, turn: number): void;
+  /**
+   * Standing jobs (Egito: the rope): while on it, a tap anywhere / Enter / Space calls this instead of getting her off
+   * (the arrow keys still let go).
+   */
+  tap?(): void;
   /** Timed rides (roller coaster lap, bumper-car session): true when the ride is over → she gets off by herself. */
   done?(): boolean;
   leave(): void;

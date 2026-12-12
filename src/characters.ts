@@ -882,7 +882,11 @@ export type ShopOutfitId =
   /** Season 2 clothes of an age (not sold): furs in the age of the cave people (Character.setEra). */
   | 'era-peles'
   /** Mesopotâmia: a long wool dress in tiers, a shawl over one shoulder, a headband. */
-  | 'era-sumeria';
+  | 'era-sumeria'
+  /** Antigo Egito: a long white linen dress, a broad collar of coloured beads, a golden belt. */
+  | 'era-egito'
+  /** Grécia Antiga: a white chiton to the ankles with a blue Greek-key border, a golden belt, sandals. */
+  | 'era-grecia';
 
 const SHOP_OUTFITS: Record<
   ShopOutfitId,
@@ -1022,6 +1026,40 @@ const SHOP_OUTFITS: Record<
       b.kit.put(b.body, b.kit.box(0.16, 0.56, 0.46), wool, [0.08, 1.18, 0], [0, 0, 0.5]); // the shawl over the left shoulder
       b.kit.put(b.body, b.kit.box(0.17, 0.05, 0.47), 0xb03a2e, [0.2, 0.96, 0], [0, 0, 0.5]); // its red border
       b.kit.put(b.body, b.kit.cyl(0.255, 0.255, 0.06, 14), 0xb03a2e, [0, 0.92, 0]); // sash
+    },
+  },
+  'era-egito': {
+    top: 0xf5efe0,
+    sleeve: 0xf5efe0,
+    legs: 0xf5efe0,
+    shoes: 0xc9a46b,
+    hips: 0xf5efe0,
+    shortSleeve: true,
+    decorate(b) {
+      // Egyptian look (tomb paintings, ~2500 BC): a long straight dress of white linen, a broad collar of blue, gold and
+      // red beads over the shoulders, a golden belt; reed sandals
+      b.kit.put(b.body, b.kit.cyl(0.25, 0.34, 0.92, 18), 0xf5efe0, [0, 0.43, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.255, 0.255, 0.06, 16), 0xf2c94c, [0, 0.9, 0]);
+      [[0.31, 0x2f6fb3], [0.26, 0xf2c94c], [0.21, 0xb03a2e]].forEach(([r, c], i) => {
+        b.kit.put(b.body, b.kit.cyl(r, r, 0.035, 18), c, [0, 1.36 + i * 0.012, 0]);
+      });
+    },
+  },
+  'era-grecia': {
+    top: 0xf8f5ee,
+    sleeve: 0xf8f5ee,
+    legs: 0xf8f5ee,
+    shoes: 0xa0703f,
+    hips: 0xf8f5ee,
+    shortSleeve: true,
+    decorate(b) {
+      // Ancient Greek look: a long white chiton gathered at the waist with a golden cord, a blue band with gold at the
+      // hem (the Greek key), sandals; a fold falling from the shoulder
+      b.kit.put(b.body, b.kit.cyl(0.26, 0.38, 0.92, 18), 0xf8f5ee, [0, 0.43, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.385, 0.39, 0.08, 18), 0x2f5fb3, [0, 0.03, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.375, 0.378, 0.025, 18), 0xf2c94c, [0, 0.09, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.255, 0.255, 0.05, 16), 0xf2c94c, [0, 0.9, 0]);
+      b.kit.put(b.body, b.kit.box(0.14, 0.5, 0.05), 0xefe9dc, [-0.16, 1.15, -0.2], [0, 0, -0.35]);
     },
   },
   'srv-noite': {

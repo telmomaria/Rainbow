@@ -27,6 +27,10 @@ import { createCaveWorld, type CaveWorld } from './caves';
 import { CAVE_ARTEFACTS, CavePlay, NARA } from './caveplay';
 import { createMesoWorld, type MesoWorld } from './meso';
 import { KIRI, MESO_ARTEFACTS, MesoPlay } from './mesoplay';
+import { createEgyptWorld, type EgyptWorld } from './egypt';
+import { EGY_ARTEFACTS, EgyptPlay, NEFER } from './egyptplay';
+import { createGreeceWorld, greeceHeight, type GreeceWorld } from './greece';
+import { DAFNE, GRE_ARTEFACTS, GreecePlay } from './greeceplay';
 import { setCoinStyle } from './collectibles';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
@@ -135,6 +139,13 @@ if (DEBUG) {
     if (city.kind === 'dino') eraQa('dino', [...DINO_ARTEFACTS])(e);
     else if (city.kind === 'caves') eraQa('caves', [...CAVE_ARTEFACTS])(e);
     else if (city.kind === 'meso') eraQa('meso', [...MESO_ARTEFACTS])(e);
+    else if (city.kind === 'egypt') {
+      eraQa('egy', [...EGY_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
+      loadCity();
+    } else if (city.kind === 'greece') {
+      eraQa('gre', [...GRE_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
+      loadCity();
+    }
   });
   // QA: drop a comet on her now (Moon only)
   window.addEventListener('rainbow-comet', () => moonPlay?.comets.dropNow());
@@ -218,6 +229,8 @@ function buildWorld(): World {
   if (city.kind === 'dino') return createDinoWorld(scene, city);
   if (city.kind === 'caves') return createCaveWorld(scene, city);
   if (city.kind === 'meso') return createMesoWorld(scene, city);
+  if (city.kind === 'egypt') return createEgyptWorld(scene, city);
+  if (city.kind === 'greece') return createGreeceWorld(scene, city);
   return createWorld(scene, city);
 }
 /** Levels with no airport, no city and no traffic: the Moon and the Season 2 ages. */
@@ -272,7 +285,7 @@ let paintWall: PaintWall | null = null; // mural wall with paint buckets — eve
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
 /** Season 2 level 1 — the dinosaur valley: nest, eggs, fossils, footprints, triceratops ride… (dinoplay.ts). */
-let eraPlay: DinoPlay | CavePlay | MesoPlay | null = null;
+let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | null = null;
 /** Progress 0..1 through her current Moon hop (−1 = feet on the ground) and the camera's smoothed height. */
 let hopU = -1;
 let camHopY: number | null = null;
@@ -581,7 +594,7 @@ function applyEraLook(): void {
   hud.setCoinIcon(null);
   setCoinStyle('coin');
   setCoinWord('moedas');
-  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : null);
+  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : null);
 }
 
 /** What the ages' time machine (eramachine.ts) needs from the game. */
@@ -662,9 +675,18 @@ function spawnActors(): void {
     // the age's guide (Pipo the baby dinosaur / Nara the cave girl) asks the questions; the age's "bichos maus":
     // velociraptors (they run off when she stands still) or wolves (afraid of the lit fire)
     const caves = city.kind === 'caves';
-    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : undefined);
+    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : undefined);
     npcs = guide as unknown as Npcs;
     if (eraPlay instanceof DinoPlay) eraPlay.guidePos = guide.pipo.group.position;
+    if (eraPlay instanceof EgyptPlay) {
+      const ep = eraPlay;
+      guide.busy = () => ep.busy();
+    }
+    if (eraPlay instanceof GreecePlay) {
+      const gp = eraPlay;
+      guide.busy = () => gp.busy();
+      guide.heightAt = greeceHeight; // up the Acropolis ramp with her
+    }
     monsters = new Monsters(
       scene,
       world.obstacles,
@@ -672,6 +694,10 @@ function spawnActors(): void {
         ? { look: 'wolf', fear: (x, z) => eraPlay instanceof CavePlay && eraPlay.fireNear(x, z) }
         : city.kind === 'meso'
           ? { look: 'thief' } // market thieves (Mesopotâmia)
+          : city.kind === 'egypt'
+          ? { look: 'robber' } // tomb robbers (Antigo Egito)
+          : city.kind === 'greece'
+          ? { look: 'soldier', heightAt: greeceHeight } // clumsy Greek soldiers (Grécia Antiga)
           : { look: 'raptor' },
     );
     monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
@@ -846,6 +872,23 @@ function addCityExtras(): Car {
     services?.dispose();
     services = null;
     eraPlay = new MesoPlay(scene, world as MesoWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+  // Season 2 level 4: Antigo Egito — pyramid (pull the block), Sphinx, scribe, cats, boat on the Nile (egyptplay.ts)
+  if (city.kind === 'egypt') {
+    services?.dispose();
+    services = null;
+    eraPlay = new EgyptPlay(scene, world as EgyptWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+
+  // Season 2 level 5: Grécia Antiga — Acropolis (the lyre), theatre, the Olympic Games, the agora (greeceplay.ts)
+  if (city.kind === 'greece') {
+    services?.dispose();
+    services = null;
+    eraPlay = new GreecePlay(scene, world as GreeceWorld, gameCtx, eraHooks());
     world.interactables.push(...eraPlay.things);
     return quietExtras();
   }
@@ -1581,6 +1624,11 @@ window.addEventListener('keydown', (e) => {
     boardBus();
     return;
   }
+  if ((e.key === ' ' || e.key === 'Enter') && !paused && riding?.seat.tap) {
+    e.preventDefault();
+    riding.seat.tap(); // holding the rope (Egito): Enter / Space = pull
+    return;
+  }
   if ((e.key === ' ' || e.key === 'Enter') && riding?.seat.steer) {
     e.preventDefault();
     getOffSwing();
@@ -1712,6 +1760,10 @@ function handleTap(x: number, y: number): void {
   // lying on a lounger / sitting on a swing: any tap (on anything) = get up first
   if (pool.lounging) {
     pool.getUp();
+    return;
+  }
+  if (riding?.seat.tap) {
+    riding.seat.tap(); // holding the rope (Egito): a tap = pull
     return;
   }
   if (riding && !riding.seat.steer) {
@@ -2159,7 +2211,7 @@ function tick(time: number): void {
 
   // --- idle for 30 s → pause (so the creatures don't eat all the coins) ---
   // (not while she's watching the concert or listening in the Casa da Música — standing still is the whole point there)
-  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && performance.now() - lastActivity > IDLE_MS) void idlePause();
+  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !(eraPlay instanceof GreecePlay && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
   for (const it of world.interactables) it.update?.(dt);
   // the tower climbs' "never leave her floating" safety (landmarks / play / usa) drops anyone high up to y = 0:
   // a ride (slide, roller coaster…) keeps the height it set this frame
@@ -2362,6 +2414,20 @@ function tick(time: number): void {
   }
   camDistSmooth += (dist - camDistSmooth) * Math.min(1, dt * (dist < camDistSmooth ? 12 : 3));
   camera.position.copy(target).addScaledVector(dir, camDistSmooth);
+  // inside the Egyptian pyramid: the camera stays in the corridor / chamber, under the ceiling (Telmo 2026-12-12)
+  const room = eraPlay instanceof EgyptPlay || eraPlay instanceof GreecePlay ? eraPlay.cameraBox() : null;
+  if (room) {
+    // a flatter look (the ceiling is low), and only as far back as the walls let it
+    const lp = Math.min(pitch, 0.22);
+    const rd = new THREE.Vector3(Math.sin(camYaw) * Math.cos(lp), Math.sin(lp), Math.cos(camYaw) * Math.cos(lp));
+    let d = Math.min(camDistSmooth, 6);
+    const inRoom = (x: number, y: number, z: number) => x >= room.minX && x <= room.maxX && z >= room.minZ && z <= room.maxZ && y <= room.maxY;
+    while (d > 0.9 && !inRoom(target.x + rd.x * d, target.y + rd.y * d, target.z + rd.z * d)) d -= 0.1;
+    camera.position.copy(target).addScaledVector(rd, d);
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, room.minX, room.maxX);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, room.minZ, room.maxZ);
+    camera.position.y = Math.min(camera.position.y, room.maxY);
+  }
   if (skyGaze > 0.01) camera.lookAt(target.x - dir.x * 20 * skyGaze, target.y + 11 * skyGaze, target.z - dir.z * 20 * skyGaze);
   else camera.lookAt(target);
   }

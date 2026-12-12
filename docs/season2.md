@@ -1,6 +1,6 @@
 # Rainbow 2 — Season 2: a viagem pela história
 
-> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08). Níveis 1 e 2 construídos a 2026-12-08 e nível 3 a 2026-12-09 (só em testes, ver abaixo); níveis 4–21 por desenvolver.**
+> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08). Níveis 1 e 2 construídos a 2026-12-08, nível 3 a 2026-12-09, níveis 4 e 5 a 2026-12-12 (só em testes, ver abaixo); níveis 6–21 por desenvolver.**
 > Ligado a: [ROADMAP.md](../ROADMAP.md) (secção "Rainbow 2 e 3"), [CLAUDE.md](../CLAUDE.md) (regras do jogo),
 > [matriz-cidades.md](matriz-cidades.md) (o que a Season 1 já tem).
 
@@ -100,7 +100,7 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 - **Avô** sentado ao lume (tocar / Enter): conta uma história e toca flauta (a flauta já não é tesouro).
 - **Gruta pintada:** 2 pinturas antigas; tocar na parede = ela pinta (mão, bisonte, cavalo, veado, mamute…, aparecem devagar). 4 pinturas = +3 moedas.
 - **Bagas** em 7 arbustos (voltam a crescer em 60 s) → cesto da mãe = +2 moedas cada mão-cheia. **Colar** de conchas e dentes no tapete da mãe = 3 moedas (fica nela, gravado).
-- **Tambor** (tocar / Enter): bum-bum e as crianças dançam. **Rio**: nas pedras salta um peixe a cada 15 s, devagar (2,1 s no ar); tem de se tocar no peixe (ou Enter) com ele no ar = apanhado (🐟) — Telmo 2026-12-12. O caçador faz uma lança, a mãe raspa uma pele, duas crianças correm à volta das cabanas.
+- **Tambor** (tocar / Enter): bum-bum e as crianças dançam. **Rio**: em qualquer ponto da margem (à frente dela) salta um peixe a cada 15 s, devagar (2,1 s no ar); tem de se tocar no peixe (ou Enter) com ele no ar = apanhado (🐟) — Telmo 2026-12-12. O caçador faz uma lança, a mãe raspa uma pele, duas crianças correm à volta das cabanas.
 - **Lobos** (bichos maus): uivam, perseguem; **têm medo do fogo aceso** (não se aproximam da fogueira e fogem dela quando está ao pé do lume).
 - Máquina com 100 moedas + 3 tesouros: salta para a Mesopotâmia (nível 3, desde 2026-12-09).
 - **Confirmado pelo Telmo (2026-12-09):** os tesouros da época anterior ficam na máquina · bagas valem 2 cada mão-cheia · tesouros = pedra lascada, agulha de osso, dente de mamute.
@@ -148,6 +148,19 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 | **Gasta** | Pão e figos (1–2) · barco no Nilo (2) · amuleto (3). |
 | **Artefactos** | Escaravelho · papiro · máscara dourada. |
 
+**Construído (2026-12-12, por validar pelo Telmo).** Nível 20 do jogo (`CITIES[19]`, `kind: 'egypt'`): `src/egypt.ts` (mundo) e `src/egyptplay.ts` (o que se faz). Chega-se pela máquina do tempo da Mesopotâmia ou pelas Definições → Season 2 → 4.
+- Chegada: "Estamos no Egito!" + "Há cerca de quatro mil e quinhentos anos! Aqui, junto ao rio Nilo, os egípcios construíram as pirâmides." + objetivo (100 moedas + escaravelho, papiro, máscara dourada). Contador 🪲 📜 🎭.
+- Guia **Nefer** (era Meri; trocado pelo Telmo a 2026-12-12) (menina egípcia, vestido de linho branco, colar largo, fita dourada): segue-a, dá pistas, faz as perguntas (13, `city: 'Egito'`).
+- **Tesouros** (2 à vista + 1 difícil): **escaravelho** entre as patas da Esfinge · **papiro** no tapete do escriba · **máscara dourada** na câmara da Grande Pirâmide. A porta está tapada por um bloco enorme: ela pega na corda com os trabalhadores; o capataz toca o tambor (bum, bum, bum… BUM!) e só no BUM forte o puxão conta; cedo ou tarde = o bloco escorrega para trás. 5 puxões certos = o bloco sai, vai para o lado, +3 moedas. Lá dentro: corredor com hieróglifos, câmara com teto de estrelas, sarcófago, jarros, cofre dourado, tochas.
+- **Escriba:** tocar no papiro da mesa = escreve o nome dela em hieróglifos dentro de uma cartela (+2, uma vez).
+- **Gatos perdidos:** uma menina perdeu 3 gatos espalhados pela cidade; chegar ao pé de cada um = mia, corre para casa e senta-se ao pé dela (+2 cada).
+- **Cais do Nilo:** barco à vela dá uma volta no rio (2 moedas); crocodilos e hipopótamos (bocejam) ao longe, outros barcos a passar.
+- **Mercado:** pão (1) e figos (2) para comer · amuleto do olho de Hórus (3, fica ao pescoço) · ânforas.
+- **Pirâmide em construção** (só cenário): núcleo em degraus, rampa de tijolo, 4 trabalhadores puxam um bloco num trenó de madeira rampa acima e voltam; tocar = explicação.
+- Pescador com rede, sacerdote ao pé da Esfinge, casas brancas de tijolo de barro, palmeiras, papiros na margem, duas pirâmides pequenas ao fundo.
+- **Bichos maus:** ladrões de túmulos (`look: 'robber'`: túnica escura, lenço e véu, saco com um brilho dourado; falam).
+- QA (`?debug`): `rainbow-level` 19, `rainbow-era` {arts|reset}; estado em `dino` no debug (`pull`, `inside`, `cats`, `riding`). Scripts: `C:/tmp/rqa/egy1.mjs`, `egy2.mjs`.
+
 ### 5 — Grécia Antiga
 | | |
 |---|---|
@@ -159,6 +172,20 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 | **Bichos maus** | **Soldados trapalhões** (escudo e capacete, tropeçam). |
 | **Ganha** | Cada prova olímpica (3) · ajudar os atores (2). |
 | **Gasta** | Azeitonas e figos (1) · bilhete do teatro (2). |
+| **Artefactos** | Lira · máscara de teatro · coroa de oliveira (2026-12-12). |
+
+**Construído (2026-12-12, por validar pelo Telmo).** Nível 21 do jogo (`CITIES[20]`, `kind: 'greece'`): `src/greece.ts` (mundo) e `src/greeceplay.ts` (o que se faz). Chega-se pela máquina do tempo do Egito ou pelas Definições → Season 2 → 5.
+- Chegada: "Estamos na Grécia Antiga!" + "Há cerca de dois mil e quinhentos anos! Na Grécia Antiga nasceram os Jogos Olímpicos e o teatro." + objetivo (100 moedas + uma lira, uma máscara de teatro e uma coroa de oliveira). Contador: lira (desenho SVG) · 🎭 · 🌿.
+- Guia **Dafne** (menina grega, quíton branco com barra azul, fita no cabelo): segue-a (também pela rampa da Acrópole), dá pistas, faz as perguntas (13, `city: 'Grécia'`). Cala-se durante as provas e o teatro.
+- **Acrópole:** planalto de rocha a 4,5 m; sobe-se a pé pela rampa (lado leste) e pelos Propileus. No cimo, o **Partenon** (colunas dóricas, 6 nas fachadas, friso azul com grega, frontões, teto azul) com a estátua dourada de **Atena** (capacete, escudo, lança, pequena Vitória na mão).
+- **Tesouros** (2 + 1 difícil): **lira** aos pés da Atena — toca sozinha uma melodia e o som fica mais alto à medida que ela se aproxima (encontra-se de ouvido; a Dafne diz "Ouves a música? Segue-a e encontras a lira!"); ao apanhá-la toca uma frase · **máscara de teatro** na borda do palco · **coroa de oliveira**: ganhar as três provas olímpicas.
+- **Jogos Olímpicos** (cada prova ganha = +3, uma vez): **corrida** no estádio (pisar a linha de partida; o juiz conta "Preparar… Atenção… Partida!"; mexer-se antes = partida falsa; chegar antes dos 3 atletas) · **salto em comprimento** (corre sozinha; tocar perto da tábua branca = salta; passar a tábua = nulo; passar a marca vermelha) · **disco** (roda no círculo; tocar quando está virada para as bandeirinhas; um sininho marca o momento; passar a marca vermelha). Com as três: os juízes põem-lhe a coroa de oliveira (fica com ela na cabeça). Público nas bancadas de relva a aplaudir.
+- **Teatro:** bancadas em meia-lua, orquestra, palco e skene. Bilhete 2 na bilheteira; sentada na primeira fila vê **"A lebre e a tartaruga"** (fábula de Esopo, ~46 s, três atores de máscara — lebre, tartaruga e coro —, risos e aplausos do público), uma a cada ~2 min. Atrás do palco, o cesto das máscaras: dá-las aos atores = +2 (uma vez).
+- **Ágora:** stoa com ânforas · **Sócrates** com três alunos ("Só sei que nada sei!") · bancas de azeitonas (1) e figos (1) · oleiro (tocar na roda = um vaso de figuras negras vai para a prateleira; +1 da 1.ª vez).
+- Casas brancas de telhado vermelho, oliveiras e ciprestes, colinas secas e um pouco de mar ao longe.
+- **Roupa dela:** quíton branco até aos pés com barra azul e dourada, cinto dourado (`era-grecia`).
+- **Bichos maus:** soldados trapalhões (`look: 'soldier'`: capacete de bronze com crista vermelha, escudo redondo azul, capa vermelha, sem lança); de vez em quando tropeçam e caem ("Ai! Tropecei!").
+- QA (`?debug`): `rainbow-level` 20, `rainbow-era` {arts|reset}; estado em `dino` no debug (`race`, `jump`, `disc`, `events`, `play`, `lyreVol`). Scripts: `C:/tmp/rqa/gre1.mjs` … `gre4.mjs`.
 
 ### 6 — Império Romano
 | | |

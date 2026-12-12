@@ -62,6 +62,10 @@ export class DinoGuide {
   private t = 0;
   private waitSpot: THREE.Vector3 | null = null;
   private stuck = 0;
+  /** The age has her busy (Egito: pulling the rope): no questions, no hints, he keeps away (Telmo 2026-12-12). */
+  busy: () => boolean = () => false;
+  /** Uneven ground of the age (Grécia: the Acropolis and its ramp): his feet follow it. */
+  heightAt: ((x: number, z: number) => number) | null = null;
 
   constructor(
     scene: THREE.Scene,
@@ -121,7 +125,7 @@ export class DinoGuide {
     const d = Math.hypot(g.position.x - player.x, g.position.z - player.z);
     if (paused) return null;
 
-    if (!introduced.has(this.look.name) && d < 9 && !speechSynthesis.speaking) {
+    if (!introduced.has(this.look.name) && d < 9 && !speechSynthesis.speaking && !this.busy()) {
       introduced.add(this.look.name);
       chirp(this.look.intro, this.look.pitch);
     }
@@ -154,7 +158,9 @@ export class DinoGuide {
         this.stuck = 0;
       }
     } else this.stuck = 0;
-    if (this.ready && this.armed) {
+    const busy = this.busy();
+    if (busy) this.waitSpot = null;
+    if (this.ready && this.armed && !busy) {
       // wait a few metres in front of her (where she is looking); if she wanders off, pick a new spot
       // to one SIDE of her path, not in it: she only gets the question if she goes up to him (Telmo 2026-12-12)
       if (!this.waitSpot || Math.hypot(this.waitSpot.x - player.x, this.waitSpot.z - player.z) > 14) {
@@ -200,22 +206,23 @@ export class DinoGuide {
     pipo.step += dt * (speed > 0 ? speed * 2.2 : 0);
     const sw = speed > 0 ? Math.sin(pipo.step) * 0.6 : 0;
     pipo.legs.forEach((l, i) => (l.rotation.x = i % 3 === 0 ? sw : -sw));
-    g.position.y = speed > 0 ? Math.abs(Math.sin(pipo.step)) * 0.06 : 0;
-    const waiting = this.ready && this.armed && speed === 0;
+    const gy = this.heightAt?.(g.position.x, g.position.z) ?? 0;
+    g.position.y = gy + (speed > 0 ? Math.abs(Math.sin(pipo.step)) * 0.06 : 0);
+    const waiting = this.ready && this.armed && !busy && speed === 0;
     if (pipo.tail) pipo.tail.rotation.y = Math.sin(this.t * (waiting ? 12 : 5)) * (waiting ? 0.6 : 0.3);
     pipo.head.rotation.x = waiting ? Math.sin(this.t * 4) * 0.15 : 0;
     if (pipo.cheer) {
       pipo.cheer = Math.max(0, pipo.cheer - dt);
-      g.position.y = Math.abs(Math.sin(pipo.cheer * 8)) * 0.4;
+      g.position.y = gy + Math.abs(Math.sin(pipo.cheer * 8)) * 0.4;
     }
     this.hintWait -= dt;
-    if (this.hintWait <= 0 && !this.ready && d < 10 && !speechSynthesis.speaking) {
+    if (this.hintWait <= 0 && !this.ready && !busy && d < 10 && !speechSynthesis.speaking) {
       this.hintWait = HINT_EVERY;
       const h = this.hint();
       if (h) chirp([h], this.look.pitch);
     }
 
-    return this.ready && this.armed && d < MEET_RADIUS ? pipo : null;
+    return this.ready && this.armed && !busy && d < MEET_RADIUS ? pipo : null;
   }
 
   /** Walk towards `to`; returns the speed used (0 = arrived / blocked). */

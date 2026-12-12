@@ -404,6 +404,17 @@ export class MesoPlay {
   ) {
     scene.add(this.root);
     const obstacles = world.obstacles;
+    // a treasure counted as found but missing from her bag (the page closed while it flew to her, or she came back to
+    // this age after the machine kept it — Telmo 2026-12-12: "nem estão no terreno nem os tenho") goes back into the bag
+    // (after the game has finished starting: giving an item while the level is still being built breaks the start)
+    setTimeout(() => {
+      for (const a of MESO_ARTEFACTS) {
+        if (this.hasArt(a) && ctx.bagCount(`art-${a}`) === 0) {
+          ctx.give(`art-${a}`);
+          ctx.stowCarried();
+        }
+      }
+    }, 0);
     this.machine = new EraMachine(scene, obstacles, ctx, {
       at: MESO_MACHINE,
       prefix: 'meso',

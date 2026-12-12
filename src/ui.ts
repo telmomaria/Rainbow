@@ -143,9 +143,10 @@ export class Hud {
    * 2026-12-09: "não se percebe que tesouros são"). null = hide (Season 1 levels).
    */
   setTreasures(list: { icon: string; have: boolean }[] | null): void {
-    const key = list ? list.map((t) => t.icon + (t.have ? 1 : 0)).join('') : '';
+    // icons may be an emoji or an <img> / <svg> snippet (Egito's black mask): keep icons and "have" apart in the key
+    const key = list ? JSON.stringify(list.map((t) => [t.icon, t.have ? 1 : 0])) : '';
     if (key === this.treasureKey) return;
-    const before = this.treasureKey;
+    const prev: [string, number][] = this.treasureKey ? JSON.parse(this.treasureKey) : [];
     this.treasureKey = key;
     if (!list) {
       this.treasures?.remove();
@@ -157,13 +158,14 @@ export class Hud {
       this.treasures.dataset.counter = 'treasures';
       this.bar.appendChild(this.treasures);
     }
-    const sameAge = before.replace(/[01]/g, '') === key.replace(/[01]/g, '');
-    const had = before.match(/[01]/g) ?? [];
+    const sameAge = prev.length === list.length && prev.every((p, i) => p[0] === list[i].icon);
+    const had = prev.map((p) => p[1]);
     this.treasures.replaceChildren(
       ...list.map((t, i) => {
         const span = el('span', 'hud-treasure' + (t.have ? ' have' : '')) as HTMLSpanElement;
-        span.textContent = t.icon;
-        if (t.have && sameAge && had[i] === '0') span.classList.add('new');
+        if (t.icon.startsWith('<')) span.innerHTML = t.icon;
+        else span.textContent = t.icon;
+        if (t.have && sameAge && had[i] === 0) span.classList.add('new');
         return span;
       }),
     );

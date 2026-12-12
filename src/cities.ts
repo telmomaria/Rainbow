@@ -17,8 +17,10 @@ export interface City {
    * 'dino' = Season 2, level 1 (docs/season2.md): the dinosaur valley — no city, no airport (dino.ts + dinoplay.ts).
    * 'caves' = Season 2, level 2: the cave people (caves.ts + caveplay.ts).
    * 'meso' = Season 2, level 3: Mesopotâmia (meso.ts + mesoplay.ts).
+   * 'egypt' = Season 2, level 4: Antigo Egito (egypt.ts + egyptplay.ts).
+   * 'greece' = Season 2, level 5: Grécia Antiga (greece.ts + greeceplay.ts).
    */
-  kind?: 'usa' | 'moon' | 'dino' | 'caves' | 'meso';
+  kind?: 'usa' | 'moon' | 'dino' | 'caves' | 'meso' | 'egypt' | 'greece';
   /** How the narrator names it as a destination ("…para os Estados Unidos"). Default: the name. */
   dest?: string;
 }
@@ -52,10 +54,12 @@ export const CITIES: City[] = [
   { name: 'Dinossauros', dest: 'o tempo dos dinossauros', kind: 'dino', arrival: 'Estamos no tempo dos dinossauros!', seed: 71, sky: 0xffcf96, ground: 0x5ca83c, road: 0xc9b48a, buildings: [0x8a6a44] },
   { name: 'Cavernas', dest: 'o tempo dos homens das cavernas', kind: 'caves', arrival: 'Estamos no tempo dos homens das cavernas!', seed: 73, sky: 0xc9dcef, ground: 0x7c9a6a, road: 0xa89a86, buildings: [0x8d8174] },
   { name: 'Mesopotâmia', dest: 'a Mesopotâmia', kind: 'meso', arrival: 'Estamos na Mesopotâmia!', seed: 79, sky: 0xf3dcb0, ground: 0xc9a46b, road: 0xb59a72, buildings: [0xd9b98a] },
+  { name: 'Egito', dest: 'o Antigo Egito', kind: 'egypt', arrival: 'Estamos no Egito!', seed: 83, sky: 0xf8dfb0, ground: 0xe2c48a, road: 0xc9a46b, buildings: [0xf1e6cf] },
+  { name: 'Grécia', dest: 'a Grécia Antiga', kind: 'greece', arrival: 'Estamos na Grécia Antiga!', seed: 89, sky: 0xbfe0ff, ground: 0xa9a467, road: 0xd9bf8c, buildings: [0xf3eee2] },
 ];
 
 /** Season 2 ages (no city, no airport): each has its own world, time machine, guide and creatures. */
-export const isEraLevel = (c: City): boolean => c.kind === 'dino' || c.kind === 'caves' || c.kind === 'meso';
+export const isEraLevel = (c: City): boolean => c.kind === 'dino' || c.kind === 'caves' || c.kind === 'meso' || c.kind === 'egypt' || c.kind === 'greece';
 
 /** Levels of the Season 1 (Porto … Lua); the Season 2 levels follow them in CITIES. */
 export const SEASON1_LEVELS = 16;

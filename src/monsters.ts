@@ -40,6 +40,8 @@ interface Monster {
   /** Velociraptor (Season 2 level 1): its two legs swing as it runs. */
   legs?: THREE.Object3D[];
   jaw?: THREE.Object3D;
+  /** Greek soldier (Season 2 level 5): seconds left lying flat after tripping over (0 = on his feet). */
+  trip?: number;
 }
 
 export interface MonsterEvents {
@@ -64,7 +66,7 @@ export interface MonsterOpts {
    * 'raptor' = velociraptors (Season 2 level 1, docs/season2.md): small, they squeal instead of talking and run away
    * when she stands still (`herStill`). Same rules otherwise (slower than her, a bump = −3 coins).
    */
-  look?: 'blob' | 'raptor' | 'wolf' | 'thief';
+  look?: 'blob' | 'raptor' | 'wolf' | 'thief' | 'robber' | 'soldier';
   /**
    * Places they are afraid of (the lit fire of the cave people, Season 2 level 2): they never step in, and while she
    * stands in one they back off instead of chasing her.
@@ -134,16 +136,18 @@ function wolf(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[];
  * Market thief (Season 2 level 3, Mesopotâmia): a cheeky man in a striped tunic and a head cloth, a sack over his
  * shoulder, a big grin — a children's-book rascal, never scary. Faces −Z. Two legs (they swing like the raptor's).
  */
-function thief(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[] } {
+function thief(robber = false): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[] } {
   const group = new THREE.Group();
   const m = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true });
-  const tunicC = [0x9c6b30, 0x6b8e3a, 0x7a4f9c][Math.floor(Math.random() * 3)];
+  // (robber = tomb robber of Ancient Egypt, Season 2 level 4: dark plain tunic and head cloth, a veil over the mouth,
+  // a sack with a golden glint — still a cheeky rascal, never scary)
+  const tunicC = robber ? [0x5c4a3a, 0x4a4036, 0x6b5a44][Math.floor(Math.random() * 3)] : [0x9c6b30, 0x6b8e3a, 0x7a4f9c][Math.floor(Math.random() * 3)];
   const skin = m([0xc68b5e, 0xa8714a, 0xd9a77c][Math.floor(Math.random() * 3)]);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 0.75, 10), m(tunicC));
   body.position.y = 0.95;
   body.castShadow = true;
   group.add(body);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (robber ? 0 : 3); i++) {
     const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.29 + i * 0.03, 0.3 + i * 0.03, 0.06, 10), m(0xf1e3c2));
     stripe.position.y = -0.25 + i * 0.2;
     body.add(stripe);
@@ -151,10 +155,11 @@ function thief(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[]
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), skin);
   head.position.y = 0.62;
   body.add(head);
-  const cloth = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m(0xb03a2e));
+  const clothC = robber ? 0x2f2a26 : 0xb03a2e;
+  const cloth = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m(clothC));
   cloth.position.y = 0.68;
   body.add(cloth);
-  const knot = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 5), m(0xb03a2e));
+  const knot = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 5), m(clothC));
   knot.position.set(0, 0.62, 0.27);
   knot.rotation.x = 1.9;
   body.add(knot);
@@ -179,6 +184,14 @@ function thief(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[]
   const beard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.08), black);
   beard.position.set(0, 0.46, -0.17);
   body.add(beard);
+  if (robber) {
+    const veil = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.17, 0.06), m(clothC));
+    veil.position.set(0, 0.52, -0.2);
+    body.add(veil);
+    const loot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshStandardMaterial({ color: 0xf2c94c, metalness: 0.6, roughness: 0.3 }));
+    loot.position.set(0.18, 0.42, 0.3);
+    body.add(loot);
+  }
   const sack = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), m(0xc9a26b));
   sack.scale.set(1, 1.2, 0.9);
   sack.position.set(0.18, 0.2, 0.3);
@@ -191,6 +204,84 @@ function thief(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[]
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.6, 6), skin);
     leg.position.y = -0.3;
     hip.add(leg);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.2), m(0x6b4f35));
+    foot.position.set(0, -0.6, -0.04);
+    hip.add(foot);
+    legs.push(hip);
+  }
+  return { group, body, legs };
+}
+
+/**
+ * Clumsy Greek soldier (Season 2 level 5, Grécia Antiga): a bronze crested helmet, a bronze breastplate over a red
+ * tunic, a red cloak and a big round shield — no spear (tom infantil). He trips over now and then. Faces −Z.
+ */
+function soldier(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[] } {
+  const group = new THREE.Group();
+  const m = (c: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true, ...o });
+  const bronze = m(0xc08a3e, { metalness: 0.5, roughness: 0.4 });
+  const red = m(0xb03a2e);
+  const skin = m([0xd9a77c, 0xc68b5e, 0xe0b48c][Math.floor(Math.random() * 3)]);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.75, 10), bronze);
+  body.position.y = 0.95;
+  body.castShadow = true;
+  group.add(body);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.25, 10), red);
+  skirt.position.y = -0.45;
+  body.add(skirt);
+  const cloak = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.9, 0.05), red);
+  cloak.position.set(0, -0.05, 0.33);
+  cloak.rotation.x = -0.12;
+  body.add(cloak);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), skin);
+  head.position.y = 0.62;
+  body.add(head);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.7), bronze);
+  helmet.position.y = 0.64;
+  body.add(helmet);
+  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.55), red);
+  crest.position.set(0, 0.95, 0.02);
+  body.add(crest);
+  const black = m(0x111111);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), black);
+    eye.position.set(s * 0.09, 0.64, -0.21);
+    body.add(eye);
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.14), bronze);
+    cheek.position.set(s * 0.2, 0.55, -0.12);
+    body.add(cheek);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.55, 6), skin);
+    arm.position.set(s * 0.35, 0.05, -0.05);
+    arm.rotation.z = s * 0.3;
+    body.add(arm);
+  }
+  const grin = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 4, 10, Math.PI), black);
+  grin.position.set(0, 0.52, -0.22);
+  grin.rotation.z = Math.PI;
+  body.add(grin);
+  // the round shield on his left arm, bronze rim, a painted owl-eye pattern
+  const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 18), m(0x2f5fb3));
+  shield.rotation.z = Math.PI / 2;
+  shield.position.set(-0.45, 0.0, -0.08);
+  body.add(shield);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 5, 18), bronze);
+  rim.rotation.y = Math.PI / 2;
+  rim.position.set(-0.48, 0.0, -0.08);
+  body.add(rim);
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), bronze);
+  boss.position.set(-0.5, 0.0, -0.08);
+  body.add(boss);
+  const legs: THREE.Object3D[] = [];
+  for (const x of [-0.13, 0.13]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.62, 0);
+    group.add(hip);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.6, 6), skin);
+    leg.position.y = -0.3;
+    hip.add(leg);
+    const greave = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.3, 6), bronze);
+    greave.position.y = -0.4;
+    hip.add(greave);
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.2), m(0x6b4f35));
     foot.position.set(0, -0.6, -0.04);
     hip.add(foot);
@@ -217,7 +308,7 @@ export class Monsters {
   private readonly raptors: boolean;
   /** Animals that don't talk (velociraptors, wolves): a sound instead (ev.squeal). */
   private readonly mute: boolean;
-  private readonly look: 'blob' | 'raptor' | 'wolf' | 'thief';
+  private readonly look: 'blob' | 'raptor' | 'wolf' | 'thief' | 'robber' | 'soldier';
   private readonly fear?: (x: number, z: number) => boolean;
   /** main.ts, every frame: she is standing still (velociraptors back off then). */
   herStill = false;
@@ -300,6 +391,29 @@ export class Monsters {
       }
       if (m.state === 'chase' && (dist > see * 1.6 || m.stateTime > 12)) this.setState(m, 'wander');
 
+      // the Greek soldiers trip over now and then while chasing: flat on the ground for 1.5 s, then up and wandering
+      if (this.look === 'soldier') {
+        if (m.trip && m.trip > 0) {
+          m.trip -= dt;
+          const k = Math.min(1, (1.5 - m.trip) / 0.2);
+          m.body.rotation.x = -1.35 * (m.trip > 0.25 ? k : m.trip / 0.25);
+          m.body.position.y = 0.95 - 0.6 * (m.trip > 0.25 ? k : m.trip / 0.25);
+          if (m.trip <= 0) {
+            m.trip = 0;
+            m.body.rotation.x = 0;
+            this.setState(m, 'wander');
+          }
+          continue;
+        }
+        if (m.state === 'chase' && m.stateTime > 1.2 && Math.random() < dt * 0.22) {
+          m.trip = 1.5;
+          if (!ev.say && this.tauntCooldown <= 2) {
+            ev.say = ['Ai! Tropecei!', 'Ups! O meu escudo!', 'Ai, ai! Caí outra vez!'][Math.floor(Math.random() * 3)];
+            this.tauntCooldown = 5;
+          }
+          continue;
+        }
+      }
       let vx = 0;
       let vz = 0;
       let speed = 0;
@@ -398,7 +512,7 @@ export class Monsters {
       p = randomFreeSpot(this.obstacles, { center: player, range, radius: RADIUS, avoid: player, minDist: Math.max(10, near - 5) });
     }
     if (this.blocked?.(p.x, p.z)) return;
-    const built = this.look === 'raptor' ? raptor(RAPTOR_COLORS[Math.floor(Math.random() * RAPTOR_COLORS.length)]) : this.look === 'wolf' ? wolf() : this.look === 'thief' ? thief() : null;
+    const built = this.look === 'raptor' ? raptor(RAPTOR_COLORS[Math.floor(Math.random() * RAPTOR_COLORS.length)]) : this.look === 'wolf' ? wolf() : this.look === 'thief' ? thief() : this.look === 'robber' ? thief(true) : this.look === 'soldier' ? soldier() : null;
     const { group, body } = built ?? buildMonster();
     group.position.copy(p);
     group.position.y = this.heightAt?.(p.x, p.z) ?? 0;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { City } from './cities';
 import { mat, rng } from './dino-models';
+import { rockFace } from './rockface';
 import { addNoSpawnZone, setNoSpawnZones, setPlayArea } from './spawn';
 import { SPAWN, type Obstacle, type World } from './world';
 
@@ -25,6 +26,8 @@ export const CAVE = { back: -44, front: -30, z0: -40, z1: -22, roof: 6.2 } as co
 /** River: a band along +Z (she can't go in; the fishing rocks are on its bank). */
 export const RIVER = { z0: 41, z1: 50 } as const;
 export const FISHING = { x: 18, z: 38.6 } as const;
+/** The grandmother sewing furs (the bone needle treasure lies by her), far from the camp's flint (Telmo 2026-12-12). */
+export const SEW = { x: -4, z: 30 } as const;
 /** The cave bear asleep at the mouth of its den (SW, facing +X) and the mammoth tusk by its nose (a treasure). */
 export const BEAR = { x: -41, z: 24 } as const;
 export const TUSK = { x: -33.5, z: 27 } as const;
@@ -44,7 +47,12 @@ const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
   { x: CAMP.x, z: CAMP.z, r: 15 },
   ...[-28, -19, -10, -1, 8].map((z) => ({ x: CLIFF.x + 3, z, r: 7 })),
   { x: (CAVE.back + CAVE.front) / 2, z: (CAVE.z0 + CAVE.z1) / 2, r: 16 },
+  // the hill of rock round the shelter (rockface.ts)
+  { x: CAVE.back - 2, z: (CAVE.z0 + CAVE.z1) / 2 - 13, r: 11 },
+  { x: CAVE.back - 2, z: (CAVE.z0 + CAVE.z1) / 2 + 13, r: 11 },
   { x: FISHING.x, z: FISHING.z, r: 6 },
+  { x: SEW.x, z: SEW.z, r: 6 },
+  { x: 16, z: -21, r: 5 }, // the woodcutter's path to the camp
   { x: BEAR.x - 2, z: BEAR.z, r: 10 },
   { x: TUSK.x, z: TUSK.z, r: 5 },
   ...BERRY_BUSHES.map((b) => ({ x: b.x, z: b.z, r: 3.5 })),
@@ -270,48 +278,39 @@ export function createCaveWorld(scene: THREE.Scene, city: City): CaveWorld {
     flow.push(f);
   }
 
-  // --- the rock shelter: back wall, two side walls, a big overhanging roof (open towards +X)
-  const rock = mat(0x8d8174);
-  const rockDark = mat(0x766b5f);
+  // --- the rock shelter: a big hollow dug into a hill of rock, open towards +X (rockface.ts; no boxes — Telmo 2026-12-12)
   const cz = (CAVE.z0 + CAVE.z1) / 2;
   const depth = CAVE.front - CAVE.back;
   const width = CAVE.z1 - CAVE.z0;
-  const back = new THREE.Mesh(new THREE.BoxGeometry(4, CAVE.roof + 2, width + 6), rockDark);
-  back.position.set(CAVE.back - 2, (CAVE.roof + 2) / 2, cz);
-  back.receiveShadow = true;
-  scene.add(back);
-  obstacles.push({ minX: CAVE.back - 4, maxX: CAVE.back + 0.3, minZ: CAVE.z0 - 3, maxZ: CAVE.z1 + 3 });
-  for (const zEdge of [CAVE.z0, CAVE.z1]) {
-    const side = new THREE.Mesh(new THREE.BoxGeometry(depth + 2, CAVE.roof + 1, 3), rock);
-    const sz = zEdge === CAVE.z0 ? zEdge - 1.5 : zEdge + 1.5;
-    side.position.set(CAVE.back + depth / 2 - 1, (CAVE.roof + 1) / 2, sz);
-    side.castShadow = true;
-    side.receiveShadow = true;
-    scene.add(side);
-    obstacles.push({ minX: CAVE.back - 1, maxX: CAVE.front + 1, minZ: sz - 1.5, maxZ: sz + 1.5 });
-  }
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(depth + 6, 2.4, width + 8), rock);
-  roof.position.set(CAVE.back + depth / 2 - 1, CAVE.roof + 1.1, cz);
-  roof.castShadow = true;
-  scene.add(roof);
-  // lumpy rocks on top of the roof and at the corners, so it reads as a hill of rock, not a box
+  const shelter = rockFace({
+    x: CAVE.front,
+    facing: 1,
+    z0: cz - 21,
+    z1: cz + 21,
+    height: (z) => 10.5 + Math.sin(z * 0.27) * 1.1 + Math.sin(z * 0.7 + 2) * 0.5,
+    capDepth: depth + 10,
+    // flat-ish back for the painted wall (≈14 × 4 m), vaulted ceiling, sloping rough sides
+    niches: [{ z: cz, hw: 13, h: 9.5, depth: depth + 0.1, flat: 0.64, p: 3 }],
+    seed: 3,
+  });
+  scene.add(shelter.mesh);
+  obstacles.push(...shelter.obstacles);
+  const rock = mat(0x8d8174);
+  const rockDark = mat(0x766b5f);
   const rr = rng(9);
-  for (let i = 0; i < 16; i++) {
-    const s = 2 + rr() * 3;
-    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), i % 2 ? rock : rockDark);
-    b.position.set(CAVE.back - 2 + rr() * (depth + 2), CAVE.roof + 1.5 + rr() * 2, CAVE.z0 - 3 + rr() * (width + 6));
-    b.rotation.set(rr(), rr(), rr());
+  // a few fallen boulders at the foot of the hill (not in the mouth)
+  for (const zEdge of [cz - 15.5, cz + 15.5, cz - 18.5, cz + 18.5]) {
+    const sz = 1.3 + rr() * 1.2;
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), rr() > 0.5 ? rock : rockDark);
+    b.position.set(CAVE.front + 0.8 + rr() * 1.5, sz * 0.55, zEdge);
+    b.rotation.set(rr() * 3, rr() * 3, 0);
     b.castShadow = true;
     scene.add(b);
-  }
-  for (const zEdge of [CAVE.z0 - 3, CAVE.z1 + 3]) {
-    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), rockDark);
-    b.position.set(CAVE.front + 0.5, 1.6, zEdge);
-    scene.add(b);
-    obstacles.push({ minX: CAVE.front - 2, maxX: CAVE.front + 3, minZ: zEdge - 2.4, maxZ: zEdge + 2.4 });
+    obstacles.push({ minX: b.position.x - sz * 0.8, maxX: b.position.x + sz * 0.8, minZ: zEdge - sz * 0.8, maxZ: zEdge + sz * 0.8 });
   }
   // the floor inside is darker, and a warm glow (oil lamps) so the paintings show
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(depth, width), mat(0x8a7d6c));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), mat(0x7d705f));
+  floor.scale.set(depth * 1.1, width * 1.05, 1);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(CAVE.back + depth / 2, 0.02, cz);
   floor.receiveShadow = true;
@@ -319,7 +318,7 @@ export function createCaveWorld(scene: THREE.Scene, city: City): CaveWorld {
   const glow = new THREE.PointLight(0xffb36b, 18, 16, 1.6);
   glow.position.set(CAVE.back + 4, 3, cz);
   scene.add(glow);
-  addNoSpawnZone({ minX: CAVE.back - 4, maxX: CAVE.front + 2, minZ: CAVE.z0 - 4, maxZ: CAVE.z1 + 4 });
+  addNoSpawnZone({ minX: CAVE.front - depth - 12, maxX: CAVE.front + 3, minZ: cz - 22, maxZ: cz + 22 });
 
   // --- pines, rocks, a mammoth skull or two
   const r = rng(33);
@@ -428,7 +427,16 @@ export function createCaveWorld(scene: THREE.Scene, city: City): CaveWorld {
     buildings: new Set(),
     clearArea() {},
     update,
-    wallX: CAVE.back + 0.3,
+    wallX: CAVE.back + 0.25,
+    // the bank slopes into the river: her feet follow it and sink ~18 cm under the water (Telmo 2026-12-12: "parece que
+    // está no ar"); everywhere else the ground is flat (y = 0)
+    heightAt(x: number, z: number) {
+      if (Math.abs(x) > CAVE_HALF + 40) return 0;
+      const bed = (m: number) => Math.max(-0.7 * Math.min(1, m), -0.22);
+      if (z > RIVER.z0 - 1.5 && z < RIVER.z0 + 3) return bed((z - (RIVER.z0 - 1.5)) / 1.5);
+      if (z < RIVER.z1 + 1.5 && z > RIVER.z1 - 3) return bed((RIVER.z1 + 1.5 - z) / 1.5);
+      return 0;
+    },
   };
   // the snow follows the camera (main.ts moves the camera; the flakes are positioned around the scene's camera parent)
   snow.onBeforeRender = (_r, _s, cam) => {
