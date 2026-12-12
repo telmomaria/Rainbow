@@ -886,7 +886,11 @@ export type ShopOutfitId =
   /** Antigo Egito: a long white linen dress, a broad collar of coloured beads, a golden belt. */
   | 'era-egito'
   /** Grécia Antiga: a white chiton to the ankles with a blue Greek-key border, a golden belt, sandals. */
-  | 'era-grecia';
+  | 'era-grecia'
+  /** Império Romano: a long saffron stola with a wine-red hem, a wine-red palla over the shoulder, a golden cord. */
+  | 'era-roma'
+  /** China imperial: a hanfu — a pink jacket crossed over at the front (white collar), a long pale skirt, a red sash. */
+  | 'era-china';
 
 const SHOP_OUTFITS: Record<
   ShopOutfitId,
@@ -1060,6 +1064,41 @@ const SHOP_OUTFITS: Record<
       b.kit.put(b.body, b.kit.cyl(0.375, 0.378, 0.025, 18), 0xf2c94c, [0, 0.09, 0]);
       b.kit.put(b.body, b.kit.cyl(0.255, 0.255, 0.05, 16), 0xf2c94c, [0, 0.9, 0]);
       b.kit.put(b.body, b.kit.box(0.14, 0.5, 0.05), 0xefe9dc, [-0.16, 1.15, -0.2], [0, 0, -0.35]);
+    },
+  },
+  'era-roma': {
+    top: 0xefcf84,
+    sleeve: 0xefcf84,
+    legs: 0xefcf84,
+    shoes: 0x8a5a2b,
+    hips: 0xefcf84,
+    shortSleeve: true,
+    decorate(b) {
+      // Roman look (wall paintings of Pompeii, ~70 AD): a long stola in a warm saffron colour with a wine-red band at
+      // the hem, a wine-red palla (shawl) over the left shoulder and across to the right hip, a golden cord; sandals
+      b.kit.put(b.body, b.kit.cyl(0.26, 0.37, 0.92, 18), 0xefcf84, [0, 0.43, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.375, 0.38, 0.09, 18), 0x9c2f2f, [0, 0.03, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.255, 0.255, 0.05, 16), 0xf2c94c, [0, 0.9, 0]);
+      b.kit.put(b.body, b.kit.box(0.6, 0.16, 0.5), 0x9c2f2f, [0, 1.16, 0], [0, 0, -0.62]);
+    },
+  },
+  'era-china': {
+    top: 0xf06595,
+    sleeve: 0xf06595,
+    legs: 0xffdeeb,
+    shoes: 0x8a2b4a,
+    hips: 0xffdeeb,
+    decorate(b) {
+      // Han-style hanfu (paintings and figurines of the Han dynasty, ~100 AD): a long pale-pink skirt to the feet with a
+      // deeper hem, a broad red sash tied at the waist with its ends hanging in front, a pink jacket whose white collar
+      // crosses over the chest (left over right, as it should be)
+      b.kit.put(b.body, b.kit.cyl(0.27, 0.4, 0.92, 18), 0xffdeeb, [0, 0.43, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.405, 0.41, 0.09, 18), 0xd6336c, [0, 0.03, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.27, 0.275, 0.14, 16), 0xc92a2a, [0, 0.92, 0]);
+      b.kit.put(b.body, b.kit.box(0.07, 0.36, 0.03), 0xc92a2a, [0.06, 0.7, -0.3], [0, 0, 0.12]);
+      b.kit.put(b.body, b.kit.box(0.07, 0.3, 0.03), 0xc92a2a, [-0.03, 0.72, -0.3], [0, 0, -0.1]);
+      b.kit.put(b.body, b.kit.box(0.07, 0.46, 0.04), 0xffffff, [0.05, 1.27, -0.27], [0, 0, -0.6]);
+      b.kit.put(b.body, b.kit.box(0.07, 0.3, 0.04), 0xffffff, [-0.08, 1.32, -0.265], [0, 0, 0.6]);
     },
   },
   'srv-noite': {

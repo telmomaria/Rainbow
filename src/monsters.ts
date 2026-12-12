@@ -19,6 +19,12 @@ const TAUNTS = [
   'Hoje estou mesmo mau!',
 ];
 const HIT_TAUNTS = ['Ah ah! Apanhei-te!', 'Toma lá!', 'Ui, que moedinhas tão boas!'];
+/** The pompous legionaries of the Roman Empire (Season 2 level 6). */
+const LEGION_TAUNTS = ['Alto aí! Em nome do imperador!', 'Um, dois! Um, dois! Vou apanhar-te!', 'Essas moedas são para o imperador!', 'Ninguém foge à legião!'];
+const LEGION_HITS = ['Ah ah! Imposto pago!', 'Apanhei-te! Esquerda, direita!', 'Moedas para o imperador!'];
+/** The grumpy guards of the Great Wall (Season 2 level 7, China imperial). */
+const GUARD_TAUNTS = ['Alto! Quem vem lá?', 'Ninguém passa sem pagar!', 'Essas moedas pagam portagem!', 'Ai, ai! Vou contar ao imperador!'];
+const GUARD_HITS = ['Portagem paga!', 'Ah ah! Apanhei-te!', 'Moedas para a muralha!'];
 
 /** How many creatures roam, given the coins the character carries: few at first, more as she gets richer. */
 export function monstersFor(coins: number): number {
@@ -42,6 +48,8 @@ interface Monster {
   jaw?: THREE.Object3D;
   /** Greek soldier (Season 2 level 5): seconds left lying flat after tripping over (0 = on his feet). */
   trip?: number;
+  /** Roman legionary (Season 2 level 6): his helmet, which slips over his eyes now and then. Wall guard (level 7): his head, which nods off. */
+  helm?: THREE.Object3D;
 }
 
 export interface MonsterEvents {
@@ -66,7 +74,7 @@ export interface MonsterOpts {
    * 'raptor' = velociraptors (Season 2 level 1, docs/season2.md): small, they squeal instead of talking and run away
    * when she stands still (`herStill`). Same rules otherwise (slower than her, a bump = −3 coins).
    */
-  look?: 'blob' | 'raptor' | 'wolf' | 'thief' | 'robber' | 'soldier';
+  look?: 'blob' | 'raptor' | 'wolf' | 'thief' | 'robber' | 'soldier' | 'legionary' | 'guarda';
   /**
    * Places they are afraid of (the lit fire of the cave people, Season 2 level 2): they never step in, and while she
    * stands in one they back off instead of chasing her.
@@ -290,6 +298,183 @@ function soldier(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D
   return { group, body, legs };
 }
 
+/**
+ * Pompous Roman legionary (Season 2 level 6, Império Romano): a big bronze helmet with a red crest (a bit too big — it
+ * slips over his eyes), silver bands of armour over a red tunic, a red cloak and the big curved red shield with golden
+ * wings — no sword nor spear (tom infantil). He marches stiffly. Faces −Z.
+ */
+function legionary(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[]; helm: THREE.Object3D } {
+  const group = new THREE.Group();
+  const m = (c: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true, ...o });
+  const steel = m(0xc9ced6, { metalness: 0.6, roughness: 0.35 });
+  const bronze = m(0xc08a3e, { metalness: 0.5, roughness: 0.4 });
+  const red = m(0xb02a2a);
+  const skin = m([0xe0b48c, 0xc68b5e, 0xd9a77c][Math.floor(Math.random() * 3)]);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.34, 0.75, 10), red);
+  body.position.y = 0.95;
+  body.castShadow = true;
+  group.add(body);
+  for (let k = 0; k < 4; k++) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.31 + k * 0.01, 0.315 + k * 0.01, 0.09, 10), steel);
+    band.position.y = 0.28 - k * 0.12;
+    body.add(band);
+  }
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 0.25, 10), red);
+  skirt.position.y = -0.45;
+  body.add(skirt);
+  const cloak = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.9, 0.05), red);
+  cloak.position.set(0, -0.05, 0.34);
+  cloak.rotation.x = -0.12;
+  body.add(cloak);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), skin);
+  head.position.y = 0.62;
+  body.add(head);
+  const black = m(0x111111);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), black);
+    eye.position.set(s * 0.09, 0.62, -0.21);
+    body.add(eye);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.55, 6), skin);
+    arm.position.set(s * 0.36, 0.05, -0.05);
+    arm.rotation.z = s * 0.3;
+    body.add(arm);
+  }
+  // a stiff, proud moustache instead of a grin
+  const mo = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.05), m(0x3b2a1a));
+  mo.position.set(0, 0.52, -0.22);
+  body.add(mo);
+  // the helmet (its own group: it slips down over the eyes), cheek guards and the red crest across
+  const helm = new THREE.Group();
+  helm.position.y = 0.66;
+  body.add(helm);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.29, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.8), bronze);
+  helm.add(dome);
+  const neckG = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.18), bronze);
+  neckG.position.set(0, -0.02, 0.28);
+  neckG.rotation.x = 0.4;
+  helm.add(neckG);
+  for (const s of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.14), bronze);
+    cheek.position.set(s * 0.23, -0.12, -0.1);
+    helm.add(cheek);
+  }
+  // a fan of red bristles across the helmet (a half disc, side to side)
+  const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.07, 14, 1, false, Math.PI / 2, Math.PI), red);
+  crest.rotation.x = Math.PI / 2;
+  crest.position.y = 0.2;
+  helm.add(crest);
+  // the big curved shield (scutum) on his left arm: red with golden wings and a boss
+  const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.95, 12, 1, true, Math.PI * 0.72, Math.PI * 0.56), m(0xb02a2a, { side: THREE.DoubleSide }));
+  shield.position.set(-0.3, 0.0, 0.25); // its curved face in front of his left side (front = −Z)
+  body.add(shield);
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), bronze);
+  boss.position.set(-0.3, 0.0, -0.32);
+  body.add(boss);
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.02), m(0xf2c94c, { metalness: 0.5 }));
+    wing.position.set(-0.3 + s * 0.13, 0.14, -0.31);
+    wing.rotation.z = s * 0.5;
+    body.add(wing);
+  }
+  const legs: THREE.Object3D[] = [];
+  for (const x of [-0.13, 0.13]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.62, 0);
+    group.add(hip);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.6, 6), skin);
+    leg.position.y = -0.3;
+    hip.add(leg);
+    const sandal = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.22), m(0x6b4f35));
+    sandal.position.set(0, -0.6, -0.04);
+    hip.add(sandal);
+    legs.push(hip);
+  }
+  return { group, body, legs, helm };
+}
+
+/**
+ * Grumpy guard of the Great Wall (Season 2 level 7, China imperial): a red robe, a dark lamellar vest with golden
+ * studs, a round black hat with a red tassel, a long droopy moustache — no weapons (tom infantil). He nods off now and
+ * then ("Zzz…"). Faces −Z. `helm` = his head (it drops when he dozes).
+ */
+function wallGuard(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[]; helm: THREE.Object3D } {
+  const group = new THREE.Group();
+  const m = (c: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true, ...o });
+  const red = m(0xb02a2a);
+  const gold = m(0xe0b33c, { metalness: 0.5, roughness: 0.4 });
+  const black = m(0x111111);
+  const skin = m([0xf0c8a0, 0xe0b48c, 0xd9a77c][Math.floor(Math.random() * 3)]);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.75, 10), red);
+  body.position.y = 0.95;
+  body.castShadow = true;
+  group.add(body);
+  const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.5, 10), m(0x3b3024));
+  vest.position.y = 0.08;
+  body.add(vest);
+  const stud = new THREE.SphereGeometry(0.025, 4, 3);
+  for (let k = 0; k < 3; k++)
+    for (let i = 0; i < 6; i++) {
+      const s = new THREE.Mesh(stud, gold);
+      const a = -Math.PI / 2 + (i - 2.5) * 0.28;
+      s.position.set(Math.cos(a) * 0.345, -0.08 + k * 0.15, Math.sin(a) * 0.345);
+      body.add(s);
+    }
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.07, 10), gold);
+  belt.position.y = -0.18;
+  body.add(belt);
+  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.46, 0.35, 10), red);
+  robe.position.y = -0.45;
+  body.add(robe);
+  // the head (its own group: it nods off), grumpy squinting eyes, the long droopy moustache
+  const helm = new THREE.Group();
+  helm.position.y = 0.48;
+  body.add(helm);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), skin);
+  head.position.y = 0.14;
+  helm.add(head);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.02), black);
+    eye.position.set(s * 0.09, 0.17, -0.225);
+    eye.rotation.z = s * 0.25;
+    helm.add(eye);
+    const mo = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.008, 0.3, 5), black);
+    mo.position.set(s * 0.1, -0.02, -0.21);
+    mo.rotation.z = s * 0.35;
+    helm.add(mo);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.55, 6), red);
+    arm.position.set(s * 0.37, 0.05, -0.05);
+    arm.rotation.z = s * 0.3;
+    body.add(arm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), skin);
+    hand.position.set(s * 0.45, -0.22, -0.05);
+    body.add(hand);
+  }
+  // the round black hat with a red tassel on top
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.16, 14), black);
+  hat.position.y = 0.36;
+  helm.add(hat);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 16), black);
+  brim.position.y = 0.29;
+  helm.add(brim);
+  const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.14, 8), m(0xe03131));
+  tassel.position.y = 0.5;
+  helm.add(tassel);
+  const legs: THREE.Object3D[] = [];
+  for (const x of [-0.13, 0.13]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.62, 0);
+    group.add(hip);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.6, 6), m(0x2b2b33));
+    leg.position.y = -0.3;
+    hip.add(leg);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.1, 0.24), black);
+    boot.position.set(0, -0.6, -0.04);
+    hip.add(boot);
+    legs.push(hip);
+  }
+  return { group, body, legs, helm };
+}
+
 const RAPTOR_COLORS = [0x74b816, 0xf08c00, 0x1098ad, 0xae3ec9];
 
 export class Monsters {
@@ -308,7 +493,7 @@ export class Monsters {
   private readonly raptors: boolean;
   /** Animals that don't talk (velociraptors, wolves): a sound instead (ev.squeal). */
   private readonly mute: boolean;
-  private readonly look: 'blob' | 'raptor' | 'wolf' | 'thief' | 'robber' | 'soldier';
+  private readonly look: 'blob' | 'raptor' | 'wolf' | 'thief' | 'robber' | 'soldier' | 'legionary' | 'guarda';
   private readonly fear?: (x: number, z: number) => boolean;
   /** main.ts, every frame: she is standing still (velociraptors back off then). */
   herStill = false;
@@ -383,7 +568,7 @@ export class Monsters {
       if (m.state === 'wander' && dist < see) {
         this.setState(m, 'chase');
         if (this.tauntCooldown <= 0) {
-          const bag = TAUNTS;
+          const bag = this.look === 'legionary' ? LEGION_TAUNTS : this.look === 'guarda' ? GUARD_TAUNTS : TAUNTS;
           if (this.mute) ev.squeal = true;
           else ev.say = bag[Math.floor(Math.random() * bag.length)];
           this.tauntCooldown = this.raptors ? 4 : 7;
@@ -409,6 +594,51 @@ export class Monsters {
           m.trip = 1.5;
           if (!ev.say && this.tauntCooldown <= 2) {
             ev.say = ['Ai! Tropecei!', 'Ups! O meu escudo!', 'Ai, ai! Caí outra vez!'][Math.floor(Math.random() * 3)];
+            this.tauntCooldown = 5;
+          }
+          continue;
+        }
+      }
+      // the Roman legionaries: now and then the big helmet slips over their eyes — they stop, turn round lost, push it up
+      if (this.look === 'legionary' && m.helm) {
+        if (m.trip && m.trip > 0) {
+          m.trip -= dt;
+          const k = Math.min(1, (1.6 - m.trip) / 0.2, m.trip / 0.3);
+          m.helm.position.y = 0.66 - 0.2 * k;
+          g.rotation.y += dt * 2.2 * Math.sin(m.trip * 5);
+          if (m.trip <= 0) {
+            m.trip = 0;
+            m.helm.position.y = 0.66;
+            this.setState(m, 'wander');
+          }
+          continue;
+        }
+        if (m.state === 'chase' && m.stateTime > 1.2 && Math.random() < dt * 0.22) {
+          m.trip = 1.6;
+          if (!ev.say && this.tauntCooldown <= 2) {
+            ev.say = ['Ai! O capacete tapou-me os olhos!', 'Não vejo nada!', 'Ups! Para onde é que foste?'][Math.floor(Math.random() * 3)];
+            this.tauntCooldown = 5;
+          }
+          continue;
+        }
+      }
+      // the guards of the Great Wall: now and then they nod off standing up ("Zzz…"), the head drops, then they wake
+      if (this.look === 'guarda' && m.helm) {
+        if (m.trip && m.trip > 0) {
+          m.trip -= dt;
+          const k = Math.min(1, (2.2 - m.trip) / 0.4, m.trip / 0.3);
+          m.helm.rotation.x = 0.55 * k;
+          if (m.trip <= 0) {
+            m.trip = 0;
+            m.helm.rotation.x = 0;
+            this.setState(m, 'wander');
+          }
+          continue;
+        }
+        if (m.state === 'chase' && m.stateTime > 1.2 && Math.random() < dt * 0.2) {
+          m.trip = 2.2;
+          if (!ev.say && this.tauntCooldown <= 2) {
+            ev.say = ['Ai, que sono… Zzz…', 'Só uma sestazinha… Zzz…', 'Tanto sono! Zzz…'][Math.floor(Math.random() * 3)];
             this.tauntCooldown = 5;
           }
           continue;
@@ -473,7 +703,7 @@ export class Monsters {
         this.streak = m === this.lastHitter ? this.streak + 1 : 1;
         this.lastHitter = m;
         ev.hit = g.position.clone();
-        const hits = HIT_TAUNTS;
+        const hits = this.look === 'legionary' ? LEGION_HITS : this.look === 'guarda' ? GUARD_HITS : HIT_TAUNTS;
         if (this.mute) {
           ev.squeal = true;
           ev.say = null;
@@ -512,13 +742,13 @@ export class Monsters {
       p = randomFreeSpot(this.obstacles, { center: player, range, radius: RADIUS, avoid: player, minDist: Math.max(10, near - 5) });
     }
     if (this.blocked?.(p.x, p.z)) return;
-    const built = this.look === 'raptor' ? raptor(RAPTOR_COLORS[Math.floor(Math.random() * RAPTOR_COLORS.length)]) : this.look === 'wolf' ? wolf() : this.look === 'thief' ? thief() : this.look === 'robber' ? thief(true) : this.look === 'soldier' ? soldier() : null;
+    const built = this.look === 'raptor' ? raptor(RAPTOR_COLORS[Math.floor(Math.random() * RAPTOR_COLORS.length)]) : this.look === 'wolf' ? wolf() : this.look === 'thief' ? thief() : this.look === 'robber' ? thief(true) : this.look === 'soldier' ? soldier() : this.look === 'legionary' ? legionary() : this.look === 'guarda' ? wallGuard() : null;
     const { group, body } = built ?? buildMonster();
     group.position.copy(p);
     group.position.y = this.heightAt?.(p.x, p.z) ?? 0;
     group.scale.setScalar(0.01);
     this.scene.add(group);
-    this.list.push({ group, body, state: 'wander', stateTime: 0, wanderTo: p.clone(), phase: Math.random() * 10, scale: 0, leaving: false, legs: built?.legs, jaw: (built as { jaw?: THREE.Object3D } | null)?.jaw });
+    this.list.push({ group, body, state: 'wander', stateTime: 0, wanderTo: p.clone(), phase: Math.random() * 10, scale: 0, leaving: false, legs: built?.legs, jaw: (built as { jaw?: THREE.Object3D } | null)?.jaw, helm: (built as { helm?: THREE.Object3D } | null)?.helm });
   }
 }
 

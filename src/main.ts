@@ -31,6 +31,10 @@ import { createEgyptWorld, type EgyptWorld } from './egypt';
 import { EGY_ARTEFACTS, EgyptPlay, NEFER } from './egyptplay';
 import { createGreeceWorld, greeceHeight, type GreeceWorld } from './greece';
 import { DAFNE, GRE_ARTEFACTS, GreecePlay } from './greeceplay';
+import { createRomeWorld, romeBlocked, type RomeWorld } from './rome';
+import { LIVIA, ROM_ARTEFACTS, RomePlay } from './romeplay';
+import { chinaBlocked, chinaHeight, createChinaWorld, type ChinaWorld } from './china';
+import { CHI_ARTEFACTS, ChinaPlay, MEI } from './chinaplay';
 import { setCoinStyle } from './collectibles';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
@@ -145,6 +149,12 @@ if (DEBUG) {
     } else if (city.kind === 'greece') {
       eraQa('gre', [...GRE_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
       loadCity();
+    } else if (city.kind === 'rome') {
+      eraQa('rom', [...ROM_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
+      loadCity();
+    } else if (city.kind === 'china') {
+      eraQa('chi', [...CHI_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
+      loadCity();
     }
   });
   // QA: drop a comet on her now (Moon only)
@@ -231,6 +241,8 @@ function buildWorld(): World {
   if (city.kind === 'meso') return createMesoWorld(scene, city);
   if (city.kind === 'egypt') return createEgyptWorld(scene, city);
   if (city.kind === 'greece') return createGreeceWorld(scene, city);
+  if (city.kind === 'rome') return createRomeWorld(scene, city);
+  if (city.kind === 'china') return createChinaWorld(scene, city);
   return createWorld(scene, city);
 }
 /** Levels with no airport, no city and no traffic: the Moon and the Season 2 ages. */
@@ -285,7 +297,7 @@ let paintWall: PaintWall | null = null; // mural wall with paint buckets — eve
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
 /** Season 2 level 1 — the dinosaur valley: nest, eggs, fossils, footprints, triceratops ride… (dinoplay.ts). */
-let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | null = null;
+let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | RomePlay | ChinaPlay | null = null;
 /** Progress 0..1 through her current Moon hop (−1 = feet on the ground) and the camera's smoothed height. */
 let hopU = -1;
 let camHopY: number | null = null;
@@ -594,7 +606,7 @@ function applyEraLook(): void {
   hud.setCoinIcon(null);
   setCoinStyle('coin');
   setCoinWord('moedas');
-  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : null);
+  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : city.kind === 'rome' ? 'era-roma' : city.kind === 'china' ? 'era-china' : null);
 }
 
 /** What the ages' time machine (eramachine.ts) needs from the game. */
@@ -675,7 +687,7 @@ function spawnActors(): void {
     // the age's guide (Pipo the baby dinosaur / Nara the cave girl) asks the questions; the age's "bichos maus":
     // velociraptors (they run off when she stands still) or wolves (afraid of the lit fire)
     const caves = city.kind === 'caves';
-    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : undefined);
+    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : city.kind === 'rome' ? LIVIA : city.kind === 'china' ? MEI : undefined);
     npcs = guide as unknown as Npcs;
     if (eraPlay instanceof DinoPlay) eraPlay.guidePos = guide.pipo.group.position;
     if (eraPlay instanceof EgyptPlay) {
@@ -686,6 +698,15 @@ function spawnActors(): void {
       const gp = eraPlay;
       guide.busy = () => gp.busy();
       guide.heightAt = greeceHeight; // up the Acropolis ramp with her
+    }
+    if (eraPlay instanceof RomePlay) {
+      const rp = eraPlay;
+      guide.busy = () => rp.busy();
+    }
+    if (eraPlay instanceof ChinaPlay) {
+      const cp = eraPlay;
+      guide.busy = () => cp.busy();
+      guide.heightAt = chinaHeight; // up the ramp and along the wall with her
     }
     monsters = new Monsters(
       scene,
@@ -698,6 +719,10 @@ function spawnActors(): void {
           ? { look: 'robber' } // tomb robbers (Antigo Egito)
           : city.kind === 'greece'
           ? { look: 'soldier', heightAt: greeceHeight } // clumsy Greek soldiers (Grécia Antiga)
+          : city.kind === 'rome'
+          ? { look: 'legionary', blocked: romeBlocked } // pompous legionaries (Império Romano); never in the circus / baths
+          : city.kind === 'china'
+          ? { look: 'guarda', blocked: chinaBlocked } // grumpy wall guards (China imperial); never up the wall nor on the ramp
           : { look: 'raptor' },
     );
     monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
@@ -889,6 +914,24 @@ function addCityExtras(): Car {
     services?.dispose();
     services = null;
     eraPlay = new GreecePlay(scene, world as GreeceWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+
+  // Season 2 level 6: Império Romano — Fórum + aqueduct, Colosseum show, the chariot race in the Circus, baths (romeplay.ts)
+  if (city.kind === 'rome') {
+    services?.dispose();
+    services = null;
+    eraPlay = new RomePlay(scene, world as RomeWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+
+  // Season 2 level 7: China imperial — the Great Wall (fill its gaps → the tower), paper, silk, the dragon dance (chinaplay.ts)
+  if (city.kind === 'china') {
+    services?.dispose();
+    services = null;
+    eraPlay = new ChinaPlay(scene, world as ChinaWorld, gameCtx, eraHooks());
     world.interactables.push(...eraPlay.things);
     return quietExtras();
   }
@@ -2211,7 +2254,7 @@ function tick(time: number): void {
 
   // --- idle for 30 s → pause (so the creatures don't eat all the coins) ---
   // (not while she's watching the concert or listening in the Casa da Música — standing still is the whole point there)
-  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !(eraPlay instanceof GreecePlay && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
+  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !((eraPlay instanceof GreecePlay || eraPlay instanceof RomePlay) && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
   for (const it of world.interactables) it.update?.(dt);
   // the tower climbs' "never leave her floating" safety (landmarks / play / usa) drops anyone high up to y = 0:
   // a ride (slide, roller coaster…) keeps the height it set this frame

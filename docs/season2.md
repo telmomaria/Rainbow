@@ -1,6 +1,6 @@
 # Rainbow 2 — Season 2: a viagem pela história
 
-> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08). Níveis 1 e 2 construídos a 2026-12-08, nível 3 a 2026-12-09, níveis 4 e 5 a 2026-12-12 (só em testes, ver abaixo); níveis 6–21 por desenvolver.**
+> Documento de conceção. Estado: **aprovado em linhas gerais pelo Telmo (2026-12-08). Níveis 1 e 2 construídos a 2026-12-08, nível 3 a 2026-12-09, níveis 4, 5, 6 e 7 a 2026-12-12 (só em testes, ver abaixo); níveis 8–21 por desenvolver.**
 > Ligado a: [ROADMAP.md](../ROADMAP.md) (secção "Rainbow 2 e 3"), [CLAUDE.md](../CLAUDE.md) (regras do jogo),
 > [matriz-cidades.md](matriz-cidades.md) (o que a Season 1 já tem).
 
@@ -200,6 +200,22 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 | **Ganha** | Ajudar no mosaico (3) · levar recados no Fórum (2). |
 | **Gasta** | Bilhete do Coliseu (5) · volta de biga (2) · pão e uvas (1). |
 | **Moeda** | Denários. |
+| **Tesouros** | Confirmados pelo Telmo (2026-12-12): **denário de ouro** na fonte do Fórum (à vista) · **ânfora pequenina** no cais ou na loja do mercador (à vista; escolhida em vez do pedaço de mosaico) · **coroa de louros** = tarefa difícil: ganhar a corrida de bigas no Circo (ela conduz, curva nas metas, ultrapassa sem bater; o imperador põe-lhe a coroa). |
+
+**Construído (2026-12-12, por validar pelo Telmo).** Nível 22 do jogo (`CITIES[21]`, `name: 'Roma Antiga'`, `kind: 'rome'`): `src/rome.ts` (mundo) e `src/romeplay.ts` (o que se faz). Chega-se pela máquina do tempo da Grécia ou pelas Definições → Season 2 → 6. A máquina de Roma salta para a China (nível 7).
+- Chegada: "Estamos no Império Romano!" + "Há cerca de dois mil anos! Roma era a capital de um império enorme, com estradas, aquedutos e termas." + objetivo (100 moedas + um denário de ouro, uma ânfora pequenina e uma coroa de louros). Contador: moeda de ouro com perfil (desenho SVG) · 🏺 · coroa de louros (desenho SVG).
+- Guia **Lívia** (menina romana, estola cor de açafrão com palla verde, cabelo apanhado): segue-a, dá pistas, faz as perguntas (13, `city: 'Roma Antiga'`). Cala-se durante a corrida e o espetáculo.
+- **Fórum:** chão de travertino, **Templo de Saturno** (pódio alto com escadas, 6 colunas à frente), pórtico com ânforas, estátua do imperador **Augusto** (braço erguido) e outra de uma senhora, a **fonte** onde chega a água do aqueduto (cascata animada), o aguadeiro, dois senadores de toga com risca cor de púrpura.
+- **Aqueduto:** arcada de pedra que desce das colinas (8,6 m) até ao Fórum (3,6 m), com a água a correr no canal lá em cima e a cair na fonte. Passa-se a pé por baixo dos arcos.
+- **Tesouros** (2 + 1 difícil): **denário de ouro** na beira da fonte do Fórum · **ânfora pequenina** num caixote no **cais do rio Tibre**, ao pé do barco do mercador (ânforas grandes, mastro, mercador) · **coroa de louros**: ganhar a corrida de bigas.
+- **Circo Máximo:** pista comprida de areia à volta da spina (obelisco, estátuas, água, metas douradas nas pontas, dois golfinhos que contam as voltas), bancadas com público (instanciado), camarote do imperador sobre a linha de chegada. **Corrida de bigas** (+3 da 1.ª vez): ela sobe para a biga branca (encostar / tocar); o imperador levanta o pano branco, "Preparar… Atenção… Já!"; os cavalos correm sozinhos; ←/→ ou tocar no chão para um lado = esquerda/direita na pista, ↑ = mais depressa, ↓ = mais devagar, Espaço/Enter = sai. Duas voltas; as bigas vermelha, azul e verde partem um pouco à frente e de vez em quando metem-se à frente dela: bater só a abranda (sem perder moedas); uma ajuda suave desvia-a de uma biga mesmo à frente se ela não estiver a virar. Por dentro (perto da spina) as curvas são mais curtas. Ganhar: o imperador faz polegar para cima e põe-lhe a **coroa de louros** (fica na cabeça, gravada). Perder: "A biga … chegou primeiro! Tenta outra vez". Testes: sem tocar em nada perde (3 toques); só com ↑ ou a desviar-se ganha.
+- **Coliseu:** visto de fora (três andares de arcos); bilhete 5 na bilheteira; tocar na porta grande / Enter = senta-se na primeira fila (câmara por cima do ombro). **Espetáculo de gladiadores** a cada ~1,5 min (~40 s): entram, saúdam o imperador ("Ave, imperador!"), andam à roda, batem com os escudos três vezes (o público faz "ooh"), um cai sentado, o outro ajuda-o a levantar-se, fazem vénia, aplausos, o imperador faz polegar para cima. Só escudos, ninguém se magoa.
+- **Termas:** pátio murado com colunas e chão de mosaico de peixes; tocar na água / Enter = senta-se na piscina quente (vapor; energia +1 a cada 10 s, humor), qualquer tecla = sai (câmara própria, o pátio é murado). Grátis.
+- **Mosaico** (+3, uma vez): golfinho por acabar; tocar = as pedrinhas voam para o sítio. **Recado** (+2, uma vez): o senador dá uma tabuinha de cera (📜) para levar ao padeiro. **Pão** 1 e **uvas** 1 à saída do Fórum. Crianças a correr com arcos e uma a jogar às nozes.
+- Estradas de basalto, casas romanas (ocre, terracota, algumas de dois andares com varanda), pinheiros-mansos e ciprestes, colinas verdes, o rio Tibre a oeste.
+- **Roupa dela:** estola cor de açafrão até aos pés com barra cor de vinho, palla cor de vinho ao ombro, cordão dourado (`era-roma`).
+- **Bichos maus:** legionários vaidosos (`look: 'legionary'`: capacete de bronze com crista vermelha atravessada, armadura de bandas, capa, escudo grande vermelho com asas douradas; sem espada nem lança); "Alto aí! Em nome do imperador!"; de vez em quando o capacete tapa-lhes os olhos e ficam às voltas ("Não vejo nada!"). Nunca entram no Circo nem nas termas.
+- QA (`?debug`): `rainbow-level` 21, `rainbow-era` {arts|reset}; estado em `dino` no debug (`race` {state, run, lap, r, v, rivals, lanes, bumps}, `show`, `bath`, `mosaic`, `recado`, `raceWon`). Scripts: `C:/tmp/rqa/rom1.mjs` … `rom9.mjs` (`ROM_MODE=passive|fast|active` no rom2).
 
 ### 7 — China imperial
 | | |
@@ -212,6 +228,20 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 | **Bichos maus** | **Guardas da muralha** malvados. |
 | **Ganha** | Construir a muralha (3) · fazer papel (2). |
 | **Gasta** | Chá e bolinhos (1–2) · pipa (2) · fogos de artifício (3). |
+| **Tesouros** | Confirmados pelo Telmo (2026-12-12): **rolo de seda** (casa da seda, à vista) · **folha de papel** (feita por ela na oficina com o mestre do papel) · **bússola chinesa** (colher de pedra-íman numa placa de bronze) = tarefa difícil: pôr pedras nos buracos da muralha até abrir o caminho para a torre, onde está a bússola. |
+
+**Construído (2026-12-12, por validar pelo Telmo).** Nível 23 do jogo (`CITIES[22]`, `name: 'China Antiga'`, `kind: 'china'`): `src/china.ts` (mundo) e `src/chinaplay.ts` (o que se faz). Chega-se pela máquina do tempo de Roma ou pelas Definições → Season 2 → 7. A máquina da China diz "A próxima época ainda está a ser preparada". Não se confunde com a Pequim da Season 1 (cidade de hoje, muralha acabada): aqui a muralha está a ser construída, num mundo próprio.
+- Chegada: "Estamos na China imperial!" + "Há cerca de dois mil anos! Na China imperial construía-se a Grande Muralha, e inventou-se o papel e a bússola." + objetivo (100 moedas + um rolo de seda, uma folha de papel e uma bússola chinesa). Contador: rolo de seda · folha de papel · bússola (desenhos SVG).
+- Guia **Mei** (menina chinesa, hanfu cor-de-rosa com faixa vermelha, dois carrapitos; nome provisório): segue-a (também pela rampa e pela muralha), dá pistas, faz as perguntas (13, `city: 'China Antiga'`). Cala-se enquanto ela anda na muralha a construir ou leva uma pedra.
+- **Grande Muralha em construção:** ao longo de todo o norte, com as montanhas atrás (a muralha continua pelas cristas, ao longe, com torres). Sobe-se por uma rampa a oeste; caminho de ronda a 3,2 m entre parapeitos (ameias do lado de fora); a leste, escadas até à **torre de vigia** (topo aberto com ameias e uma bandeira vermelha). A oeste a parte ainda por acabar: fiadas baixas, andaimes, dois pedreiros a assentar pedras e dois carregadores com vara ao ombro e cestos de pedras. O mestre de obras está ao pé da rampa.
+- **Tesouros** (2 + 1 difícil): **rolo de seda** na mesinha em frente da casa da seda · **folha de papel**: ela faz-a na oficina do papel (encostar à cuba = mergulha a peneira e fica com a pasta de papel; encostar à parede de secar = a folha fica lá a secar ao sol ~5 s; "Já está seca! Toca na folha" = tira-a; +2 moedas uma vez; o mestre do papel diz cada passo) · **bússola chinesa** (colher de pedra-íman numa placa de bronze) no alto da torre: **tarefa difícil** — o caminho da muralha tem 5 buracos; ela pega numa pedra do monte dos construtores (encostar / tocar / Enter), leva-a ao buraco seguinte (encostar / tocar) e a fiada de pedras cai no sítio; com os 5 tapados (+3 uma vez) o caminho fica aberto e sobe as escadas até à bússola. Os guardas nunca sobem à muralha nem à rampa (e lá em cima não a apanham).
+- **Festa do Ano Novo** (praça redonda de tijolo vermelho com lanternas): dança do dragão (cabeça vermelha e dourada + 7 segmentos em varas, 8 dançarinos de amarelo, em ondas à volta da praça; tocar no dragão = abre a boca), tambor e címbalos, público a bater palmas. **Fogo de artifício** (3): tocar na banca = o mestre dos fogos acende os foguetes com um pau de incenso (ela fica atrás da corda) e rebentam no céu.
+- Mercadora de chá: chá 1 · bolinho 2. Banca de pipas: **pipa** 2 — enquanto a tem na mão, a pipa voa por cima dela; uma criança anda com a sua pipa azul.
+- **Casa da seda** (pavilhão aberto): tabuleiros com bichos-da-seda a comer folhas de amoreira (tocar = mexem-se + "fazem um casulo com um fio muito comprido") e casulos, a tecedeira ao tear (lançadeira a ir e vir), uma mulher a dobar o fio dos casulos numa roda; amoreiras à volta.
+- Palácio do imperador (terraço de mármore, salão vermelho com telhado dourado de dois andares, leões de bronze, guardas de honra) · sino de bronze num pavilhão (tocar = toca) · socalcos de arroz com água e camponeses de chapéu de palha · casas de telhado curvo, pinheiros, ameixeiras em flor, bambu.
+- **Roupa dela:** hanfu — casaco cor-de-rosa cruzado à frente com gola branca, saia comprida rosa-claro, faixa vermelha (`era-china`).
+- **Bichos maus:** guardas da muralha rabugentos (`look: 'guarda'`: túnica vermelha, colete de lamelas, chapéu preto com borla vermelha, bigode comprido, sem armas; "Alto! Quem vem lá?", "Essas moedas pagam portagem!"); de vez em quando adormecem de pé ("Zzz…").
+- QA (`?debug`): `rainbow-level` 22, `rainbow-era` {arts|reset}; estado em `dino` no debug (`gaps`, `wallDone`, `stone`, `onWall`, `paper`, `fireworks`, `kite`, `busy`). Scripts: `C:/tmp/rqa/chi1.mjs` … `chi5.mjs`.
 
 ### 8 — Idade de Ouro árabe
 | | |
@@ -223,7 +253,8 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 | **Personagens** | Sábios, contador de histórias, vendedor de especiarias, médico, criança com tapete. |
 | **Bichos maus** | **Os ladrões** (como os 40 ladrões de Ali Babá). |
 | **Ganha** | Ajudar na biblioteca a arrumar livros (2) · resolver contas com o sábio (3). |
-| **Gasta** | Tâmaras e chá de menta (1) · camelo (2) · lanterna para levar (3). |
+| **Gasta** | Tâmaras e chá de menta (1) · camelo (2) · lanterna para levar (3) · **tapete voador (2)** — vende-se no mercado e deixa-a voar (Telmo 2026-12-12). |
+| **Tesouros** | Confirmados pelo Telmo (2026-12-12): **astrolábio** no observatório (à vista, ao lado do sábio) · **livro dos algarismos com o zero** numa estante da Casa da Sabedoria (à vista) · **lâmpada mágica** = tarefa difícil: um dos 40 ladrões roubou-a ao contador de histórias; seguir as pegadas de especiarias coloridas pelo mercado (espreitar atrás do tapete errado = sai um gato), o ladrão foge para a gruta, tocar na pedra = "Abre-te, Sésamo!", a porta abre e lá dentro está a lâmpada; devolvê-la = o contador conta uma história curta das *Mil e Uma Noites*. |
 
 ### 9 — Vikings
 | | |
