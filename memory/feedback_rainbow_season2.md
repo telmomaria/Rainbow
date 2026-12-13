@@ -1,6 +1,6 @@
 ---
 name: feedback-rainbow-season2
-description: Season 2 — 2 tesouros à vista + 1 difícil (macaquinho do chinês), objetivo dito e contador no ecrã; nada cobrado por apanhar coisas da natureza; visual pré-histórico sem clichés de nativos americanos; moedas normais
+description: Season 2 — 2 tesouros à vista + 1 difícil, escolhidos com o Telmo; objetivo dito e contador; natureza grátis; sem clichés; moedas normais; máquina enterrada (3 tesouros+100); guias que não fogem; janelas de tempo largas
 metadata:
   type: feedback
 ---
@@ -24,5 +24,10 @@ vê e se ouve (ressonar / olhos abertos); o que é mau é ficar escondido.
 - Tesouros: perguntar ou propor coisas reconhecíveis e verdadeiras da época. O Telmo trocou a flauta de osso e a lamparina,
   que são reais mas pouco conhecidas, por dente de mamute e agulha de osso.
 - Moeda = moedas normais em todas as épocas (perguntar antes de inventar outra).
+- Tesouros de cada nível novo: propor 3 (2 à vista + 1 difícil) e esperar que o Telmo escolha/troque antes de construir (fez assim nos níveis 6–9).
+- Máquina do tempo (2026-12-13): enterrada e escondida longe da chegada, só a antena à vista; aparece com 3 tesouros E 100 moedas; vê-se a personagem a entrar. Não pôr nada "por cima" a tapar.
+- Guias: nunca fogem dela (ir ter com eles = pergunta), saem da frente depois, não entram em grutas/recintos onde ela tem de passar.
+- Tarefas de ritmo/tempo: janelas largas (≥0,7 s) e sinal visível/sonoro de "é agora" e de "começa aqui" (zona verde). Nada termina sozinho se ela tem de fazer (o barco não volta sozinho; tem de sair e ir a pé buscar a pedra).
+- Visual "certo da época" mas sem fingir: a narradora não diz que a luta é a fingir (parece falso); gladiadores lutam com espada e escudo, sem sangue.
 
 Molde em [[project-rainbow-stack]]; ver também [[feedback-rainbow-workflow]].
