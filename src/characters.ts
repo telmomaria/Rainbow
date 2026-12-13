@@ -890,7 +890,9 @@ export type ShopOutfitId =
   /** Império Romano: a long saffron stola with a wine-red hem, a wine-red palla over the shoulder, a golden cord. */
   | 'era-roma'
   /** China imperial: a hanfu — a pink jacket crossed over at the front (white collar), a long pale skirt, a red sash. */
-  | 'era-china';
+  | 'era-china'
+  /** Bagdade (Idade de Ouro árabe): a long turquoise tunic with a golden hem, a short plum waistcoat, an orange sash. */
+  | 'era-arabe';
 
 const SHOP_OUTFITS: Record<
   ShopOutfitId,
@@ -1099,6 +1101,28 @@ const SHOP_OUTFITS: Record<
       b.kit.put(b.body, b.kit.box(0.07, 0.3, 0.03), 0xc92a2a, [-0.03, 0.72, -0.3], [0, 0, -0.1]);
       b.kit.put(b.body, b.kit.box(0.07, 0.46, 0.04), 0xffffff, [0.05, 1.27, -0.27], [0, 0, -0.6]);
       b.kit.put(b.body, b.kit.box(0.07, 0.3, 0.04), 0xffffff, [-0.08, 1.32, -0.265], [0, 0, 0.6]);
+    },
+  },
+  'era-arabe': {
+    top: 0x2bb3a6,
+    sleeve: 0x2bb3a6,
+    legs: 0xf8e1b5,
+    shoes: 0xc92a2a,
+    hips: 0x2bb3a6,
+    decorate(b) {
+      // Abbasid Baghdad (book paintings of the 13th c. — the Maqamat of al-Wasiti): a long turquoise tunic to the feet
+      // with a golden embroidered band at the hem and round the neck, a short plum waistcoat edged in gold, a broad
+      // orange sash wound round the waist with its end hanging at the side; light trousers and red pointed slippers
+      b.kit.put(b.body, b.kit.cyl(0.26, 0.38, 0.92, 18), 0x2bb3a6, [0, 0.43, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.385, 0.39, 0.1, 18), 0xf2c94c, [0, 0.03, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.27, 0.275, 0.15, 16), 0xe8590c, [0, 0.9, 0]);
+      b.kit.put(b.body, b.kit.box(0.09, 0.4, 0.03), 0xe8590c, [0.2, 0.66, -0.2], [0, 0.6, 0.08]);
+      b.kit.put(b.body, b.kit.box(0.5, 0.42, 0.04), 0x9c2f6b, [0, 1.17, 0.24]);
+      for (const s of [-1, 1]) {
+        b.kit.put(b.body, b.kit.box(0.13, 0.42, 0.04), 0x9c2f6b, [s * 0.18, 1.17, -0.25]);
+        b.kit.put(b.body, b.kit.box(0.025, 0.42, 0.045), 0xf2c94c, [s * 0.115, 1.17, -0.255]);
+      }
+      b.kit.put(b.body, b.kit.box(0.16, 0.04, 0.03), 0xf2c94c, [0, 1.38, -0.27]);
     },
   },
   'srv-noite': {

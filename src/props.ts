@@ -364,6 +364,13 @@ export interface SwingSeat {
   tap?(): void;
   /** Timed rides (roller coaster lap, bumper-car session): true when the ride is over → she gets off by herself. */
   done?(): boolean;
+  /**
+   * Rides that come down by themselves (Bagdade: the flying carpet): Space / Enter / tapping her call this instead of
+   * getting her off at once; return true = the seat lands gently and then says done().
+   */
+  land?(): boolean;
+  /** The camera swings round behind her while she steers (flying carpet), as when she walks. */
+  follow?: boolean;
   leave(): void;
   /** Where to stand after getting off. */
   getOff(): THREE.Vector3;

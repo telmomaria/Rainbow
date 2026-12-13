@@ -71,6 +71,10 @@ const PRONOUNCE: [RegExp, string | ((m: string, ...g: string[]) => string)][] = 
   [/\b(p)artenon\b/gi, '$1ártenon'],
   // "crocodilo(s)" diz-se [Crucudilo] (Telmo 2026-12-12: a voz dizia [Crocolidos]). $1 guarda o C/c.
   [/\b(c)rocodil(os?)\b/gi, '$1rucudíl$2'],
+  // "Zahra" (a guia de Bagdade) diz-se [Zára]: o "h" não se ouve e a tónica é no "Za".
+  [/\b(z)ahra\b/gi, '$1ára'],
+  // "Al-Khwarizmi" (o sábio dos algarismos, Bagdade) diz-se [Al Cuarízmi].
+  [/\bal-?\s?khwarizmi\b/gi, 'Al Cuarízmi'],
   // "Leonardo da Vinci" diz-se [Leonardo Dá Vínci].
   [/\bda\s+vinci\b/gi, 'Dá Vínci'],
   // Risos escritos ("Hi hi hi!", "Hihi", "Ha-ha", "Eh eh eh eh!", "Ah ah!") a voz lia "hi hi hi"; dizem-se "A-A-A-A"

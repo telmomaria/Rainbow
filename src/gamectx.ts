@@ -71,6 +71,11 @@ export interface GameCtx {
   /** Cancel a walk-by-tap in progress (she stops where she is; held arrow keys are not touched). */
   stopWalking?(): void;
   /**
+   * Put her on a seat / ride now, as if she had tapped it (Bagdade: the flying carpet from her bag, the storyteller's
+   * cushion). False if she can't right now (already riding, driving, paused…).
+   */
+  ride?(seat: import('./props').SwingSeat): boolean;
+  /**
    * While hold()'d on stairs: keep the walk cycle running at `speed` m/s (legs swing). Pass the next point
    * `(faceX, faceZ)` so she faces the step she's walking to. Call with 0 when the climb ends (hold(false) also clears it).
    */

@@ -35,6 +35,8 @@ import { createRomeWorld, romeBlocked, type RomeWorld } from './rome';
 import { LIVIA, ROM_ARTEFACTS, RomePlay } from './romeplay';
 import { chinaBlocked, chinaHeight, createChinaWorld, type ChinaWorld } from './china';
 import { CHI_ARTEFACTS, ChinaPlay, MEI } from './chinaplay';
+import { baghdadBlocked, createBaghdadWorld, type BaghdadWorld } from './baghdad';
+import { BGD_ARTEFACTS, BaghdadPlay, CARPET_ITEM, ZAHRA } from './baghdadplay';
 import { setCoinStyle } from './collectibles';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
@@ -155,6 +157,9 @@ if (DEBUG) {
     } else if (city.kind === 'china') {
       eraQa('chi', [...CHI_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
       loadCity();
+    } else if (city.kind === 'baghdad') {
+      eraQa('bgd', [...BGD_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
+      loadCity();
     }
   });
   // QA: drop a comet on her now (Moon only)
@@ -243,6 +248,7 @@ function buildWorld(): World {
   if (city.kind === 'greece') return createGreeceWorld(scene, city);
   if (city.kind === 'rome') return createRomeWorld(scene, city);
   if (city.kind === 'china') return createChinaWorld(scene, city);
+  if (city.kind === 'baghdad') return createBaghdadWorld(scene, city);
   return createWorld(scene, city);
 }
 /** Levels with no airport, no city and no traffic: the Moon and the Season 2 ages. */
@@ -297,7 +303,7 @@ let paintWall: PaintWall | null = null; // mural wall with paint buckets — eve
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
 /** Season 2 level 1 — the dinosaur valley: nest, eggs, fossils, footprints, triceratops ride… (dinoplay.ts). */
-let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | RomePlay | ChinaPlay | null = null;
+let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | RomePlay | ChinaPlay | BaghdadPlay | null = null;
 /** Progress 0..1 through her current Moon hop (−1 = feet on the ground) and the camera's smoothed height. */
 let hopU = -1;
 let camHopY: number | null = null;
@@ -432,6 +438,16 @@ const gameCtx: GameCtx = {
     lastActivity = performance.now();
   },
   stopWalking: () => clearTarget(),
+  ride(seat) {
+    if (riding || paused || driving || scooting || flight || onBus() || pool.swimming) return false;
+    clearTarget();
+    input.releaseAll();
+    riding = { seat, i: seat.take(player.position) };
+    player.sitting = true;
+    player.airborne = true;
+    lastActivity = performance.now();
+    return true;
+  },
   walkAnim(speed, faceX, faceZ) {
     scriptedWalk = speed;
     if (faceX !== undefined && faceZ !== undefined) {
@@ -606,7 +622,7 @@ function applyEraLook(): void {
   hud.setCoinIcon(null);
   setCoinStyle('coin');
   setCoinWord('moedas');
-  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : city.kind === 'rome' ? 'era-roma' : city.kind === 'china' ? 'era-china' : null);
+  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : city.kind === 'rome' ? 'era-roma' : city.kind === 'china' ? 'era-china' : city.kind === 'baghdad' ? 'era-arabe' : null);
 }
 
 /** What the ages' time machine (eramachine.ts) needs from the game. */
@@ -628,7 +644,7 @@ async function eraJump(): Promise<void> {
   input.releaseAll();
   holdItem(null);
   save.coins = Math.max(0, save.coins - COINS_PER_LEVEL);
-  for (const k of Object.keys(save.bag)) if (k.startsWith('art-')) delete save.bag[k];
+  for (const k of Object.keys(save.bag)) if (k.startsWith('art-') || k === CARPET_ITEM) delete save.bag[k]; // (the flying carpet stays in Bagdade)
   writeSave(save);
   hud.set('coins', save.coins);
   refreshBag();
@@ -687,7 +703,7 @@ function spawnActors(): void {
     // the age's guide (Pipo the baby dinosaur / Nara the cave girl) asks the questions; the age's "bichos maus":
     // velociraptors (they run off when she stands still) or wolves (afraid of the lit fire)
     const caves = city.kind === 'caves';
-    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : city.kind === 'rome' ? LIVIA : city.kind === 'china' ? MEI : undefined);
+    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : city.kind === 'rome' ? LIVIA : city.kind === 'china' ? MEI : city.kind === 'baghdad' ? ZAHRA : undefined);
     npcs = guide as unknown as Npcs;
     if (eraPlay instanceof DinoPlay) eraPlay.guidePos = guide.pipo.group.position;
     if (eraPlay instanceof EgyptPlay) {
@@ -708,6 +724,10 @@ function spawnActors(): void {
       guide.busy = () => cp.busy();
       guide.heightAt = chinaHeight; // up the ramp and along the wall with her
     }
+    if (eraPlay instanceof BaghdadPlay) {
+      const bp = eraPlay;
+      guide.busy = () => bp.busy(); // quiet while she chases the thief, listens to the story or flies the carpet
+    }
     monsters = new Monsters(
       scene,
       world.obstacles,
@@ -723,6 +743,8 @@ function spawnActors(): void {
           ? { look: 'legionary', blocked: romeBlocked } // pompous legionaries (Império Romano); never in the circus / baths
           : city.kind === 'china'
           ? { look: 'guarda', blocked: chinaBlocked } // grumpy wall guards (China imperial); never up the wall nor on the ramp
+          : city.kind === 'baghdad'
+          ? { look: 'ladrao', blocked: baghdadBlocked } // the Forty Thieves (Bagdade); never in the Casa da Sabedoria, the cave, the story corner
           : { look: 'raptor' },
     );
     monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
@@ -932,6 +954,16 @@ function addCityExtras(): Car {
     services?.dispose();
     services = null;
     eraPlay = new ChinaPlay(scene, world as ChinaWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+
+  // Season 2 level 8: Idade de Ouro árabe, Bagdade — Casa da Sabedoria, observatory, the souk (the stolen lamp, the
+  // flying carpet), the thieves' cave, the camel (baghdadplay.ts)
+  if (city.kind === 'baghdad') {
+    services?.dispose();
+    services = null;
+    eraPlay = new BaghdadPlay(scene, world as BaghdadWorld, gameCtx, eraHooks());
     world.interactables.push(...eraPlay.things);
     return quietExtras();
   }
@@ -1674,7 +1706,7 @@ window.addEventListener('keydown', (e) => {
   }
   if ((e.key === ' ' || e.key === 'Enter') && riding?.seat.steer) {
     e.preventDefault();
-    getOffSwing();
+    if (!riding.seat.land?.()) getOffSwing(); // (the flying carpet comes down gently by itself)
     return;
   }
   if (e.key === ' ' && !paused && pool?.swimming) {
@@ -1824,6 +1856,11 @@ function handleTap(x: number, y: number): void {
   }
   ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
+  // a ride she steers with a landing of its own (the flying carpet): tapping her = come down
+  if (riding?.seat.land && raycaster.intersectObject(player.root, true).length > 0) {
+    riding.seat.land();
+    return;
+  }
   if (driving && raycaster.intersectObject(driving.group, true).length > 0) {
     exitCar();
     return;
@@ -2181,9 +2218,11 @@ function tick(time: number): void {
     rideY = player.position.y;
   }
 
+  // high up on a ride (the flying carpet, a big wheel…): she can't touch things or pick up coins down there
+  const aloft = !!riding && player.position.y - (world.heightAt?.(player.position.x, player.position.z) ?? 0) > 4;
   // --- touch-to-interact (edge triggered: fires once when the character reaches the object) ---
   for (const it of world.interactables) {
-    if (onBus() || scooting) break; // riding past things doesn't touch them
+    if (onBus() || scooting || aloft) break; // riding past things doesn't touch them
     const d = Math.hypot(it.position.x - player.position.x, it.position.z - player.position.z);
     if (it.requiresClick) {
       // only when the child asked for it (tap, or Enter next to it)
@@ -2254,7 +2293,7 @@ function tick(time: number): void {
 
   // --- idle for 30 s → pause (so the creatures don't eat all the coins) ---
   // (not while she's watching the concert or listening in the Casa da Música — standing still is the whole point there)
-  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !((eraPlay instanceof GreecePlay || eraPlay instanceof RomePlay) && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
+  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !((eraPlay instanceof GreecePlay || eraPlay instanceof RomePlay || eraPlay instanceof BaghdadPlay) && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
   for (const it of world.interactables) it.update?.(dt);
   // the tower climbs' "never leave her floating" safety (landmarks / play / usa) drops anyone high up to y = 0:
   // a ride (slide, roller coaster…) keeps the height it set this frame
@@ -2263,7 +2302,7 @@ function tick(time: number): void {
   if (scriptedWalk > 0 && !flight && !rescuing) player.update(dt, scriptedWalk);
 
   // --- coins & jewels ---
-  const got = collectibles.update(dt, onBus() ? NOWHERE : player.position);
+  const got = collectibles.update(dt, onBus() || aloft ? NOWHERE : player.position);
   if (got.value > 0) {
     const jewels = got.kinds.filter((k) => k === 'jewel').length;
     if (jewels > 0) {
@@ -2375,7 +2414,7 @@ function tick(time: number): void {
 
   // --- camera follows behind the character, unless the player is looking around ---
   const turning = k.left || k.right;
-  if ((speed > 0 || turning) && elapsed - lastDragTime > 1.5) {
+  if ((speed > 0 || turning || riding?.seat.follow) && elapsed - lastDragTime > 1.5) {
     let diff = player.heading - camYaw;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     camYaw += diff * Math.min(1, dt * 2.5);
@@ -2458,7 +2497,7 @@ function tick(time: number): void {
   camDistSmooth += (dist - camDistSmooth) * Math.min(1, dt * (dist < camDistSmooth ? 12 : 3));
   camera.position.copy(target).addScaledVector(dir, camDistSmooth);
   // inside the Egyptian pyramid: the camera stays in the corridor / chamber, under the ceiling (Telmo 2026-12-12)
-  const room = eraPlay instanceof EgyptPlay || eraPlay instanceof GreecePlay ? eraPlay.cameraBox() : null;
+  const room = eraPlay instanceof EgyptPlay || eraPlay instanceof GreecePlay || eraPlay instanceof BaghdadPlay ? eraPlay.cameraBox() : null;
   if (room) {
     // a flatter look (the ceiling is low), and only as far back as the walls let it
     const lp = Math.min(pitch, 0.22);

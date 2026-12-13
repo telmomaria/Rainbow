@@ -370,6 +370,20 @@ export const QUESTIONS: Question[] = [
   { id: 'c-chi-11', city: 'China Antiga', subject: 'matematica', text: 'Uma torre tem quatro lanternas. Quantas lanternas têm duas torres?', answers: ['8', '6', '4'] },
   { id: 'c-chi-12', city: 'China Antiga', subject: 'matematica', text: 'Na muralha faltavam cinco pedras. Já puseste três. Quantas faltam?', answers: ['2', '3', '8'] },
   { id: 'c-chi-13', city: 'China Antiga', subject: 'portugues', text: 'A muralha é muito comprida. O contrário de comprida é…', answers: ['Curta', 'Larga', 'Alta'] },
+  // Season 2, nível 8 — Idade de Ouro árabe, Bagdade (2026-12-12): só a Zahra, a menina de Bagdade, as faz (src/baghdadplay.ts ZAHRA)
+  { id: 'c-bgd-1', city: 'Bagdade', subject: 'estudo-do-meio', text: 'Como se chamava a grande biblioteca de Bagdade, cheia de sábios?', answers: ['A Casa da Sabedoria', 'A Casa das Bolachas', 'A Casa dos Brinquedos'] },
+  { id: 'c-bgd-2', city: 'Bagdade', subject: 'matematica', text: 'Que número quer dizer nada?', answers: ['O zero', 'O dez', 'O cem'] },
+  { id: 'c-bgd-3', city: 'Bagdade', subject: 'estudo-do-meio', text: 'Para que servia o astrolábio?', answers: ['Para saber as horas pelas estrelas', 'Para fazer bolos', 'Para pescar peixes'] },
+  { id: 'c-bgd-4', city: 'Bagdade', subject: 'estudo-do-meio', text: 'Que animal com bossa atravessa o deserto?', answers: ['O camelo', 'O pinguim', 'O golfinho'] },
+  { id: 'c-bgd-5', city: 'Bagdade', subject: 'estudo-do-meio', text: 'O que há muito no deserto?', answers: ['Areia', 'Neve', 'Gelo'] },
+  { id: 'c-bgd-6', city: 'Bagdade', subject: 'portugues', text: 'Em que livro de histórias aparece o Ali Babá?', answers: ['As Mil e Uma Noites', 'Os Três Porquinhos', 'O Capuchinho Vermelho'] },
+  { id: 'c-bgd-7', city: 'Bagdade', subject: 'portugues', text: 'Que palavras mágicas abriam a gruta dos ladrões?', answers: ['Abre-te, Sésamo!', 'Fecha-te, porta!', 'Bom dia, gruta!'] },
+  { id: 'c-bgd-8', city: 'Bagdade', subject: 'estudo-do-meio', text: 'A canela e o açafrão são…', answers: ['Especiarias', 'Pedras', 'Brinquedos'] },
+  { id: 'c-bgd-9', city: 'Bagdade', subject: 'estudo-do-meio', text: 'Que árvore dá tâmaras?', answers: ['A palmeira', 'O pinheiro', 'A macieira'] },
+  { id: 'c-bgd-10', city: 'Bagdade', subject: 'estudo-do-meio', text: 'Bagdade fica ao pé de um rio. Como se chama esse rio?', answers: ['O rio Tigre', 'O rio Tejo', 'O rio Douro'] },
+  { id: 'c-bgd-11', city: 'Bagdade', subject: 'matematica', text: 'Tens dez tâmaras e comes as dez. Quantas ficam?', answers: ['0', '5', '10'] },
+  { id: 'c-bgd-12', city: 'Bagdade', subject: 'matematica', text: 'No mercado há sete lanternas acesas e cinco apagadas. Quantas lanternas há?', answers: ['12', '11', '2'] },
+  { id: 'c-bgd-13', city: 'Bagdade', subject: 'portugues', text: 'Que palavra rima com tapete?', answers: ['Foguete', 'Cadeira', 'Camelo'] },
 ];
 
 /** Easy English questions (1.º ano) for the London police officer — spoken with the English voice. */
