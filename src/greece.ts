@@ -213,25 +213,48 @@ function cypress(h: number): THREE.Group {
   g.add(c);
   return g;
 }
-/** A white house with a red-tiled pitched roof and a small dark door. */
+/** A white house with a low red-tiled gable roof, a wooden door, a shuttered window and a stone plinth. */
 function house(w: number, d: number, h: number): THREE.Group {
   const g = new THREE.Group();
   const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(0xf3eee2));
   walls.position.y = h / 2;
   walls.castShadow = walls.receiveShadow = true;
   g.add(walls);
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, (w / 2) * 1.2, d + 0.3, 3, 1), mat(0xb5532d));
-  roof.rotation.set(Math.PI / 2, 0, 0);
-  roof.scale.set(1, 1, 0.5);
-  roof.position.y = h + 0.45;
+  // low-pitched gable roof of terracotta tiles (Telmo 2026-12-13: the old one was upside down): a triangle across the
+  // width, extruded along the depth, with a little overhang; ridge along the depth
+  const ow = w / 2 + 0.35;
+  const rise = Math.min(1.1, w * 0.22);
+  const tri = new THREE.Shape();
+  tri.moveTo(-ow, 0);
+  tri.lineTo(ow, 0);
+  tri.lineTo(0, rise);
+  tri.lineTo(-ow, 0);
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: d + 0.6, bevelEnabled: false }), mat(0xb5532d));
+  roof.position.set(0, h, -(d + 0.6) / 2);
   roof.castShadow = true;
   g.add(roof);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.7, 0.05), mat(0x5c3d24));
-  door.position.set(0, 0.85, d / 2 + 0.02);
+  // the gable ends (white, under the eaves)
+  for (const zz of [-d / 2 - 0.01, d / 2 + 0.01]) {
+    const gs = new THREE.Shape();
+    gs.moveTo(-w / 2, 0);
+    gs.lineTo(w / 2, 0);
+    gs.lineTo(0, rise * (w / 2) / ow);
+    gs.lineTo(-w / 2, 0);
+    const gable = new THREE.Mesh(new THREE.ShapeGeometry(gs), mat(0xf3eee2, { side: THREE.DoubleSide }));
+    gable.position.set(0, h, zz);
+    g.add(gable);
+  }
+  // a wooden door and a small shuttered window (no glass in ancient Greece)
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.06), mat(0x6b4a2b));
+  door.position.set(-w / 6, 0.9, d / 2 + 0.02);
   g.add(door);
-  const win = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.05), mat(0x2f5fb3));
-  win.position.set(w / 4, h * 0.65, d / 2 + 0.02);
+  const win = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.4, 0.06), mat(0x5c3d24));
+  win.position.set(w / 4, h * 0.7, d / 2 + 0.02);
   g.add(win);
+  // a plinth of stone at the foot of the walls
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.35, d + 0.1), mat(0xb9ad97));
+  base.position.y = 0.17;
+  g.add(base);
   return g;
 }
 /** An amphora (two-handled jar). */

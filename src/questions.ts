@@ -384,6 +384,20 @@ export const QUESTIONS: Question[] = [
   { id: 'c-bgd-11', city: 'Bagdade', subject: 'matematica', text: 'Tens dez tâmaras e comes as dez. Quantas ficam?', answers: ['0', '5', '10'] },
   { id: 'c-bgd-12', city: 'Bagdade', subject: 'matematica', text: 'No mercado há sete lanternas acesas e cinco apagadas. Quantas lanternas há?', answers: ['12', '11', '2'] },
   { id: 'c-bgd-13', city: 'Bagdade', subject: 'portugues', text: 'Que palavra rima com tapete?', answers: ['Foguete', 'Cadeira', 'Camelo'] },
+  // Season 2, nível 9 — Vikings (2026-12-13): só a Sigrid, a menina viking, as faz (src/vikingplay.ts SIGRID)
+  { id: 'c-vik-1', city: 'Vikings', subject: 'estudo-do-meio', text: 'Em que andavam os vikings para ir para muito longe?', answers: ['Em barcos', 'Em comboios', 'Em aviões'] },
+  { id: 'c-vik-2', city: 'Vikings', subject: 'estudo-do-meio', text: 'Como se chamavam as letras que os vikings riscavam nas pedras?', answers: ['Runas', 'Notas de música', 'Números'] },
+  { id: 'c-vik-3', city: 'Vikings', subject: 'estudo-do-meio', text: 'Que estrela mostra sempre o norte?', answers: ['A Estrela Polar', 'A Lua', 'Uma nuvem'] },
+  { id: 'c-vik-4', city: 'Vikings', subject: 'estudo-do-meio', text: 'Como se chamam as luzes coloridas que dançam no céu do norte?', answers: ['A aurora boreal', 'O arco-íris', 'Os relâmpagos'] },
+  { id: 'c-vik-5', city: 'Vikings', subject: 'estudo-do-meio', text: 'Os capacetes dos vikings tinham cornos?', answers: ['Não, isso é só nas histórias', 'Sim, sempre', 'Tinham orelhas de coelho'] },
+  { id: 'c-vik-6', city: 'Vikings', subject: 'estudo-do-meio', text: 'Que viking chegou à América há cerca de mil anos?', answers: ['Leif Erikson', 'Vasco da Gama', 'Pedro Álvares Cabral'] },
+  { id: 'c-vik-7', city: 'Vikings', subject: 'estudo-do-meio', text: 'O que é um fiorde?', answers: ['Um braço de mar entre montanhas', 'Um bolo de chocolate', 'Um sapato de inverno'] },
+  { id: 'c-vik-8', city: 'Vikings', subject: 'estudo-do-meio', text: 'Que cabeça de animal tinham os barcos vikings à frente?', answers: ['Um dragão', 'Um pato', 'Um coelho'] },
+  { id: 'c-vik-9', city: 'Vikings', subject: 'estudo-do-meio', text: 'O que cai do céu no inverno, quando está muito frio?', answers: ['Neve', 'Areia', 'Pipocas'] },
+  { id: 'c-vik-10', city: 'Vikings', subject: 'matematica', text: 'Um barco tem oito remos de um lado e oito do outro. Quantos remos tem?', answers: ['16', '14', '18'] },
+  { id: 'c-vik-11', city: 'Vikings', subject: 'matematica', text: 'A pescadora apanhou doze peixes e deu quatro. Com quantos ficou?', answers: ['8', '6', '16'] },
+  { id: 'c-vik-12', city: 'Vikings', subject: 'matematica', text: 'Um escudo viking é redondo. Que forma tem?', answers: ['Um círculo', 'Um quadrado', 'Um triângulo'] },
+  { id: 'c-vik-13', city: 'Vikings', subject: 'portugues', text: 'Qual é o contrário de frio?', answers: ['Quente', 'Gelado', 'Branco'] },
 ];
 
 /** Easy English questions (1.º ano) for the London police officer — spoken with the English voice. */

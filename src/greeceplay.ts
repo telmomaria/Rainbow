@@ -1226,9 +1226,11 @@ export class GreecePlay {
   evTap(kind: EventKind): void {
     if (kind === 'jump' && this.jump === 'run') {
       const d = JUMP.board - this.jumpX;
-      if (d < -0.15) return; // already past the board: a "nulo" is coming
+      if (d < -0.3) return; // already past the board: a "nulo" is coming
       this.ctx.walkAnim(0);
-      const fromBoard = Math.max(0.6, 5.0 - 1.1 * Math.max(0, d));
+      // forgiving (Telmo 2026-12-13: "não consigo saltar em comprimento"): anywhere within ~3 m of the board beats the
+      // red mark (~0.7 s at the run-up speed); further back = a short jump
+      const fromBoard = Math.max(0.6, 5.4 - 0.6 * Math.max(0, d));
       this.jumpFrom = this.jumpX;
       this.jumpTo = Math.max(this.jumpX + 1.5, JUMP.board + fromBoard);
       this.jump = 'fly';
@@ -1400,9 +1402,12 @@ export class GreecePlay {
         this.ctx.walkAnim(JUMP_RUN);
       }
     } else if (this.jump === 'run') {
+      const prevD = JUMP.board - this.jumpX;
       this.jumpX += JUMP_RUN * dt;
+      // the moment to jump: a rising "tlim!" as she gets near the board (sound only, no UI)
+      if (prevD > 2.6 && JUMP.board - this.jumpX <= 2.6) [784, 1047, 1319].forEach((f, i) => tone(f, i * 0.06, 0.12, 'triangle', 0.06));
       this.ctx.walkAnim(JUMP_RUN);
-      if (this.jumpX > JUMP.board + 0.15) {
+      if (this.jumpX > JUMP.board + 0.3) {
         // past the board without jumping: "nulo" — she runs into the sand and stops
         this.ctx.walkAnim(0);
         this.jumpNulo = true;

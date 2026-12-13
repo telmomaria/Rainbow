@@ -765,8 +765,10 @@ export class EgyptPlay {
   /** She took the rope (RopeSpot.take). */
   ropeJoin(): void {
     this.pulling = true;
-    this.hitThisCycle = true; // the round that is playing now does not count: the next BUM does
+    this.hitThisCycle = false;
     this.ctx.stopWalking?.();
+    // taking the rope right on the BUM (a click on the rope as the crew heave — Telmo 2026-12-13) already counts
+    if (this.inPullWindow()) this.pullTap();
     if (this.t - this.ropeToldAt > 40) {
       this.ropeToldAt = this.t;
       this.tell(['Vamos puxar todos juntos!', 'Ouve o tambor: bum, bum, bum… BUM!', 'No BUM forte, toca no ecrã para puxar!']);
@@ -802,11 +804,17 @@ export class EgyptPlay {
     }
     arms.forEach((a, i) => a.rotation.set(1.25 - this.lean * 0.25, 0, i === 0 ? -0.35 : 0.1)); // left hand reaches to the rope
   }
+  /** The loud beat's window: from a little before the BUM until just before the next soft beat (forgiving: children
+   *  react to the crew heaving, and small speakers lag — Telmo 2026-12-13: "clico na 4.ª batida e a pedra não mexe"). */
+  private inPullWindow(): boolean {
+    const ph = this.pullT % CYCLE;
+    return ph > BIG - 0.35 && ph < BIG + 0.75;
+  }
   pullTap(): void {
     if (this.flag('egy:block')) return;
-    const ph = this.pullT % CYCLE;
-    const good = ph > BIG - 0.18 && ph < BIG + 0.55;
-    if (good && !this.hitThisCycle) {
+    const good = this.inPullWindow();
+    if (good && this.hitThisCycle) return; // a second tap on the same BUM: no harm done
+    if (good) {
       this.hitThisCycle = true;
       this.pulls++;
       this.lean = 1;
@@ -818,7 +826,7 @@ export class EgyptPlay {
       else if (this.pulls === PULLS - 1) this.tell(['Só mais uma vez!']);
       return;
     }
-    // too early, too late, or twice on one beat: the block slides back a little
+    // too early or too late: the block slides back a little
     nope();
     if (this.pulls > 0) this.pulls--;
     if (this.t - this.missToldAt > 7) {
@@ -1291,7 +1299,7 @@ export class EgyptPlay {
         if (crossed(BIG)) {
           drumBig();
           this.armsUp = 1;
-          if (!this.pulling) this.lean = Math.max(this.lean, 0.6); // the crew heave on the BUM (the block is too heavy without her)
+          this.lean = Math.max(this.lean, 0.6); // the crew heave on every BUM (the block only moves when she pulls too)
         }
       }
     }

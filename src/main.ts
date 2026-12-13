@@ -10,6 +10,7 @@ import { Npcs, type QuestionNpc } from './npcs';
 import { loadSave, writeSave } from './save';
 import { Hud, askChoice, askQuestion, cameraFlash, createHomeButton, setCoinWord, setCompass, setFade, showArrival, showBanner, showCityName, showGameEnd, showPhoto } from './ui';
 import { audioContext, speak, sfx, spokenLog, taunt, tone, voiceInfo } from './audio';
+import { setEraGround } from './eramachine';
 import { CITIES, COINS_PER_LEVEL, SEASON1_LEVELS, SEASON2_FIRST, cityAt, cityHas, isEraLevel } from './cities';
 import { Monsters } from './monsters';
 import { Airport, setRunwayActive } from './airport';
@@ -37,6 +38,8 @@ import { chinaBlocked, chinaHeight, createChinaWorld, type ChinaWorld } from './
 import { CHI_ARTEFACTS, ChinaPlay, MEI } from './chinaplay';
 import { baghdadBlocked, createBaghdadWorld, type BaghdadWorld } from './baghdad';
 import { BGD_ARTEFACTS, BaghdadPlay, CARPET_ITEM, ZAHRA } from './baghdadplay';
+import { createVikingWorld, vikingBlocked, type VikingWorld } from './vikings';
+import { SIGRID, VIK_ARTEFACTS, VikingPlay } from './vikingplay';
 import { setCoinStyle } from './collectibles';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
@@ -160,6 +163,9 @@ if (DEBUG) {
     } else if (city.kind === 'baghdad') {
       eraQa('bgd', [...BGD_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
       loadCity();
+    } else if (city.kind === 'viking') {
+      eraQa('vik', [...VIK_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
+      loadCity();
     }
   });
   // QA: drop a comet on her now (Moon only)
@@ -249,6 +255,7 @@ function buildWorld(): World {
   if (city.kind === 'rome') return createRomeWorld(scene, city);
   if (city.kind === 'china') return createChinaWorld(scene, city);
   if (city.kind === 'baghdad') return createBaghdadWorld(scene, city);
+  if (city.kind === 'viking') return createVikingWorld(scene, city);
   return createWorld(scene, city);
 }
 /** Levels with no airport, no city and no traffic: the Moon and the Season 2 ages. */
@@ -303,7 +310,7 @@ let paintWall: PaintWall | null = null; // mural wall with paint buckets — eve
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
 /** Season 2 level 1 — the dinosaur valley: nest, eggs, fossils, footprints, triceratops ride… (dinoplay.ts). */
-let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | RomePlay | ChinaPlay | BaghdadPlay | null = null;
+let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | RomePlay | ChinaPlay | BaghdadPlay | VikingPlay | null = null;
 /** Progress 0..1 through her current Moon hop (−1 = feet on the ground) and the camera's smoothed height. */
 let hopU = -1;
 let camHopY: number | null = null;
@@ -622,7 +629,7 @@ function applyEraLook(): void {
   hud.setCoinIcon(null);
   setCoinStyle('coin');
   setCoinWord('moedas');
-  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : city.kind === 'rome' ? 'era-roma' : city.kind === 'china' ? 'era-china' : city.kind === 'baghdad' ? 'era-arabe' : null);
+  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : city.kind === 'rome' ? 'era-roma' : city.kind === 'china' ? 'era-china' : city.kind === 'baghdad' ? 'era-arabe' : city.kind === 'viking' ? 'era-viking' : null);
 }
 
 /** What the ages' time machine (eramachine.ts) needs from the game. */
@@ -644,7 +651,7 @@ async function eraJump(): Promise<void> {
   input.releaseAll();
   holdItem(null);
   save.coins = Math.max(0, save.coins - COINS_PER_LEVEL);
-  for (const k of Object.keys(save.bag)) if (k.startsWith('art-') || k === CARPET_ITEM) delete save.bag[k]; // (the flying carpet stays in Bagdade)
+  for (const k of Object.keys(save.bag)) if (k.startsWith('art-') || k === CARPET_ITEM || k === 'vik-peixe') delete save.bag[k]; // (the flying carpet stays in Bagdade)
   writeSave(save);
   hud.set('coins', save.coins);
   refreshBag();
@@ -703,7 +710,7 @@ function spawnActors(): void {
     // the age's guide (Pipo the baby dinosaur / Nara the cave girl) asks the questions; the age's "bichos maus":
     // velociraptors (they run off when she stands still) or wolves (afraid of the lit fire)
     const caves = city.kind === 'caves';
-    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : city.kind === 'rome' ? LIVIA : city.kind === 'china' ? MEI : city.kind === 'baghdad' ? ZAHRA : undefined);
+    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : city.kind === 'rome' ? LIVIA : city.kind === 'china' ? MEI : city.kind === 'baghdad' ? ZAHRA : city.kind === 'viking' ? SIGRID : undefined);
     npcs = guide as unknown as Npcs;
     if (eraPlay instanceof DinoPlay) eraPlay.guidePos = guide.pipo.group.position;
     if (eraPlay instanceof EgyptPlay) {
@@ -728,6 +735,10 @@ function spawnActors(): void {
       const bp = eraPlay;
       guide.busy = () => bp.busy(); // quiet while she chases the thief, listens to the story or flies the carpet
     }
+    if (eraPlay instanceof VikingPlay) {
+      const vp = eraPlay;
+      guide.busy = () => vp.busy(); // quiet while she rows, strikes at the anvil or gets the horn
+    }
     monsters = new Monsters(
       scene,
       world.obstacles,
@@ -745,6 +756,8 @@ function spawnActors(): void {
           ? { look: 'guarda', blocked: chinaBlocked } // grumpy wall guards (China imperial); never up the wall nor on the ramp
           : city.kind === 'baghdad'
           ? { look: 'ladrao', blocked: baghdadBlocked } // the Forty Thieves (Bagdade); never in the Casa da Sabedoria, the cave, the story corner
+          : city.kind === 'viking'
+          ? { look: 'saqueador', blocked: vikingBlocked } // clumsy Viking raiders (Vikings); never in the longhouse, the smithy, on the pier
           : { look: 'raptor' },
     );
     monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
@@ -882,9 +895,9 @@ function addCityExtras(): Car {
   // --- aurora boreal (Reiquiavique only; disposed on every city change)
   aurora?.dispose();
   aurora =
-    city.name === 'Reiquiavique'
+    city.name === 'Reiquiavique' || city.kind === 'viking'
       ? new Aurora(scene, camera, {
-          daylight: () => weather.daylight,
+          daylight: () => (city.kind === 'viking' ? 0 : weather.daylight), // (the Vikings' fjord: a long winter night)
           kind: () => weather.state.kind,
           say: (lines) => {
             gameCtx.say(lines);
@@ -897,6 +910,8 @@ function addCityExtras(): Car {
   player.scooterRiding = false;
   scooter = noScooter();
 
+  // Season 2: the time machine hides on flat ground (eramachine.ts place())
+  setEraGround(isEraLevel(city) && world.heightAt ? (x, z) => world.heightAt?.(x, z) ?? 0 : null);
   // Season 2 level 1: the dinosaur valley — no city things at all, only what dinoplay.ts builds
   if (city.kind === 'dino') {
     services?.dispose();
@@ -964,6 +979,16 @@ function addCityExtras(): Car {
     services?.dispose();
     services = null;
     eraPlay = new BaghdadPlay(scene, world as BaghdadWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+
+  // Season 2 level 9: os Vikings — the longhouse (the drinking horn), the smith (the helmet), rowing by the Pole Star to
+  // the islet (the sunstone), fishing, the saga-teller (vikingplay.ts)
+  if (city.kind === 'viking') {
+    services?.dispose();
+    services = null;
+    eraPlay = new VikingPlay(scene, world as VikingWorld, gameCtx, eraHooks());
     world.interactables.push(...eraPlay.things);
     return quietExtras();
   }
@@ -2293,7 +2318,7 @@ function tick(time: number): void {
 
   // --- idle for 30 s → pause (so the creatures don't eat all the coins) ---
   // (not while she's watching the concert or listening in the Casa da Música — standing still is the whole point there)
-  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !((eraPlay instanceof GreecePlay || eraPlay instanceof RomePlay || eraPlay instanceof BaghdadPlay) && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
+  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !((eraPlay instanceof GreecePlay || eraPlay instanceof RomePlay || eraPlay instanceof BaghdadPlay || eraPlay instanceof VikingPlay) && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
   for (const it of world.interactables) it.update?.(dt);
   // the tower climbs' "never leave her floating" safety (landmarks / play / usa) drops anyone high up to y = 0:
   // a ride (slide, roller coaster…) keeps the height it set this frame
@@ -2472,6 +2497,8 @@ function tick(time: number): void {
   // inside the house the roof is hidden; camera stays normal (third-person), walls don't block while she's indoors
   skyGazeT = Math.max(0, skyGazeT - dt);
   skyGaze += ((skyGazeT > 0 && !riding ? 1 : 0) - skyGaze) * Math.min(1, dt * 1.2);
+  // rowing the Viking boat: a low camera, so the Pole Star low in the north stays in sight (vikingplay.ts)
+  if (eraPlay instanceof VikingPlay && eraPlay.lowCamera() && elapsed - lastDragTime > 1.5) camPitch += (0.13 - camPitch) * Math.min(1, dt * 1.5);
   const pitch = THREE.MathUtils.lerp(camPitch, 0.14, skyGaze);
   const dir = new THREE.Vector3(Math.sin(camYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(camYaw) * Math.cos(pitch));
   let dist = wanted;
@@ -2497,7 +2524,7 @@ function tick(time: number): void {
   camDistSmooth += (dist - camDistSmooth) * Math.min(1, dt * (dist < camDistSmooth ? 12 : 3));
   camera.position.copy(target).addScaledVector(dir, camDistSmooth);
   // inside the Egyptian pyramid: the camera stays in the corridor / chamber, under the ceiling (Telmo 2026-12-12)
-  const room = eraPlay instanceof EgyptPlay || eraPlay instanceof GreecePlay || eraPlay instanceof BaghdadPlay ? eraPlay.cameraBox() : null;
+  const room = eraPlay instanceof EgyptPlay || eraPlay instanceof GreecePlay || eraPlay instanceof BaghdadPlay || eraPlay instanceof VikingPlay ? eraPlay.cameraBox() : null;
   if (room) {
     // a flatter look (the ceiling is low), and only as far back as the walls let it
     const lp = Math.min(pitch, 0.22);

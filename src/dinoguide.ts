@@ -10,13 +10,15 @@ import { PERSON_CLEAR, type Obstacle } from './world';
  * Pipo — the baby dinosaur who guides her in the dinosaur valley (Season 2 level 1, docs/season2.md: "guia: um bebé
  * dinossauro que a segue"). He trots after her and, now and then, gives her a hint about something she hasn't done yet
  * (dinoplay.ts hint()). He is the level's question-giver: when he has a question he runs a little ahead, stops and
- * waits facing her, wagging his tail; she walks up to him → the usual question (main.ts meet). Questions: the bank's
+ * waits facing her, wagging his tail; she walks up to him → the usual question (main.ts meet). Going up to him any time
+ * (≥15 s after the last question) also gets one at once — he never runs away from her (Telmo 2026-12-13). Questions: the bank's
  * `city: 'Dinossauros'` ones first, then the general ones. Duck-typed as Npcs (list / update / dismiss).
  */
 
 const MEET_RADIUS = PERSON_CLEAR + 0.35;
 const FOLLOW_DIST = 6; // he keeps this far behind her (Telmo 2026-12-12: 3,2 m = always bumping into him)
-const PERSONAL = 4; // closer than this (she turned round / walked back) he steps out of her way
+const PERSONAL = 4; // closer than this she came to him: he stops and waits (and asks, if it has been a while)
+const ASK_GAP = 15; // s after a question before going up to him gives the next one at once
 const RUN_SPEED = 7.2; // a bit faster than her (6.5 m/s), so he keeps up
 const QUESTION_EVERY = 90; // s between questions (40 s was too often)
 const HINT_EVERY = 55; // s between hints
@@ -62,6 +64,8 @@ export class DinoGuide {
   private t = 0;
   private waitSpot: THREE.Vector3 | null = null;
   private stuck = 0;
+  /** When the last question was asked (this.t). */
+  private askedAt = -99;
   /** The age has her busy (Egito: pulling the rope): no questions, no hints, he keeps away (Telmo 2026-12-12). */
   busy: () => boolean = () => false;
   /** Uneven ground of the age (Grécia: the Acropolis and its ramp): his feet follow it. */
@@ -191,13 +195,22 @@ export class DinoGuide {
         const k = (d - FOLLOW_DIST) / d;
         const to = new THREE.Vector3(g.position.x + (player.x - g.position.x) * k, 0, g.position.z + (player.z - g.position.z) * k);
         speed = this.moveTo(to, dt, 0.2, d > 10 ? RUN_SPEED : 4);
-      } else if (d < PERSONAL && d > 0.01) {
-        // she came towards him: he trots out of her way (back and to the side)
-        const ax = (g.position.x - player.x) / d;
-        const az = (g.position.z - player.z) / d;
-        const to = new THREE.Vector3(player.x + (ax - az * 0.6) * FOLLOW_DIST, 0, player.z + (az + ax * 0.6) * FOLLOW_DIST);
-        speed = this.moveTo(to, dt, 0.2, 5);
-      } else face = { x: player.x, z: player.z };
+      } else {
+        // she came up to him (Telmo 2026-12-13: "ela foge… assim não consigo responder a perguntas"): he never runs
+        // away — he stops, looks at her and, if the last question was a while ago, has one ready right there
+        face = { x: player.x, z: player.z };
+        if (d < PERSONAL && !this.ready && this.armed && !busy && this.t - this.askedAt > ASK_GAP) {
+          const q = this.pick();
+          if (q) {
+            this.pipo.question = q;
+            this.reserved.add(q.id);
+            this.ready = true;
+            this.waitSpot = g.position.clone(); // stay put: she is already walking to him
+            tone(1700, 0, 0.08, "sine", 0.04);
+            tone(2100, 0.1, 0.1, "sine", 0.04);
+          }
+        }
+      }
     }
     if (face && speed === 0) turnTo(g, face.x - g.position.x, face.z - g.position.z, dt * 5);
 
@@ -269,6 +282,7 @@ export class DinoGuide {
     this.waitSpot = null;
     this.ignored = 0;
     this.qWait = QUESTION_EVERY;
+    this.askedAt = this.t;
   }
 
   debug(): object {

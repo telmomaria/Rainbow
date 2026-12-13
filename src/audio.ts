@@ -75,6 +75,13 @@ const PRONOUNCE: [RegExp, string | ((m: string, ...g: string[]) => string)][] = 
   [/\b(z)ahra\b/gi, '$1ára'],
   // "Al-Khwarizmi" (o sábio dos algarismos, Bagdade) diz-se [Al Cuarízmi].
   [/\bal-?\s?khwarizmi\b/gi, 'Al Cuarízmi'],
+  // "Viking(s)" diz-se [Váiking(s)], como em inglês (Season 2, nível 9); a voz pt-PT dizia [Víkings].
+  [/\b(v)iking(s?)\b/gi, '$1áiking$2'],
+  // "Leif Erikson" (o viking que chegou à América) diz-se [Láif Érikson].
+  [/\bleif\b/gi, 'Láif'],
+  [/\berikson\b/gi, 'Érikson'],
+  // "Sigrid" (a guia viking) diz-se [Sígrid], tónica no "Si".
+  [/\b(s)igrid\b/gi, '$1ígrid'],
   // "Leonardo da Vinci" diz-se [Leonardo Dá Vínci].
   [/\bda\s+vinci\b/gi, 'Dá Vínci'],
   // Risos escritos ("Hi hi hi!", "Hihi", "Ha-ha", "Eh eh eh eh!", "Ah ah!") a voz lia "hi hi hi"; dizem-se "A-A-A-A"

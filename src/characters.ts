@@ -892,7 +892,9 @@ export type ShopOutfitId =
   /** China imperial: a hanfu — a pink jacket crossed over at the front (white collar), a long pale skirt, a red sash. */
   | 'era-china'
   /** Bagdade (Idade de Ouro árabe): a long turquoise tunic with a golden hem, a short plum waistcoat, an orange sash. */
-  | 'era-arabe';
+  | 'era-arabe'
+  /** Vikings: a long blue wool dress, a red apron dress held by two round golden brooches with beads between, a green cloak with a fur collar. */
+  | 'era-viking';
 
 const SHOP_OUTFITS: Record<
   ShopOutfitId,
@@ -1123,6 +1125,32 @@ const SHOP_OUTFITS: Record<
         b.kit.put(b.body, b.kit.box(0.025, 0.42, 0.045), 0xf2c94c, [s * 0.115, 1.17, -0.255]);
       }
       b.kit.put(b.body, b.kit.box(0.16, 0.04, 0.03), 0xf2c94c, [0, 1.38, -0.27]);
+    },
+  },
+  'era-viking': {
+    top: 0x4f86c6,
+    sleeve: 0x4f86c6,
+    legs: 0x4f86c6,
+    shoes: 0x6b4a2b,
+    hips: 0x4f86c6,
+    decorate(b) {
+      // Viking women's dress (the finds of Birka and Hedeby, ~900 AD): a long blue wool dress to the feet, over it a red
+      // apron dress (smokkr) from the chest to below the knee, held at the front by two round golden "tortoise" brooches
+      // with a string of coloured glass beads hanging between them; a warm green wool cloak on the back with a fur collar
+      b.kit.put(b.body, b.kit.cyl(0.26, 0.4, 0.92, 18), 0x4f86c6, [0, 0.43, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.405, 0.41, 0.06, 18), 0x2f5f9a, [0, 0.02, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.215, 0.335, 0.8, 18), 0xb8372b, [0, 0.95, 0]);
+      for (const s of [-1, 1]) {
+        b.kit.put(b.body, b.kit.box(0.06, 0.2, 0.03), 0xb8372b, [s * 0.11, 1.4, -0.2]); // the straps
+        b.kit.put(b.body, b.kit.sph(0.055, 10, 6), b.kit.mat(0xd4a83a, 0.15, 0.4, 0.6), [s * 0.11, 1.27, -0.235], undefined, [1, 1.25, 0.55]);
+      }
+      const beads = [0xc0392b, 0x2f5fa8, 0xf2c94c, 0x2b8a3e, 0xc0392b];
+      beads.forEach((c, i) => {
+        const t = (i + 1) / 6;
+        b.kit.put(b.body, b.kit.sph(0.02, 6, 4), c, [-0.11 + t * 0.22, 1.24 - Math.sin(t * Math.PI) * 0.06, -0.245]);
+      });
+      b.kit.put(b.body, b.kit.box(0.5, 0.78, 0.04), 0x2f6b45, [0, 0.98, 0.27]);
+      b.kit.put(b.body, b.kit.cyl(0.2, 0.24, 0.1, 14), 0xe9dcc0, [0, 1.38, 0.02]);
     },
   },
   'srv-noite': {

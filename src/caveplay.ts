@@ -904,11 +904,6 @@ export class CavePlay {
       bed2.scale.set(1, 0.16, 0.8);
       bed2.position.set(X + IN - 1.0, 0.16, d - 0.6);
       this.root.add(bed2);
-      // a hide hanging by the door
-      const hide = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), mat(0xc49a6c, { side: THREE.DoubleSide }));
-      hide.position.set(X - 0.95, 1.6, d + HW + 1.1);
-      hide.rotation.y = -Math.PI / 2;
-      this.root.add(hide);
       // the fire at the door (always burning: it keeps them warm and the animals away)
       const fx = X - 2.4;
       const fz = d - 1.6;
