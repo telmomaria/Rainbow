@@ -30,7 +30,7 @@ import { createMesoWorld, type MesoWorld } from './meso';
 import { KIRI, MESO_ARTEFACTS, MesoPlay } from './mesoplay';
 import { createEgyptWorld, type EgyptWorld } from './egypt';
 import { EGY_ARTEFACTS, EgyptPlay, NEFER } from './egyptplay';
-import { createGreeceWorld, greeceHeight, type GreeceWorld } from './greece';
+import { createGreeceWorld, greeceBlocked, greeceHeight, type GreeceWorld } from './greece';
 import { DAFNE, GRE_ARTEFACTS, GreecePlay } from './greeceplay';
 import { createRomeWorld, romeBlocked, type RomeWorld } from './rome';
 import { LIVIA, ROM_ARTEFACTS, RomePlay } from './romeplay';
@@ -80,6 +80,7 @@ import { createLandmarks, landmarksDebug } from './landmarks';
 import { casaDaMusicaInside } from './landmarks-porto';
 import { guardReservedGround, releaseGroundGuards, setCityLampClearer } from './places';
 import { Aurora } from './aurora';
+import { Santa, hasSanta } from './santa';
 import { Birds, hasBirds } from './birds';
 import { StreetAnimals, hasAnimals } from './animals';
 import { SnowPlay } from './snowplay';
@@ -303,6 +304,7 @@ let spaceport: Spaceport | null = null;
 let usaLandmarks: UsaLandmarks | null = null;
 let aurora: Aurora | null = null; // northern lights — Reiquiavique only (aurora.ts)
 let birds: Birds | null = null; // pássaros no céu (birds.ts)
+let santa: Santa | null = null; // Pai Natal a 1–25 de dezembro, cidades cristãs (santa.ts)
 let animals: StreetAnimals | null = null; // animais de rua por cidade (animals.ts)
 let snowPlay: SnowPlay | null = null; // snow field with children — Nuuk only (snowplay.ts)
 let nuukWinter: NuukWinterInfo | null = null; // snow on roofs, roadsides, open ground — Nuuk only (nuukwinter.ts)
@@ -721,6 +723,7 @@ function spawnActors(): void {
       const gp = eraPlay;
       guide.busy = () => gp.busy();
       guide.heightAt = greeceHeight; // up the Acropolis ramp with her
+      guide.avoid = greeceBlocked; // never in the bathhouse (Telmo 2026-12-13)
     }
     if (eraPlay instanceof RomePlay) {
       const rp = eraPlay;
@@ -752,7 +755,7 @@ function spawnActors(): void {
           : city.kind === 'egypt'
           ? { look: 'robber' } // tomb robbers (Antigo Egito)
           : city.kind === 'greece'
-          ? { look: 'soldier', heightAt: greeceHeight } // clumsy Greek soldiers (Grécia Antiga)
+          ? { look: 'soldier', heightAt: greeceHeight, blocked: greeceBlocked } // clumsy Greek soldiers (Grécia Antiga); never in the bathhouse
           : city.kind === 'rome'
           ? { look: 'legionary', blocked: romeBlocked } // pompous legionaries (Império Romano); never in the circus / baths
           : city.kind === 'china'
@@ -895,6 +898,8 @@ function addCityExtras(): Car {
   animals?.dispose(); // animais de rua (animals.ts) — rebuilt after the landmarks below
   animals = null;
   birds = hasBirds(city.name) ? new Birds(scene, city.name, { daylight: () => weather.daylight, kind: () => weather.state.kind, her: () => player.position }) : null;
+  santa?.dispose(); // Pai Natal (santa.ts) — rebuilt after the house below
+  santa = null;
   // --- aurora boreal (Reiquiavique only; disposed on every city change)
   aurora?.dispose();
   aurora =
@@ -1109,6 +1114,12 @@ function addCityExtras(): Car {
     ...world.interactables.map((i) => i.position),
   ], houseColors(city.name));
   world.interactables.push(...house.things);
+  // 1–25 December: Father Christmas comes to this house by the chimney (Christian cities only; santa.ts)
+  const chimney = house.chimney?.();
+  if (chimney && hasSanta(city.name)) santa = new Santa(scene, city.name, { spot: chimney, her: () => player.position, say: (l) => {
+    gameCtx.say(l);
+    if (/céu/.test(l[0] ?? '')) skyGazeT = 5; // "Olha para o céu!" — the camera looks up for a few seconds, as for the aurora
+  }, canStart: () => !flight && hospitalPhase === 'none' && !document.querySelector('.quiz') });
   const houseBlock = house.interior ? padZone(house.interior, 4) : null;
   if (houseBlock) {
     world.obstacles.push(houseBlock);
@@ -2383,6 +2394,7 @@ function tick(time: number): void {
   updateHospital(dt);
   weather.update(dt);
   aurora?.update(dt);
+  santa?.update(dt, paused);
   birds?.update(dt);
   snowPlay?.update(dt);
   paintWall?.update(dt);
@@ -2616,6 +2628,7 @@ function tick(time: number): void {
         extras: extras.debug(),
         usa: usaLandmarks?.debug() ?? null,
         aurora: aurora?.debug() ?? null,
+        santa: santa?.debug() ?? null,
         birds: birds?.debug() ?? null,
         animals: animals?.debug() ?? null,
         snow: snowPlay?.debug() ?? null,

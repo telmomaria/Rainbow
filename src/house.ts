@@ -163,6 +163,21 @@ export class House {
     this.buildBedroom();
   }
 
+  /**
+   * Where Father Christmas lands (santa.ts): the top of the chimney, a spot on the roof ridge for the sleigh, the
+   * ridge's direction (the sleigh lands and takes off along it) and the house's middle. null = no house in this city.
+   */
+  chimney(): { top: THREE.Vector3; ridge: THREE.Vector3; along: THREE.Vector3; centre: THREE.Vector3 } | null {
+    if (!this.plot) return null;
+    this.root.updateMatrixWorld(true);
+    const at = (x: number, y: number, z: number) => this.root.localToWorld(new THREE.Vector3(x, y, z));
+    const ridgeY = WALL_H + 2.4 + 0.1;
+    const top = at(4.5, WALL_H + 3.0, BACK + 3.5);
+    const ridge = at(-2.5, ridgeY, BACK / 2);
+    const along = at(1, ridgeY, BACK / 2).sub(at(0, ridgeY, BACK / 2)).normalize();
+    return { top, ridge, along, centre: at(0, 0, BACK / 2) };
+  }
+
   /* ------------------------------------------------------------ helpers */
 
   /** Venue-local point → world. */

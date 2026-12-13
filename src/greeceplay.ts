@@ -9,7 +9,14 @@ import type { GameCtx } from './gamectx';
 import {
   ACRO,
   ATHENA,
+  BATHS,
+  BATH_C,
+  BATH_TUBS,
+  COURT_HALF,
+  COURT_HOUSES,
+  HOUSE_H,
   DISCUS,
+  LOUTERION,
   GRE_MACHINE,
   JUMP,
   LYRE,
@@ -397,6 +404,44 @@ class TheatreSeat implements SwingSeat {
   }
 }
 
+/** The tubs kept for her in the bathhouse (indices into BATH_TUBS); the others have bathers in them. */
+const HER_TUBS = [0, 2, 4, 6];
+const BATHER_TUBS = [1, 3, 5];
+const tubAt = (i: number, r: number = BATH_C.r) => {
+  const a = BATH_TUBS[i] ?? BATH_TUBS[0];
+  return new THREE.Vector3(BATH_C.x + Math.cos(a) * r, 0, BATH_C.z + Math.sin(a) * r);
+};
+/** Sitting in a warm hip-bath (any key / tap = out); the attendant pours warm water over her. */
+class TubSeat implements SwingSeat {
+  active = false;
+  i = HER_TUBS[0];
+  constructor(private readonly owner: GreecePlay) {}
+  take(p: THREE.Vector3): number {
+    this.active = true;
+    let best = HER_TUBS[0];
+    for (const k of HER_TUBS) if (tubAt(k).distanceTo(p.clone().setY(0)) < tubAt(best).distanceTo(p.clone().setY(0))) best = k;
+    this.i = best;
+    this.owner.bathIn(best);
+    // a camera of its own, from the middle of the round room: her face, the attendant behind her; drag turns the view
+    const at = tubAt(best);
+    const a = BATH_TUBS[best];
+    window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: { x: at.x, z: at.z, h: 2.5, fromX: BATH_C.x - Math.cos(a) * 0.6, fromZ: BATH_C.z - Math.sin(a) * 0.6, lookY: 0.7, turn: true } }));
+    return best;
+  }
+  pose(i: number): { pos: THREE.Vector3; heading: number; tilt: number } {
+    const at = tubAt(i, BATH_C.r + 0.22); // against the high back, so her legs stay inside the tub
+    return { pos: at.setY(0.12), heading: Math.atan2(-(BATH_C.x - at.x), -(BATH_C.z - at.z)), tilt: 0 };
+  }
+  leave(): void {
+    this.active = false;
+    this.owner.bathOut();
+    window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: null }));
+  }
+  getOff(): THREE.Vector3 {
+    return tubAt(this.i, BATH_C.r - 1.3);
+  }
+}
+
 /** The theatre's front-row seats kept for her (angle on the half ring). */
 const HER_SEATS = [Math.PI / 2, Math.PI / 2 - 0.2, Math.PI / 2 + 0.2];
 const SEAT_R = THEATRE.r0 + THEATRE.rowW / 2;
@@ -474,6 +519,27 @@ export class GreecePlay {
   private evArms = 0;
   /** Seconds left to keep the camera behind her (just sat down in the theatre / took an event spot). */
   private camSnap = 0;
+  // the courtyard houses (Telmo 2026-12-13)
+  private weaver!: Folk;
+  private weaverGirl!: Folk;
+  private grandpa!: Folk;
+  private readonly kbKids: Folk[] = [];
+  private readonly bones: { m: THREE.Mesh; x: number; z: number }[] = [];
+  private bonesT = -1;
+  private bucket!: THREE.Group;
+  private wellT = -1;
+  private altarFlame: THREE.Object3D | null = null;
+  private flareT = -1;
+  // the bathhouse (Telmo 2026-12-13)
+  private readonly tub = new TubSeat(this);
+  private bathTick = 0;
+  private pourT = 0;
+  private attendant!: Folk;
+  private attA = 0;
+  private attR = 0;
+  private readonly attHome = { a: 0, r: 0 };
+  private readonly bathers: Folk[] = [];
+  private readonly steam: THREE.Sprite[] = [];
 
   constructor(
     scene: THREE.Scene,
@@ -523,6 +589,10 @@ export class GreecePlay {
     this.discPeg = peg(0x1c7ed6);
     this.discMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 16), mat(0xc08a3e, { metalness: 0.5, roughness: 0.4 }));
     this.buildGames(obstacles);
+    // --- the courtyard houses and the bathhouse
+    this.altarFlame = scene.getObjectByName('altarFlame') ?? null;
+    this.buildHouses(obstacles);
+    this.buildBathhouse();
     if (this.allEvents() && !this.hasArt('coroa')) this.crownAt = 3;
     // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
     this.snack = new EraSnack(scene, obstacles, ctx, {
@@ -713,6 +783,319 @@ export class GreecePlay {
       },
     });
     return g;
+  }
+
+  // ------------------------------------------------------------------ the courtyard houses
+  private buildHouses(obstacles: Obstacle[]): void {
+    const c = COURT_HALF;
+    // house 0: a woman weaving at her loom under the porch, her little daughter by the well; the well's bucket
+    const h0 = COURT_HOUSES[0];
+    const lx = h0.x - 1.2;
+    const lz = h0.z - c + 0.4;
+    const wood = mat(0x6b4a2b);
+    for (const sx of [-0.75, 0.75]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.0, 0.1), wood);
+      post.position.set(lx + sx, 1.0, lz);
+      this.root.add(post);
+    }
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 6), wood);
+    beam.rotation.z = Math.PI / 2;
+    beam.position.set(lx, 1.95, lz);
+    this.root.add(beam);
+    const woven = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.6), mat(0x2f5fb3, { side: THREE.DoubleSide }));
+    woven.position.set(lx, 1.6, lz + 0.03);
+    this.root.add(woven);
+    const warp = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), mat(0xf3eadb, { side: THREE.DoubleSide }));
+    warp.position.set(lx, 0.8, lz + 0.03);
+    this.root.add(warp);
+    for (let k = 0; k < 8; k++) {
+      const w = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), mat(0x9a5a34));
+      w.position.set(lx - 0.6 + k * 0.17, 0.28, lz + 0.05);
+      this.root.add(w);
+    }
+    obstacles.push({ minX: lx - 0.85, maxX: lx + 0.85, minZ: lz - 0.15, maxZ: lz + 0.2, height: 2.0 });
+    this.weaver = greek({ skin: 0xe0b48c, hair: 0x3b2a1a, woman: true, cloth: 0xe8c9c9, trim: 0x8a4f2a });
+    this.place(this.weaver, lx, lz + 0.75, 0, obstacles, 0.4);
+    this.things.push(this.personTap(this.weaver, () => ['Estou a tecer pano para uma túnica nova.', 'As casas gregas tinham um pátio no meio. Os quartos ficavam à volta.']));
+    this.weaverGirl = greek({ skin: 0xe0b48c, hair: 0x5c3d24, woman: true, cloth: 0xf5f1e6, trim: 0x2f5fb3, scale: 0.6 });
+    this.sit(this.weaverGirl, h0.x - 1.8, h0.z + 1.6, GreecePlay.face(h0.x - 1.8, h0.z + 1.6, h0.x + 1.4, h0.z + 0.9));
+    obstacles.push(box(h0.x - 1.8, h0.z + 1.6, 0.4));
+    this.things.push(this.personTap(this.weaverGirl, () => ['Olá! Vens brincar comigo?', 'A água da nossa casa vem do poço!']));
+    // the well's bucket, hanging from the bar (tap the well = it goes down and comes up full)
+    const wx = h0.x + 1.4;
+    const wz = h0.z + 0.9;
+    this.bucket = new THREE.Group();
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.45, 4), mat(0xc9b48a));
+    rope.position.y = 0.22;
+    this.bucket.add(rope);
+    const pail = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.24, 10), mat(0x8a6a44));
+    this.bucket.add(pail);
+    this.bucket.position.set(wx, 1.15, wz);
+    this.root.add(this.bucket);
+    const wellHit = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.8, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    wellHit.position.set(wx, 0.9, wz);
+    this.root.add(wellHit);
+    this.things.push({
+      object: wellHit,
+      position: new THREE.Vector3(wx, 0, wz),
+      radius: 1.9,
+      requiresClick: true,
+      interact: () => {
+        if (this.wellT < 0) {
+          this.wellT = 0;
+          this.onceNow('well', ['Um poço!', 'A água para beber e para cozinhar vinha do poço, no pátio da casa.']);
+        }
+        return false;
+      },
+    });
+
+    // house 1: grandfather on the bench under the porch, two children playing knucklebones, the family altar
+    const h1 = COURT_HOUSES[1];
+    this.grandpa = greek({ skin: 0xd9a77c, hair: 0xdee2e6, beard: 0xdee2e6, cloth: 0xc9d6e8, trim: 0x8a6a44 });
+    this.sit(this.grandpa, h1.x + 1.1, h1.z - c + 0.55, Math.PI, 0.42);
+    obstacles.push({ minX: h1.x + 0.3, maxX: h1.x + 1.9, minZ: h1.z - c + 0.2, maxZ: h1.z - c + 1.0, height: 1.4 });
+    this.things.push(this.personTap(this.grandpa, () => ['Olá! Eu sou o avô desta casa.', 'Aqui vivem os avós, os pais e os netos, todos juntos.']));
+    const kx = h1.x + 0.9;
+    const kz = h1.z + 1.0;
+    for (const s of [-1, 1]) {
+      const kid = greek({ skin: s < 0 ? 0xe0b48c : 0xc68b5e, hair: s < 0 ? 0x8a5a2b : 0x111111, woman: s > 0, cloth: s < 0 ? 0xf5f1e6 : 0xe8d27a, trim: 0x2f5fb3, short: true, scale: 0.6 });
+      const x = kx + s * 0.75;
+      this.sit(kid, x, kz, GreecePlay.face(x, kz, kx, kz));
+      this.kbKids.push(kid);
+    }
+    obstacles.push({ minX: kx - 1.1, maxX: kx + 1.1, minZ: kz - 0.4, maxZ: kz + 0.4, height: 1.0 });
+    for (let k = 0; k < 5; k++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.1), mat(0xf3ead8));
+      const x = kx + (k - 2) * 0.09;
+      const z = kz + ((k * 37) % 5) * 0.03 - 0.06;
+      m.position.set(x, 0.05, z);
+      this.root.add(m);
+      this.bones.push({ m, x, z });
+    }
+    const kidsHit = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.0, 1.0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    kidsHit.position.set(kx, 0.5, kz);
+    this.root.add(kidsHit);
+    this.things.push({
+      object: kidsHit,
+      position: new THREE.Vector3(kx, 0, kz + 0.9),
+      radius: 2.0,
+      keepClear: 1.2,
+      requiresClick: true,
+      interact: () => {
+        if (this.bonesT < 0) {
+          this.bonesT = 0;
+          const first = !this.told.has('bones');
+          this.told.add('bones');
+          this.tell(first ? ['Estamos a jogar aos ossinhos!', 'Atira-se um ao ar e apanham-se os outros. É como o jogo das pedrinhas!'] : ['Apanhei três!']);
+        }
+        return false;
+      },
+    });
+    // the family altar: tap = the little flame flares up
+    const ax = h1.x - 1.3;
+    const az = h1.z + 1.0;
+    const altarHit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 0.9), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    altarHit.position.set(ax, 0.65, az);
+    this.root.add(altarHit);
+    this.things.push({
+      object: altarHit,
+      position: new THREE.Vector3(ax, 0, az + 1.0),
+      radius: 1.8,
+      requiresClick: true,
+      interact: () => {
+        this.flareT = 0;
+        noise(0.4, 900, 0.05);
+        this.tell(['É o altar da família.', 'Aqui as famílias gregas faziam oferendas aos seus deuses.']);
+        return false;
+      },
+    });
+  }
+
+  // ------------------------------------------------------------------ the bathhouse
+  private buildBathhouse(): void {
+    // three bathers in their tubs, facing the middle, arms resting on the rim
+    BATHER_TUBS.forEach((k, n) => {
+      const at = tubAt(k);
+      const f = greek({ skin: [0xd9a77c, 0xe0b48c, 0xc68b5e][n], hair: [0x3b2a1a, 0x8a5a2b, 0xdee2e6][n], beard: n === 2 ? 0xdee2e6 : undefined, woman: n === 1, cloth: [0xf5f1e6, 0xe8c9c9, 0xc9d6e8][n], trim: 0x2f5fb3 });
+      this.sit(f, at.x, at.z, GreecePlay.face(at.x, at.z, BATH_C.x, BATH_C.z), 0.15);
+      f.armL.rotation.z = -0.7;
+      f.armR.rotation.z = 0.7;
+      this.bathers.push(f);
+      this.things.push(this.personTap(f, () => [['Que água boa!', 'Olá! A água está quentinha!', 'Ahhh… que bom!'][n]], 2.0));
+    });
+    // the bath attendant, with a jug of warm water; she waits by the basin at the door
+    this.attendant = greek({ skin: 0xc68b5e, hair: 0x2b1d12, woman: true, cloth: 0xe9e2d0, trim: 0xb03a2e });
+    const jug = amphora(0xc2652a);
+    jug.scale.setScalar(0.55);
+    jug.position.set(0, -0.72, 0);
+    this.attendant.armR.add(jug);
+    const home = new THREE.Vector3(LOUTERION.x - 1.0, 0, LOUTERION.z);
+    this.attHome.a = Math.atan2(home.z - BATH_C.z, home.x - BATH_C.x);
+    this.attHome.r = Math.hypot(home.x - BATH_C.x, home.z - BATH_C.z);
+    this.attA = this.attHome.a;
+    this.attR = this.attHome.r;
+    this.place(this.attendant, home.x, home.z, GreecePlay.face(home.x, home.z, BATHS.x1, BATHS.door), null);
+    this.things.push(this.personTap(this.attendant, () => [this.girl('Bem-vinda à casa dos banhos!', 'Bem-vindo à casa dos banhos!'), 'Senta-te numa banheira livre. Eu deito-te água morna por cima.']));
+    // the basin by the door: tap = she washes her hands and face
+    const L = LOUTERION;
+    const bHit = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.3, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    bHit.position.set(L.x, 0.65, L.z);
+    this.root.add(bHit);
+    this.things.push({
+      object: bHit,
+      position: new THREE.Vector3(L.x, 0, L.z + 1.0),
+      radius: 1.7,
+      requiresClick: true,
+      interact: () => {
+        this.burst(new THREE.Vector3(L.x, 1.15, L.z), 8, 0xd0ebff, 1.4, 0.3);
+        noise(0.5, 2200, 0.05);
+        this.tell(['Primeiro lava-se a cara e as mãos!']);
+        return false;
+      },
+    });
+    // her tubs: tap one, or Enter beside it
+    for (const k of HER_TUBS) {
+      const at = tubAt(k);
+      const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.1, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      hit.position.set(at.x, 0.55, at.z);
+      this.root.add(hit);
+      this.things.push({
+        object: hit,
+        position: tubAt(k, BATH_C.r - 1.2),
+        radius: 1.5,
+        requiresClick: true,
+        seat: this.tub,
+        interact: () => !this.tub.active,
+      });
+    }
+    // steam over the warm water
+    for (let i = 0; i < BATH_TUBS.length; i++) {
+      const at = tubAt(i);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.puff, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+      s.position.set(at.x, 0.5 + Math.random() * 1.5, at.z);
+      s.scale.setScalar(0.8);
+      this.root.add(s);
+      this.steam.push(s);
+    }
+  }
+  bathIn(i: number): void {
+    this.bathTick = 0;
+    this.pourT = 3;
+    tone(220, 0, 0.25, 'triangle', 0.05);
+    [392, 494, 587].forEach((f, k) => tone(f, 0.15 + k * 0.1, 0.3, 'sine', 0.04));
+    noise(0.5, 600, 0.06);
+    feel('spa');
+    void i;
+    this.onceNow('bath', ['Que água quentinha!', 'Os gregos tomavam banho sentados em banheiras de barro.', 'A ajudante deita-te água morna por cima!']);
+  }
+  bathOut(): void {
+    this.attendant.armR.rotation.x = 0;
+  }
+  /** The attendant walks round the ring (outside the tubs) to her tub and pours warm water over her now and then. */
+  private updateBaths(dt: number, paused: boolean): void {
+    this.steam.forEach((s, i) => {
+      s.position.y += dt * 0.35;
+      const k = (s.position.y - 0.5) / 2;
+      s.material.opacity = 0.25 * Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);
+      if (s.position.y > 2.5) s.position.y = 0.5 + (i % 3) * 0.1;
+    });
+    this.bathers.forEach((b, i) => (b.head.rotation.y = Math.sin(this.t * 0.4 + i * 2) * 0.35));
+    if (paused) return;
+    const RING = BATH_C.r + 1.15;
+    const want = this.tub.active ? { a: BATH_TUBS[this.tub.i], r: RING } : this.attHome;
+    const a = this.attendant;
+    let moving = false;
+    const da = Math.atan2(Math.sin(want.a - this.attA), Math.cos(want.a - this.attA));
+    if (Math.abs(da) > 0.02) {
+      // first out to (or in to) the ring, then round it
+      if (Math.abs(this.attR - RING) > 0.03) this.attR += Math.sign(RING - this.attR) * Math.min(Math.abs(RING - this.attR), 1.3 * dt);
+      else this.attA += Math.sign(da) * Math.min(Math.abs(da), (1.3 / RING) * dt);
+      moving = true;
+    } else if (Math.abs(this.attR - want.r) > 0.03) {
+      this.attR += Math.sign(want.r - this.attR) * Math.min(Math.abs(want.r - this.attR), 1.3 * dt);
+      moving = true;
+    }
+    const prev = a.group.position.clone();
+    a.group.position.set(BATH_C.x + Math.cos(this.attA) * this.attR, 0, BATH_C.z + Math.sin(this.attA) * this.attR);
+    if (moving) {
+      const d = a.group.position.clone().sub(prev);
+      if (d.lengthSq() > 1e-6) a.group.rotation.y = Math.atan2(-d.x, -d.z);
+      a.legL.rotation.x = Math.sin(this.t * 8) * 0.5;
+      a.legR.rotation.x = -Math.sin(this.t * 8) * 0.5;
+      a.armR.rotation.x = 0;
+    } else {
+      a.legL.rotation.x = a.legR.rotation.x = 0;
+      if (this.tub.active) {
+        a.group.rotation.y = GreecePlay.face(a.group.position.x, a.group.position.z, BATH_C.x, BATH_C.z);
+        // pour: the jug goes up over her head, water splashes down
+        this.pourT -= dt;
+        if (this.pourT <= 0) {
+          this.pourT = 7;
+          const at = tubAt(this.tub.i);
+          this.burst(at.clone().setY(1.5), 14, 0xd0ebff, 1.2, 0.3);
+          noise(1.2, 1800, 0.06);
+          noise(0.8, 700, 0.04, 0.7, 0.3);
+        }
+        const k = this.pourT > 5.8 ? 1 : this.pourT > 5.2 ? (this.pourT - 5.2) / 0.6 : 0;
+        a.armR.rotation.x = 0.4 + k * 1.9;
+      } else a.group.rotation.y = GreecePlay.face(a.group.position.x, a.group.position.z, BATHS.x1, BATHS.door);
+    }
+    if (this.tub.active) {
+      this.bathTick += dt;
+      if (this.bathTick >= 10) {
+        this.bathTick = 0;
+        feel('spaTick');
+      }
+    }
+  }
+  private updateHouses(dt: number, paused: boolean): void {
+    const p = this.ctx.player;
+    for (const h of COURT_HOUSES) {
+      if (Math.abs(p.x - h.x) < COURT_HALF && Math.abs(p.z - h.z) < COURT_HALF) this.once('gre:casa', ['Uma casa grega!', 'Os quartos ficavam à volta de um pátio aberto, no meio da casa.']);
+    }
+    if (p.x > BATHS.x0 && p.x < BATHS.x1 && p.z > BATHS.z0 && p.z < BATHS.z1) this.once('gre:banhos', ['A casa dos banhos!', 'Os gregos vinham aqui lavar-se.', 'Toca numa banheira livre para tomares banho.']);
+    if (paused) return;
+    // the weaver's hands go to and fro; the knucklebones children rock
+    this.weaver.armL.rotation.x = 1.3 + Math.sin(this.t * 2.2) * 0.25;
+    this.weaver.armR.rotation.x = 1.3 - Math.sin(this.t * 2.2) * 0.25;
+    this.kbKids.forEach((k, i) => (k.head.rotation.x = 0.25 + Math.sin(this.t * 1.5 + i) * 0.08));
+    // the well's bucket goes down and comes back up full
+    if (this.wellT >= 0) {
+      this.wellT += dt;
+      const u = this.wellT / 2.6;
+      this.bucket.position.y = 1.15 - Math.sin(Math.min(1, u) * Math.PI) * 0.85;
+      if (this.wellT - dt < 1.3 && this.wellT >= 1.3) noise(0.5, 900, 0.06);
+      if (u >= 1) {
+        this.wellT = -1;
+        this.bucket.position.y = 1.15;
+        this.burst(this.bucket.position.clone(), 5, 0xd0ebff, 0.8, 0.2);
+      }
+    }
+    // knucklebones: up in the air, a clack as they land
+    if (this.bonesT >= 0) {
+      this.bonesT += dt;
+      const u = this.bonesT / 1.1;
+      this.bones.forEach((b, i) => {
+        const h = Math.sin(Math.min(1, u) * Math.PI) * (0.5 + (i % 3) * 0.15);
+        b.m.position.set(b.x + Math.sin(i * 2.3) * 0.12 * u, 0.05 + h, b.z + Math.cos(i * 1.7) * 0.1 * u);
+        b.m.rotation.x += dt * (6 + i);
+      });
+      this.kbKids[0].armR.rotation.x = u < 1 ? 1.2 : 0;
+      if (u >= 1) {
+        this.bonesT = -1;
+        this.bones.forEach((b) => b.m.rotation.set(0, 0, 0));
+        [0, 0.06, 0.13].forEach((d) => tone(1400, d, 0.05, 'square', 0.03));
+      }
+    }
+    // the altar's flame
+    if (this.altarFlame) {
+      const f = this.flareT >= 0 ? 1 + Math.max(0, 1 - this.flareT / 1.5) * 1.5 : 1;
+      if (this.flareT >= 0) {
+        this.flareT += dt;
+        if (this.flareT > 1.5) this.flareT = -1;
+      }
+      this.altarFlame.scale.set(f, f * (1 + Math.sin(this.t * 11) * 0.12), f);
+    }
   }
 
   // ------------------------------------------------------------------ agora
@@ -1063,7 +1446,7 @@ export class GreecePlay {
   }
   /** She is watching the play (no idle pause meanwhile; main.ts). */
   watching(): boolean {
-    return this.seat.active;
+    return this.seat.active || this.tub.active;
   }
 
   // ------------------------------------------------------------------ the games
@@ -1290,11 +1673,16 @@ export class GreecePlay {
   }
   /** The guide keeps quiet (no questions, no hints) during the games and the play. */
   busy(): boolean {
-    return this.raceSpot.active || this.race === 'run' || this.jumpSpot.active || this.discSpot.active || this.seat.active || this.playT >= 0 && this.near(THEATRE.x, THEATRE.z, 18);
+    return this.tub.active || this.raceSpot.active || this.race === 'run' || this.jumpSpot.active || this.discSpot.active || this.seat.active || this.playT >= 0 && this.near(THEATRE.x, THEATRE.z, 18);
   }
   /** Inside the Parthenon the camera stays under its roof (main.ts clamps it, like the Egyptian pyramid). */
   cameraBox(): { minX: number; maxX: number; minZ: number; maxZ: number; maxY: number } | null {
     const p = this.ctx.player;
+    // in a courtyard house: the camera stays in the open courtyard, under the eaves (not up over the roofs)
+    for (const h of COURT_HOUSES) {
+      const c = COURT_HALF;
+      if (Math.abs(p.x - h.x) < c && p.z > h.z - c && p.z < h.z + c) return { minX: h.x - c + 0.3, maxX: h.x + c - 0.3, minZ: h.z - c + 0.3, maxZ: h.z + c - 0.3, maxY: HOUSE_H - 0.3 };
+    }
     if (p.x < PARTH.x0 + 0.3 || p.x > PARTH.x1 - 0.3 || p.z < PARTH.z0 + 0.3 || p.z > PARTH.z1 - 0.3) return null;
     return { minX: PARTH.x0 + 0.4, maxX: PARTH.x1 + 4, minZ: PARTH.z0 + 1.2, maxZ: PARTH.z1 - 1.2, maxY: PARTH_FLOOR + PARTH.colH - 0.3 };
   }
@@ -1658,6 +2046,8 @@ export class GreecePlay {
     if (!this.flag('gre:pot')) opts.push('O oleiro ensina-te a fazer um vaso!');
     if (!this.flag('gre:masks')) opts.push('Os atores perderam as máscaras! Estão atrás do palco do teatro.');
     opts.push('Na ágora há azeitonas e figos!');
+    opts.push('Na casa dos banhos há banheiras de água quentinha. Descansa lá um bocadinho!');
+    opts.push('Atrás da stoa, na ágora, há casas gregas com um pátio no meio.');
     return opts[Math.floor(Math.random() * opts.length)];
   }
 
@@ -1690,6 +2080,8 @@ export class GreecePlay {
     this.updateLyre(paused);
     this.updateGames(dt, paused);
     this.updatePlay(dt, paused);
+    this.updateHouses(dt, paused);
+    this.updateBaths(dt, paused);
 
     // the potter's vase grows on the wheel, then goes to the shelf
     if (this.potting >= 0) {
@@ -1761,6 +2153,7 @@ export class GreecePlay {
       play: { t: +this.playT.toFixed(1), next: +(this.nextPlay - this.t).toFixed(0), watching: this.seat.active, ticket: this.ticket },
       lyreVol: +this.lyreVol.toFixed(2),
       masks: this.flag('gre:masks') > 0,
+      bath: { in: this.tub.active, tub: this.tub.i, att: [+this.attendant.group.position.x.toFixed(1), +this.attendant.group.position.z.toFixed(1)] },
     };
   }
 

@@ -55,7 +55,7 @@ import type { Interactable, Obstacle } from './world';
  *  - Treasures (3):
  *    · the drinking horn (decorated, full of milk): the fisherwoman on the beach needs three fish for supper. Anywhere
  *      on the shore a fish jumps in front of her now and then (rings on the water first); tap it (or Enter) while it is
- *      in the air = caught (bag). Walking up to the fisherwoman with fish = she takes them (+2 coins each). With three,
+ *      in the air = caught (bag). Walking up to the fisherwoman with fish = she takes them (+2 coins each, only the first three). With three,
  *      she sends her to the casa comprida, where the mother of the family gives her the horn.
  *    · the Viking helmet (round, NO horns — the horns are a myth): the smith needs help to hammer the iron. Tap the
  *      anvil / the smith = she stands at the anvil with a hammer. He strikes twice (tim, tim) and then it's her turn —
@@ -1157,7 +1157,7 @@ export class VikingPlay {
   }
   private fisherLines(): string[] {
     const n = this.flag('vik:fish');
-    if (n >= FISH_NEED) return ['Obrigada pelo peixe! Se apanhares mais, eu fico com ele e dou-te duas moedas.'];
+    if (n >= FISH_NEED) return ['Obrigada pelo peixe! Já tenho que chegue para o jantar.'];
     return [`Preciso de ${FISH_NEED === 3 ? 'três' : FISH_NEED} peixes para o jantar. Já tenho ${['zero', 'um', 'dois'][n] ?? n}.`, 'Quando um peixe saltar da água, toca nele!'];
   }
   private catchFish(): void {
@@ -1218,18 +1218,21 @@ export class VikingPlay {
     const have = this.ctx.bagCount(FISH_ITEM);
     if (have > 0 && this.near(FISHER.x, FISHER.z, 2.8) && !paused) {
       this.ctx.useUp(FISH_ITEM, have);
-      this.ctx.addCoins(FISH_REWARD * have);
+      // she only pays for the first three fish (Telmo 2026-12-13): after that she thanks her, without coins
+      const before = this.flag('vik:fish');
+      const paid = Math.max(0, Math.min(have, FISH_NEED - before));
+      if (paid > 0) this.ctx.addCoins(FISH_REWARD * paid);
       this.wave(this.fisher);
       [659, 784, 988].forEach((f, i) => tone(f, i * 0.09, 0.12, 'triangle', 0.05));
-      const before = this.flag('vik:fish');
       const n = before + have;
       this.ctx.setFlag('vik:fish', n);
-      const coins = `Ela dá-te ${FISH_REWARD * have === 2 ? 'duas' : FISH_REWARD * have} moedas.`;
+      const sum = FISH_REWARD * paid;
+      const coins = `Ela dá-te ${({ 2: 'duas', 4: 'quatro', 6: 'seis' } as Record<number, string>)[sum] ?? sum} moedas.`;
       if (before < FISH_NEED && n >= FISH_NEED) {
         this.ctx.setFlag('vik:horn', 1);
         this.tell(['Três peixes! Muito obrigada!', coins, 'Vai à casa comprida, a casa grande de madeira: a família quer agradecer-te!']);
       } else if (n < FISH_NEED) this.tell([`Obrigada! Já tenho ${n === 1 ? 'um' : 'dois'}. Preciso de três.`, coins]);
-      else this.tell(['Mais peixe! Obrigada!', coins]);
+      else this.tell(['Mais peixe! Obrigada!', 'Já tenho peixe que chegue para o jantar.']);
     }
   }
 

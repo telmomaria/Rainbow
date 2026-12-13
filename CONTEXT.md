@@ -40,13 +40,13 @@ Idade de Ouro árabe/Bagdade · Vikings), só em testes.
 - **Nada de áudio ouvido** pelos testes (browser sem som): vozes dos guias, tambor, música da lira, falas novas.
 - **fps num tablet nunca medidos** (as épocas têm muitas figuras animadas).
 - Não confirmado no browser: Roma/Vikings `avoid` do guia; remar até ao cais e sair lá; seleção azul desligada (só CSS).
-- Pescadora dos Vikings paga 2 por peixe sempre (pode juntar as 100 só a pescar) — pergunta ao Telmo sem resposta.
+- Pescadora dos Vikings: agora só paga os 3 primeiros peixes (Telmo 2026-12-13); não testado no browser.
 - Possível bug de sinal dos braços nas figuras das Cavernas/Mesopotâmia (não investigado).
 
 ## Top pending
 
 1. **Telmo:** jogar Roma, China, Bagdade e Vikings (Definições → Season 2 → 6–9) e validar dificuldade, nomes (Lívia, Mei, Zahra, Sigrid), visual.
-2. Responder: pescadora só paga 3 peixes? Casas gregas com pátio interior?
+2. Telmo: ver na Grécia as 2 casas com pátio e a casa dos banhos (2026-12-13, testadas no browser, por validar).
 3. Season 2 nível 10 (Idade Média/Templários) — tesouros já planeados em docs/season2.md (escudo com brasão · pergaminho · chave).
 4. Decidir se a Season 2 se abre a todos (`SEASON2_OPEN`).
 5. Medir fps num tablet; ouvir o som. Nome do jogo; rever registo de IPs antes de divulgar.

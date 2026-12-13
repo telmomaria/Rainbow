@@ -51,6 +51,8 @@ const PRONOUNCE: [RegExp, string | ((m: string, ...g: string[]) => string)][] = 
   // (sem ele o "x" de "ex" lê-se [ɐjʃ]/[ɛjʃ], como em "exame") e o "s" final soa [ʃ] em pt-PT; sem hífen, para a voz
   // não o juntar a "líbris". (Antes era "eiks líbris", que dava [ɐjks].) A maiúscula inicial fica.
   [/\b(e)x[\s-]?l[ií]bris\b/gi, (_m, e) => `${e === 'E' ? 'É' : 'é'}ks líbris`],
+  // o Pai Natal (santa.ts): "Ho, ho, ho!" lê-se [ROU ROU ROU] (Telmo 2026-12-13); a voz pt-PT calava o "h" e dizia "ó"
+  [/\b(h)o\b/gi, (_m, h) => (h === 'H' ? 'Rou' : 'rou')],
   // "Madrid" diz-se [mɐˈdɾi]: "Madrí" — o acento põe a tónica no fim; o "a" antes da tónica já é fechado [ɐ] em pt-PT
   // ("Mâdri" com circunflexo puxaria a tónica para o "Mâ"); e cai o "d" final, que a voz pt-PT diria [dɨ].
   [/\b(m)adrid\b/gi, '$1adrí'],
