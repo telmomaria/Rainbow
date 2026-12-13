@@ -33,11 +33,13 @@ import {
   WATER_Y,
   shield,
   type VikingWorld,
+  PATHS,
 } from './vikings';
 import { feel } from './bus';
 import { glints, mat, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import { registerItem, registerWearable } from './items';
 import type { SwingSeat } from './props';
@@ -439,6 +441,7 @@ type BoatState = 'home' | 'row' | 'auto' | 'done';
 
 export class VikingPlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   readonly machine: EraMachine;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
@@ -548,6 +551,17 @@ export class VikingPlay {
     // --- people round the village
     this.builder = norse({ skin: 0xe0b08a, hair: 0x5c3a1a, tunic: 0x8a5a2b, beard: 0x5c3a1a, cap: 0x2f5fa8 });
     this.buildPeople(obstacles);
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'viking-fire',
+      toward: STALL,
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Peixe fumado e pão! Que bom! Energia cheia!'],
+      avoid: PATHS,
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1516,6 +1530,7 @@ export class VikingPlay {
     this.born += dt;
     this.flushTell(paused);
     this.machine.update(dt, paused);
+    this.snack.update(dt);
     const p = this.ctx.player;
 
     if (this.born > 2.5) this.once('vik:arrived', ['Há cerca de mil anos!', 'Os vikings viviam aqui no norte, em casas de madeira, e eram grandes marinheiros.', 'No inverno, aqui no norte, a noite é muito comprida!']);
@@ -1571,6 +1586,7 @@ export class VikingPlay {
 
   debug(): Record<string, unknown> {
     return {
+      snack: this.snack.debug(),
       ...this.machine.debug(),
       boat: { state: this.boat, active: this.boatSeat.active, x: +this.bx.toFixed(1), z: +this.bz.toFixed(1), h: +this.bh.toFixed(2), v: +this.bv.toFixed(1), recoil: +Math.max(0, this.recoil.t).toFixed(2) },
       smith: { active: this.anvil.active, hits: this.hits, ph: +(this.smithT % CYCLE).toFixed(2) },
@@ -1585,6 +1601,7 @@ export class VikingPlay {
   dispose(): void {
     this.restoreArms();
     this.machine.dispose();
+    this.snack.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
   }

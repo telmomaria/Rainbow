@@ -5,6 +5,7 @@ import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { BLOCK, BOAT_LOOP, BUILD, CATGIRL, CATS, CHAMBER, CORRIDOR, DOCK, EGY_MACHINE, FISHER, MARKET, PYR, ROPE_END, SCRIBE, SPHINX, SPHINX_SCARAB, drawGlyph, sailBoat, type EgyptWorld } from './egypt';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import { registerItem, registerWearable } from './items';
 import type { SwingSeat } from './props';
@@ -419,6 +420,7 @@ class RopeSpot implements SwingSeat {
 
 export class EgyptPlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   readonly machine: EraMachine;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
@@ -529,6 +531,16 @@ export class EgyptPlay {
     // --- the burial chamber: the sarcophagus and the golden mask on a stand
     this.buildChamber(obstacles);
     this.placeTreasure('mascara', maskModel(), 2.4, CHAMBER.x1 - 3.2, PYR.z, 0.95);
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'fish-fire',
+      toward: MARKET,
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Peixe do Nilo assado e figos! Que bom! Energia cheia!'],
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1267,6 +1279,7 @@ export class EgyptPlay {
     this.born += dt;
     this.flushTell(paused);
     this.machine.update(dt, paused);
+    this.snack.update(dt);
     const p = this.ctx.player;
 
     if (this.born > 2.5) this.once('egy:arrived', ['Há cerca de quatro mil e quinhentos anos!', 'Aqui, junto ao rio Nilo, os egípcios construíram as pirâmides.']);
@@ -1423,6 +1436,7 @@ export class EgyptPlay {
 
   debug(): Record<string, unknown> {
     return {
+      snack: this.snack.debug(),
       ...this.machine.debug(),
       pull: { on: this.pulling, n: this.pulls, phase: +(this.pullT % CYCLE).toFixed(2), open: this.flag('egy:block') > 0, blockX: +this.blockX.toFixed(2) },
       inside: this.inside,
@@ -1434,6 +1448,7 @@ export class EgyptPlay {
 
   dispose(): void {
     this.machine.dispose();
+    this.snack.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
     this.papTex.dispose();

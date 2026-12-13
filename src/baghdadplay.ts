@@ -39,11 +39,13 @@ import {
   arabLantern,
   carpetTex,
   type BaghdadWorld,
+  PATHS,
 } from './baghdad';
 import { feel } from './bus';
 import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import { registerItem } from './items';
 import { ladrao } from './monsters';
@@ -644,6 +646,7 @@ interface Runner {
 
 export class BaghdadPlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   readonly machine: EraMachine;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
@@ -770,6 +773,17 @@ export class BaghdadPlay {
     // --- other people: the doctor, the child with the little rug
     this.buildPeople(obstacles);
     this.syncHunt();
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'mint-tea',
+      toward: { x: 7, z: 29 }, // (the souk)
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Chá de hortelã e tâmaras! Que bom! Energia cheia!'],
+      avoid: PATHS,
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -2079,6 +2093,7 @@ export class BaghdadPlay {
     this.born += dt;
     this.flushTell(paused);
     this.machine.update(dt, paused);
+    this.snack.update(dt);
 
     if (this.born > 2.5) this.once('bgd:arrived', ['Há cerca de mil e duzentos anos!', 'Bagdade era a cidade dos sábios, com uma biblioteca enorme: a Casa da Sabedoria.']);
     if (this.born > 4) this.once('bgd:goal', ['Aqui a máquina do tempo também precisa de cem moedas e de três tesouros:', 'um astrolábio, o livro dos algarismos e a lâmpada mágica.']);
@@ -2148,6 +2163,7 @@ export class BaghdadPlay {
   debug(): Record<string, unknown> {
     const c = this.carpet;
     return {
+      snack: this.snack.debug(),
       ...this.machine.debug(),
       lamp: this.stage(),
       thief: this.run ? 'running' : this.thief.group.visible ? `${this.thief.group.position.x.toFixed(1)},${this.thief.group.position.z.toFixed(1)}` : 'gone',
@@ -2164,6 +2180,7 @@ export class BaghdadPlay {
   dispose(): void {
     this.wind.stop();
     this.machine.dispose();
+    this.snack.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
   }

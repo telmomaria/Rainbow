@@ -5,6 +5,7 @@ import { BEAR, BERRY_BUSHES, CAMP, CAVE, CAVE_MACHINE, CLIFF, FISHING, RIVER, SE
 import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import { registerItem, registerWearable } from './items';
 import { rockFace } from './rockface';
@@ -478,6 +479,7 @@ function paintMotif(g: CanvasRenderingContext2D, i: number, motif: Motif, k: num
 
 export class CavePlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   readonly machine: EraMachine;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
@@ -627,6 +629,16 @@ export class CavePlay {
     this.fishMesh.scale.setScalar(2.2);
     this.fishMesh.visible = false;
     this.buildFishing();
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'spit',
+      toward: CAMP,
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Carne assada na fogueira! Que bom! Energia cheia!'],
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1394,6 +1406,7 @@ export class CavePlay {
     this.born += dt;
     this.flushTell(paused);
     this.machine.update(dt, paused);
+    this.snack.update(dt);
     const p = this.ctx.player;
 
     if (this.born > 2.5) this.once('caves:arrived', ['Há muitos milhares de anos!', 'As pessoas viviam em grutas e vestiam peles.']);
@@ -1601,6 +1614,7 @@ export class CavePlay {
 
   debug(): Record<string, unknown> {
     return {
+      snack: this.snack.debug(),
       ...this.machine.debug(),
       bear: this.sleeper.debug(),
       fire: this.lit(),
@@ -1612,6 +1626,7 @@ export class CavePlay {
 
   dispose(): void {
     this.machine.dispose();
+    this.snack.dispose();
     this.sleeper.dispose();
     this.root.removeFromParent();
     this.puff.dispose();

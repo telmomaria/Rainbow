@@ -4,6 +4,7 @@ import { feel } from './bus';
 import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import { registerItem } from './items';
 import { towerClimb } from './landmarks';
@@ -335,6 +336,7 @@ type ThiefState = 'idle' | 'flee' | 'caught' | 'gone';
 
 export class MesoPlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   readonly machine: EraMachine;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
@@ -491,6 +493,16 @@ export class MesoPlay {
     });
     // --- the wheel on the carpenter's bench
     this.placeTreasure('roda', wheelModel(), 1.6, WORKSHOP.x + 2.4, WORKSHOP.z + 1.6, 0.95);
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'dates',
+      toward: MARKET,
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Tâmaras e pão! Que bom! Energia cheia!'],
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1380,6 +1392,7 @@ export class MesoPlay {
     this.born += dt;
     this.flushTell(paused);
     this.machine.update(dt, paused);
+    this.snack.update(dt);
     const p = this.ctx.player;
 
     if (this.born > 2.5) this.once('meso:arrived', ['Há cerca de cinco mil anos!', 'Aqui, entre dois rios, nasceram as primeiras cidades.']);
@@ -1563,6 +1576,7 @@ export class MesoPlay {
   debug(): Record<string, unknown> {
     const g = this.thief.group.position;
     return {
+      snack: this.snack.debug(),
       ...this.machine.debug(),
       thief: { state: this.thiefState, x: +g.x.toFixed(1), z: +g.z.toFixed(1), chased: +this.chased.toFixed(1) },
       water: this.flag('meso:water') > 0,
@@ -1574,6 +1588,7 @@ export class MesoPlay {
 
   dispose(): void {
     this.machine.dispose();
+    this.snack.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
     this.clayTex.dispose();

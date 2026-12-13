@@ -4,6 +4,7 @@ import { feel } from './bus';
 import { amber, ammonite, ancientTree, babyDino, egg, footprintMark, footprintStone, fruit, glints, mat, nest, ptero, rex, rexTooth, rng, spinGlints, trike } from './dino-models';
 import { FALLS, FOSSILS, FRUIT_BUSH, GEYSER, LOST_EGGS, MACHINE, MEADOW, NEST, REX, REX_TOOTH, TRAIL, circleBoxes, type DinoWorld } from './dino';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import { registerItem } from './items';
 import type { SwingSeat } from './props';
@@ -161,6 +162,7 @@ class TrikeRide implements SwingSeat {
 
 export class DinoPlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
   private readonly heart = heartTexture();
@@ -260,6 +262,16 @@ export class DinoPlay {
     this.things.push(...this.machine.things);
     this.root.add(this.pt.root);
     this.ptCenter.copy(ctx.player);
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'fruit-tree',
+      toward: FRUIT_BUSH,
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Que fruta tão doce! Energia cheia!'],
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1071,6 +1083,8 @@ export class DinoPlay {
 
     this.machine.update(dt, paused);
 
+    this.snack.update(dt);
+
     // artefacts flying into her hands
     for (let i = this.flying.length - 1; i >= 0; i--) {
       const f = this.flying[i];
@@ -1110,6 +1124,7 @@ export class DinoPlay {
 
   debug(): Record<string, unknown> {
     return {
+      snack: this.snack.debug(),
       arts: DINO_ARTEFACTS.filter((a) => this.hasArt(a)),
       rex: this.sleeper.debug(),
       eggs: LOST_EGGS.map((_, i) => this.flag(`dino:egg:${i}`)),
@@ -1124,6 +1139,7 @@ export class DinoPlay {
 
   dispose(): void {
     this.machine.dispose();
+    this.snack.dispose();
     this.sleeper.dispose();
     this.root.removeFromParent();
     this.puff.dispose();

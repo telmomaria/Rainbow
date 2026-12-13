@@ -195,6 +195,14 @@ export class DinoGuide {
         const k = (d - FOLLOW_DIST) / d;
         const to = new THREE.Vector3(g.position.x + (player.x - g.position.x) * k, 0, g.position.z + (player.z - g.position.z) * k);
         speed = this.moveTo(to, dt, 0.2, d > 10 ? RUN_SPEED : 4);
+      } else if (!this.armed && d < PERSONAL && d > 0.01) {
+        // just after a question (Telmo 2026-12-13: "depois de respondida uma pergunta… deveria sair da frente"): he
+        // waves and trots out of her way, back and to the side, until she walks on (armed again)
+        const ax = (g.position.x - player.x) / d;
+        const az = (g.position.z - player.z) / d;
+        const to = new THREE.Vector3(player.x + (ax - az * 0.8) * FOLLOW_DIST, 0, player.z + (az + ax * 0.8) * FOLLOW_DIST);
+        speed = this.moveTo(to, dt, 0.2, 4);
+        if (speed === 0) face = { x: player.x, z: player.z };
       } else {
         // she came up to him (Telmo 2026-12-13: "ela foge… assim não consigo responder a perguntas"): he never runs
         // away — he stops, looks at her and, if the last question was a while ago, has one ready right there

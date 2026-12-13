@@ -33,7 +33,7 @@ export const GATE_X = -18.2;
 export const THEATRE = { x: -28, z: 24, r0: 6.5, rows: 6, rowW: 1.4, rowH: 0.45 } as const;
 export const STAGE = { z0: 17.5, z1: 20, h: 0.7, half: 8 } as const;
 export const SKENE = { z0: 14.8, z1: 17.5, h: 4.4 } as const;
-/** The stadium: a straight track along X between two grass banks. */
+/** The stadium: a straight track along X between two stepped stone stands. */
 export const STAD = { x0: 2, x1: 56, z: 33, half: 4, bank: 3, start: 6, finish: 50 } as const;
 /** Long jump: run-up along +X, the white take-off board, the sand pit. */
 export const JUMP = { z: 14, x0: 24, board: 38, pit1: 47, half: 1.5 } as const;
@@ -622,18 +622,27 @@ function buildTheatre(scene: THREE.Scene, obstacles: Obstacle[]): THREE.Group {
 // ---------------------------------------------------------------- the stadium, the jump, the discus field
 function buildStadium(scene: THREE.Scene, obstacles: Obstacle[]): void {
   const S = STAD;
-  const track = new THREE.Mesh(new THREE.PlaneGeometry(S.x1 - S.x0, S.half * 2), mat(0xd9bf8c));
+  // orange like a tartan track (Telmo 2026-12-13), with a green start zone behind the line in her lane
+  const track = new THREE.Mesh(new THREE.PlaneGeometry(S.x1 - S.x0, S.half * 2), mat(0xd9622b, { roughness: 0.95 }));
   track.rotation.x = -Math.PI / 2;
   track.position.set((S.x0 + S.x1) / 2, 0.02, S.z);
   track.receiveShadow = true;
   scene.add(track);
-  // the grass banks where people watch
+  const raceZone = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.04, 1.8), mat(0x40c057, { emissive: 0x1b5e20, emissiveIntensity: 0.25 }));
+  raceZone.position.set(S.start - 1.25, 0.03, S.z);
+  scene.add(raceZone);
+  // the stands where people watch: three steps of pale stone each side (Telmo 2026-12-13: not green — it looked like grass)
+  const standA = mat(0xe6dfcf);
+  const standB = mat(0xcdc3ae);
   for (const s of [-1, 1]) {
-    const bank = new THREE.Mesh(new THREE.BoxGeometry(S.x1 - S.x0, 1.4, S.bank), mat(0x8a9a5b));
-    bank.position.set((S.x0 + S.x1) / 2, 0.5, S.z + s * (S.half + S.bank / 2));
-    bank.rotation.x = s * 0.25;
-    bank.receiveShadow = true;
-    scene.add(bank);
+    for (let k = 0; k < 3; k++) {
+      const dep = S.bank / 3;
+      const hk = 0.45 * (k + 1);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(S.x1 - S.x0, hk, dep), k % 2 ? standB : standA);
+      step.position.set((S.x0 + S.x1) / 2, hk / 2, S.z + s * (S.half + dep * (k + 0.5)));
+      step.castShadow = step.receiveShadow = true;
+      scene.add(step);
+    }
     obstacles.push({ minX: S.x0, maxX: S.x1, minZ: S.z + s * S.half + (s < 0 ? -S.bank : 0), maxZ: S.z + s * S.half + (s > 0 ? S.bank : 0), height: 1.4 });
   }
   // the stone start and finish lines (with grooves for the toes) and their posts
@@ -655,7 +664,8 @@ function buildStadium(scene: THREE.Scene, obstacles: Obstacle[]): void {
 
   // the long jump: a run-up track, the white board, the sand pit, the mark to beat (a peg with a red ribbon)
   const J = JUMP;
-  const run = new THREE.Mesh(new THREE.PlaneGeometry(J.board - J.x0, J.half * 2), mat(0xd9bf8c));
+  // orange like a tartan track (Telmo 2026-12-13: the beige run-up looked like the sand)
+  const run = new THREE.Mesh(new THREE.PlaneGeometry(J.board - J.x0, J.half * 2), mat(0xd9622b, { roughness: 0.95 }));
   run.rotation.x = -Math.PI / 2;
   run.position.set((J.x0 + J.board) / 2, 0.02, J.z);
   scene.add(run);
@@ -663,10 +673,24 @@ function buildStadium(scene: THREE.Scene, obstacles: Obstacle[]): void {
   board.position.set(J.board, 0.04, J.z);
   board.name = 'jumpBoard';
   scene.add(board);
-  const pit = new THREE.Mesh(new THREE.PlaneGeometry(J.pit1 - J.board - 0.3, J.half * 2 + 0.6), mat(0xead9a8));
+  // the sand pit: pale sand with a very gentle relief (little dunes, a few cm)
+  const pitGeo = new THREE.PlaneGeometry(J.pit1 - J.board - 0.3, J.half * 2 + 0.6, 24, 8);
+  const pp = pitGeo.attributes.position;
+  for (let i = 0; i < pp.count; i++) {
+    const px = pp.getX(i), py = pp.getY(i);
+    const edge = Math.abs(px) > (J.pit1 - J.board - 0.3) / 2 - 0.05 || Math.abs(py) > J.half + 0.25;
+    pp.setZ(i, edge ? 0 : 0.035 * Math.sin(px * 1.7 + py * 0.9) + 0.025 * Math.sin(px * 3.1 - py * 2.3) + 0.03);
+  }
+  pitGeo.computeVertexNormals();
+  const pit = new THREE.Mesh(pitGeo, new THREE.MeshStandardMaterial({ color: 0xf0ddb0, roughness: 1, flatShading: true }));
   pit.rotation.x = -Math.PI / 2;
   pit.position.set((J.board + 0.3 + J.pit1) / 2, 0.03, J.z);
+  pit.receiveShadow = true;
   scene.add(pit);
+  // the green start zone: stand here and the run-up starts (Telmo 2026-12-13)
+  const startZone = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, J.half * 2), mat(0x40c057, { emissive: 0x1b5e20, emissiveIntensity: 0.25 }));
+  startZone.position.set(J.x0 - 1.4, 0.03, J.z);
+  scene.add(startZone);
   const startStone = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, J.half * 2), mat(0xf1ece0));
   startStone.position.set(J.x0, 0.04, J.z);
   scene.add(startStone);

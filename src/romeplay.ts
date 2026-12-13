@@ -4,6 +4,7 @@ import { feel } from './bus';
 import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import { amphora } from './greece';
 import { registerItem, registerWearable } from './items';
@@ -32,6 +33,7 @@ import {
   mosaicTex,
   trackPos,
   type RomeWorld,
+  ROADS,
 } from './rome';
 import { addNoSpawnZone } from './spawn';
 import { buildFolk, type Folk } from './venue';
@@ -103,6 +105,11 @@ const BIGA_W = 1.45;
 const BIGA_LEN = 3.7;
 /** Inner lanes are shorter in the bends: up to this much faster there. */
 const CURVE_GAIN = 0.15;
+/** The gladiator show: the blows of the fight (s), the fall, the victory, leaving. */
+const GLAD_BLOWS = [10.6, 11.7, 12.8, 13.8, 14.9, 16.0, 17.0, 18.1, 19.2, 20.3, 21.4]; // even = the red one strikes (the last, too)
+const GLAD_FALL = 22.4;
+const GLAD_WIN = 23.4;
+const GLAD_OUT = 31;
 /** The gladiator show: its length and the pause between two. */
 const SHOW_LEN = 40;
 const SHOW_GAP = 60;
@@ -314,7 +321,7 @@ export const LIVIA: GuideLook = {
   scale: 0.62,
 };
 
-/** A gladiator for the show (pretend fight, shields only): helmet with a crest, a broad belt, a big shield. Faces −Z. */
+/** A gladiator for the show: helmet with a crest, a broad belt, a big shield and a short sword. Faces −Z. */
 function gladiator(kind: 0 | 1): Folk {
   const f = roman({ skin: kind ? 0xc68b5e : 0xe0b48c, hair: 0x2b1d12, cloth: kind ? 0x1c7ed6 : 0xc92a2a });
   const bronze = mat(0xc08a3e, { metalness: 0.5, roughness: 0.4 });
@@ -354,6 +361,18 @@ function gladiator(kind: 0 | 1): Folk {
     f.body.add(rim);
   }
   f.body.add(shield);
+  // a short sword (gladius) in his right hand, pointing forward when the arm is forward (Telmo 2026-12-13)
+  const sword = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.025), mat(0xced4da, { metalness: 0.6, roughness: 0.3 }));
+  blade.position.y = -0.38;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.05), bronze);
+  guard.position.y = -0.06;
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), mat(0x5c3d24));
+  grip.position.y = 0.02;
+  sword.add(blade, guard, grip);
+  // at the hand (the arm hangs down along −Y): the blade carries on along the arm
+  sword.position.set(0, -0.62, 0);
+  f.armR.add(sword);
   return f;
 }
 
@@ -544,12 +563,6 @@ const beep = (f: number) => tone(f, 0, 0.18, 'square', 0.05);
 function applause(sec: number, vol = 0.1): void {
   for (let i = 0; i < sec * 22; i++) noise(0.05, 1400 + Math.random() * 1600, vol * (0.5 + Math.random() * 0.5), 1.2, Math.random() * sec);
 }
-function laugh(vol = 0.05): void {
-  for (let v = 0; v < 4; v++) {
-    const f0 = 260 + v * 70 + Math.random() * 40;
-    for (let k = 0; k < 4; k++) tone(f0 * (1 - k * 0.06), v * 0.07 + k * 0.17, 0.12, 'triangle', vol);
-  }
-}
 /** The crowd goes "ooooh". */
 function ooh(vol = 0.04): void {
   for (let v = 0; v < 4; v++) tone(200 + v * 45, v * 0.03, 0.9, 'sine', vol);
@@ -668,7 +681,7 @@ class BathSeat implements SwingSeat {
     this.owner.bathIn();
     // the courtyard is walled: a camera of its own, just behind and above her, looking over the warm water
     const x = BATH_SPOTS[best];
-    window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: { x, z: POOL.z0 + 2, h: 3.4, fromX: x + 0.8, fromZ: POOL.z1 + 2.6, lookY: 0.3 } }));
+    window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: { x, z: POOL.z0 + 2, h: 3.4, fromX: x + 0.8, fromZ: POOL.z1 + 2.6, lookY: 0.3, turn: true } })); // drag turns the view (Telmo 2026-12-13)
     return best;
   }
   pose(i: number): { pos: THREE.Vector3; heading: number; tilt: number } {
@@ -689,6 +702,7 @@ const ARENA_R = { a: COLOS.a * COLOS.ra - 0.8, b: COLOS.b * COLOS.ra - 0.8 };
 
 export class RomePlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   readonly machine: EraMachine;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
@@ -801,6 +815,17 @@ export class RomePlay {
     this.mappa = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.4), mat(0xffffff, { side: THREE.DoubleSide }));
     this.circCrowd = this.buildCircus();
     if (this.flag('rom:race') && !this.hasArt('louros')) this.crownAt = 3;
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'bread-grapes',
+      toward: STALLS,
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Pão e uvas! Que bom! Energia cheia!'],
+      avoid: ROADS,
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1369,12 +1394,12 @@ export class RomePlay {
     feel('play');
     const C = COLOS;
     const sz = C.z + HER_ROW * C.b;
-    window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: { x: C.x, z: C.z - 1, h: C.podium + 6.2, fromX: C.x, fromZ: sz + 3.6, lookY: 0.6 } }));
+    window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: { x: C.x, z: C.z - 1, h: C.podium + 6.2, fromX: C.x, fromZ: sz + 3.6, lookY: 0.6, turn: true } })); // drag turns the view
     if (this.showT < 0) {
       this.nextShow = Math.min(this.nextShow, this.t + 5);
       this.tell(['O espetáculo vai começar!']);
     }
-    this.once('rom:showfirst', ['Os gladiadores vão fazer de conta que lutam. É um espetáculo: ninguém se magoa!']);
+    this.once('rom:showfirst', ['Os gladiadores vão entrar na arena!', 'Olha os escudos deles!']);
   }
   colosStand(): void {
     window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: null }));
@@ -1397,27 +1422,32 @@ export class RomePlay {
       const at = (s: number) => before < s && t >= s;
       if (near && at(0.3)) fanfare(0.06);
       if (near && at(4.5)) chirp(['Ave, imperador!'], 0.8);
-      for (const s of [11, 15, 19]) {
-        if (at(s)) {
+      // the fight: a clang of sword on shield on every blow; the crowd gasps now and then
+      for (const b of GLAD_BLOWS) {
+        if (at(b + 0.32)) {
           if (near) {
-            noise(0.25, 180, 0.2, 0.8);
-            tone(110, 0, 0.2, 'triangle', 0.08);
-            ooh();
+            tone(1250, 0, 0.12, 'square', 0.035);
+            tone(1870, 0.01, 0.09, 'square', 0.025);
+            noise(0.12, 3200, 0.1, 1.2);
           }
-          this.colCheer = 0.8;
+          this.colCheer = Math.max(this.colCheer, 0.5);
         }
       }
-      if (at(22.2) && near) {
-        laugh();
+      for (const s of [13.5, 18.5]) if (at(s) && near) ooh();
+      if (at(GLAD_FALL + 0.3)) {
+        if (near) {
+          noise(0.25, 180, 0.2, 0.8);
+          ooh(0.05);
+        }
         this.colCheer = 1.2;
       }
-      if (at(27.5)) {
-        if (near) applause(4, 0.1);
-        this.colCheer = 4;
+      if (at(GLAD_WIN + 0.3)) {
+        if (near) applause(4.5, 0.1);
+        this.colCheer = 4.5;
       }
       this.poseGladiators(t);
-      this.colEmp.f.armR.rotation.x = t > 28 && t < 33 ? 1.9 : 0;
-      this.colEmp.thumb.visible = t > 28 && t < 33;
+      this.colEmp.f.armR.rotation.x = t > GLAD_WIN + 0.8 && t < GLAD_WIN + 5.5 ? 1.9 : 0;
+      this.colEmp.thumb.visible = t > GLAD_WIN + 0.8 && t < GLAD_WIN + 5.5;
       if (t > SHOW_LEN) {
         this.showT = -1;
         this.nextShow = this.t + (this.colSeat.active ? 8 : SHOW_GAP);
@@ -1430,7 +1460,7 @@ export class RomePlay {
     this.colCheer = Math.max(0, this.colCheer - dt);
     this.colCrowd.update(this.t, this.colCheer);
   }
-  /** The pretend fight: walk in, salute the emperor, circle, bump shields three times, one falls, the other helps him up, both bow, out. */
+  /** The show: walk in, salute the emperor, circle, fight (sword and shield, turns), one falls, the other raises his sword in victory, out. */
   private poseGladiators(t: number): void {
     const cx = COLOS.x;
     const cz = COLOS.z;
@@ -1462,30 +1492,56 @@ export class RomePlay {
         z = cz + Math.sin(a) * 2.0;
         rot = RomePlay.face(x, z, cx, cz);
         walk = 6;
-      } else if (t < 22) {
-        // three shield bumps at 11, 15 and 19 s
-        const ph = ((t - 10) % 4) / 4;
-        const k = Math.sin(ph * Math.PI);
-        x = cx + s * (2.6 - 1.95 * Math.max(0, k) ** 2);
+      } else if (t < GLAD_FALL) {
+        // the fight (Telmo 2026-12-13: "tem-se que ver mais eles a lutar"): face to face, circling slowly round the
+        // middle, stepping in and out; they take turns to strike (sword up, then down at the other), the other
+        // raises his shield and leans back to block — a clang on every blow
+        const a = (t - 10) * 0.32 + (i ? 0 : Math.PI);
+        const gap = 1.35 + 0.25 * Math.sin((t - 10) * 2.1);
+        x = cx + Math.cos(a) * gap;
+        z = cz + Math.sin(a) * gap * 0.8;
         rot = RomePlay.face(x, z, cx, cz);
-        walk = k > 0.2 && k < 0.95 ? 6 : 0;
-      } else if (t < 27) {
-        if (i === 1) {
-          // he falls on his bottom (pushed), then is helped up
-          x = cx + 1.4;
-          down = t < 25.8 ? Math.min(1, (t - 22) / 0.3) : Math.max(0, 1 - (t - 25.8) / 0.6);
-          g.body.rotation.x = 0.35 * down; // leaning back
-        } else {
-          x = cx + lerp(-0.7, 0.2, (t - 22) / 2);
-          if (t > 24) g.armR.rotation.x = 1.5; // offers his hand
+        walk = 3;
+        g.armR.rotation.x = 0.9; // sword forward, ready
+        g.armL.rotation.x = 1.15; // shield in front
+        const blow = GLAD_BLOWS.findIndex((b) => t >= b && t < b + 0.9);
+        if (blow >= 0) {
+          const k = (t - GLAD_BLOWS[blow]) / 0.9;
+          const attacker = blow % 2; // they take turns
+          if (attacker === i) {
+            // up over the head, then a quick strike down and forward
+            g.armR.rotation.x = k < 0.35 ? lerp(0.9, 2.9, k / 0.35) : lerp(2.9, 1.1, (k - 0.35) / 0.25);
+            g.body.rotation.x = k > 0.35 && k < 0.7 ? -0.25 : 0; // leaning into it (negative = forward)
+          } else {
+            g.armL.rotation.x = k > 0.2 && k < 0.8 ? 1.75 : 1.15; // shield up high
+            g.body.rotation.x = k > 0.35 && k < 0.7 ? 0.2 : 0; // pushed back a little
+          }
         }
-        rot = i === 1 ? Math.PI / 2 : -Math.PI / 2; // facing each other
-      } else if (t < 33) {
-        x = cx + s * 1.2;
-        rot = t < 30 ? 0 : Math.PI; // bow to the emperor, then to the public on the south side
-        g.body.rotation.x = -0.6 * Math.abs(Math.sin((t - 27) * 1.3)); // bowing (negative = forward)
+      } else if (t < GLAD_OUT) {
+        // the last blow: the blue one falls on his bottom and stays down; only the red one wins — he raises his
+        // sword to the sky, to the emperor and then to the public (no bows)
+        rot = i === 1 ? Math.PI / 2 : -Math.PI / 2;
+        if (i === 1) {
+          x = cx + 1.4;
+          down = Math.min(1, (t - GLAD_FALL) / 0.3);
+          g.body.rotation.x = 0.35 * down; // leaning back
+          g.armL.rotation.x = 0.4;
+          g.armR.rotation.x = 0.2;
+        } else {
+          x = cx - 0.2;
+          if (t > GLAD_WIN) {
+            rot = t < GLAD_WIN + 3 ? 0 : Math.PI; // to the emperor (north), then to the public (south)
+            g.armR.rotation.x = 3.0; // the sword up high: victory!
+          } else g.armR.rotation.x = 1.0;
+        }
+      } else if (i === 1 && t < GLAD_OUT + 1.2) {
+        // the blue one gets up
+        x = cx + 1.4;
+        rot = Math.PI / 2;
+        down = Math.max(0, 1 - (t - GLAD_OUT) / 1.2);
+        g.body.rotation.x = 0.35 * down;
       } else {
-        x = cx + s * lerp(1.2, ARENA_R.a + 1, (t - 33) / 6);
+        x = cx + s * lerp(1.3, ARENA_R.a + 1, (t - GLAD_OUT - 1.2) / 5.5);
         rot = s < 0 ? Math.PI / 2 : -Math.PI / 2; // walking out to their gates
         walk = 7;
       }
@@ -1932,6 +1988,7 @@ export class RomePlay {
     this.born += dt;
     this.flushTell(paused);
     this.machine.update(dt, paused);
+    this.snack.update(dt);
     const p = this.ctx.player;
 
     if (this.born > 2.5) this.once('rom:arrived', ['Há cerca de dois mil anos!', 'Roma era a capital de um império enorme, com estradas, aquedutos e termas.']);
@@ -2056,6 +2113,7 @@ export class RomePlay {
   debug(): Record<string, unknown> {
     const her = this.her;
     return {
+      snack: this.snack.debug(),
       ...this.machine.debug(),
       race: {
         state: this.race,
@@ -2082,6 +2140,7 @@ export class RomePlay {
     this.restoreArms();
     if (this.colSeat.active || this.bath.active) window.dispatchEvent(new CustomEvent('rainbow-aerial', { detail: null }));
     this.machine.dispose();
+    this.snack.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
   }

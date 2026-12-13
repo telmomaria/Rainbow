@@ -328,13 +328,21 @@ function buildWall(scene: THREE.Scene, obstacles: Obstacle[]): WallParts {
   const parapet = (x0: number, x1: number, y0: number, y1: number) => {
     const len = x1 - x0;
     const slope = Math.atan2(y1 - y0, len);
-    const midY = (y0 + y1) / 2;
     for (const [side, ph] of [[-1, 0.55], [1, 0.95]] as const) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(len / Math.cos(slope) + 0.02, ph, W.edge), bricks(len, ph));
-      p.position.set((x0 + x1) / 2, midY + ph / 2, W.z + side * (W.half + W.edge / 2));
-      p.rotation.z = slope;
-      p.castShadow = true;
-      scene.add(p);
+      // the south parapet is open where the ramp arrives (Telmo 2026-12-13: "está barrado, indevidamente, embora passe")
+      const ra = RAMP.x - RAMP.half;
+      const rb = RAMP.x + RAMP.half;
+      const pieces: [number, number][] = side > 0 && x0 < rb && x1 > ra ? [[x0, ra], [rb, x1]] : [[x0, x1]];
+      for (const [p0, p1] of pieces) {
+        if (p1 - p0 < 0.05) continue;
+        const pl = p1 - p0;
+        const p = new THREE.Mesh(new THREE.BoxGeometry(pl / Math.cos(slope) + 0.02, ph, W.edge), bricks(pl, ph));
+        const pm = (p0 + p1) / 2;
+        p.position.set(pm, y0 + ((y1 - y0) * (pm - x0)) / len + ph / 2, W.z + side * (W.half + W.edge / 2));
+        p.rotation.z = slope;
+        p.castShadow = true;
+        scene.add(p);
+      }
     }
     for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.4) {
       const y = y0 + ((y1 - y0) * (x - x0)) / len;

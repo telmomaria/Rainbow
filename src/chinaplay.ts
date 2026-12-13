@@ -27,10 +27,12 @@ import {
   chinaHeight,
   lantern,
   type ChinaWorld,
+  PATHS,
 } from './china';
 import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import { registerItem } from './items';
 import { addNoSpawnZone } from './spawn';
@@ -394,6 +396,7 @@ interface Dancer {
 
 export class ChinaPlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   readonly machine: EraMachine;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
@@ -512,6 +515,17 @@ export class ChinaPlay {
     this.herLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff }));
     this.herLine.visible = false;
     this.buildKites(obstacles);
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'tea-buns',
+      toward: TEA,
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Pãezinhos ao vapor e chá! Que bom! Energia cheia!'],
+      avoid: PATHS,
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1661,6 +1675,7 @@ export class ChinaPlay {
     this.born += dt;
     this.flushTell(paused);
     this.machine.update(dt, paused);
+    this.snack.update(dt);
     const p = this.ctx.player;
 
     if (this.born > 2.5) this.once('chi:arrived', ['Há cerca de dois mil anos!', 'Na China imperial construía-se a Grande Muralha, e inventou-se o papel e a bússola.']);
@@ -1749,6 +1764,7 @@ export class ChinaPlay {
 
   debug(): Record<string, unknown> {
     return {
+      snack: this.snack.debug(),
       ...this.machine.debug(),
       gaps: this.gapsFilled(),
       wallDone: this.flag('chi:wall') > 0,
@@ -1764,6 +1780,7 @@ export class ChinaPlay {
 
   dispose(): void {
     this.machine.dispose();
+    this.snack.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
   }

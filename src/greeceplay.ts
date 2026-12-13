@@ -4,6 +4,7 @@ import { feel } from './bus';
 import { glints, mat, rng, spinGlints } from './dino-models';
 import type { GuideLook } from './dinoguide';
 import { EraMachine, type EraMachineOpts } from './eramachine';
+import { EraSnack } from './erasnack';
 import type { GameCtx } from './gamectx';
 import {
   ACRO,
@@ -406,6 +407,7 @@ const MASKS_AT = { x: THEATRE.x + 1.5, z: SKENE.z0 - 1.4 } as const;
 
 export class GreecePlay {
   readonly things: Interactable[] = [];
+  private snack!: EraSnack;
   readonly machine: EraMachine;
   private readonly root = new THREE.Group();
   private readonly puff = puffTexture();
@@ -522,6 +524,16 @@ export class GreecePlay {
     this.discMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 16), mat(0xc08a3e, { metalness: 0.5, roughness: 0.4 }));
     this.buildGames(obstacles);
     if (this.allEvents() && !this.hasArt('coroa')) this.crownAt = 3;
+    // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
+    this.snack = new EraSnack(scene, obstacles, ctx, {
+      kind: 'olives',
+      toward: STALLS,
+      energyFull: hooks.energyFull,
+      tell: (l) => this.tell(l),
+      ate: ['Azeitonas, figos e pão! Que bom! Energia cheia!'],
+      heightAt: (x, z) => world.heightAt?.(x, z) ?? 0,
+    });
+    this.things.push(...this.snack.things);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1073,21 +1085,21 @@ export class GreecePlay {
           : ['Sou o juiz dos Jogos.', 'Ganha a corrida, o salto e o disco e dou-te a coroa de oliveira!'],
       ),
     );
-    // fans on the banks
+    // fans on the stands
     const r = rng(73);
     for (let i = 0; i < 14; i++) {
       const s = i % 2 ? 1 : -1;
       const x = S.x0 + 4 + r() * (S.x1 - S.x0 - 8);
       const z = S.z + s * (S.half + S.bank - 0.6);
       const f = greek({ skin: [0xe0b48c, 0xd9a77c, 0xc68b5e, 0xf0c8a0][i % 4], hair: [0x3b2a1a, 0x111111, 0x8a5a2b][i % 3], woman: i % 3 === 0, cloth: [0xf5f1e6, 0xc9d6e8, 0xe8c9c9][i % 3], trim: 0x2f5fb3 });
-      this.place(f, x, z, GreecePlay.face(x, z, x, S.z), null, 0, 1.0);
+      this.place(f, x, z, GreecePlay.face(x, z, x, S.z), null, 0, 1.35); // on the top step of the stone stands
       this.fans.push(f);
     }
-    // the race: the start spot (her lane)
+    // the race: the green start zone in her lane (stand there = she goes to the line)
     this.things.push({
-      object: this.marker(S.start - 0.4, S.z),
-      position: new THREE.Vector3(S.start - 0.4, 0, S.z),
-      radius: 1.2,
+      object: this.marker(S.start - 1.25, S.z),
+      position: new THREE.Vector3(S.start - 1.25, 0, S.z),
+      radius: 1.4,
       seat: this.raceSpot,
       interact: () => {
         if (this.race !== 'idle') {
@@ -1109,10 +1121,11 @@ export class GreecePlay {
     this.root.add(this.jumpPeg);
     const jumpJudge = greek({ skin: 0xd9a77c, hair: 0x111111, beard: 0x111111, cloth: 0x7a4f9c, trim: 0xf2c94c });
     this.place(jumpJudge, J.board + 1.5, J.z - J.half - 1.6, GreecePlay.face(J.board + 1.5, J.z - J.half - 1.6, J.board + 1.5, J.z), obstacles, 0.5);
+    // stepping onto the green start zone starts it (Telmo 2026-12-13: "indo para a posição correta, zona a verde")
     this.things.push({
-      object: this.marker(J.x0 - 0.3, J.z),
-      position: new THREE.Vector3(J.x0 - 0.3, 0, J.z),
-      radius: 1.2,
+      object: this.marker(J.x0 - 1.4, J.z),
+      position: new THREE.Vector3(J.x0 - 1.4, 0, J.z),
+      radius: 1.6,
       seat: this.jumpSpot,
       interact: () => this.jump === 'idle',
     });
@@ -1654,6 +1667,7 @@ export class GreecePlay {
     this.born += dt;
     this.flushTell(paused);
     this.machine.update(dt, paused);
+    this.snack.update(dt);
     const p = this.ctx.player;
 
     if (this.born > 2.5) this.once('gre:arrived', ['Há cerca de dois mil e quinhentos anos!', 'Na Grécia Antiga nasceram os Jogos Olímpicos e o teatro.']);
@@ -1738,6 +1752,7 @@ export class GreecePlay {
 
   debug(): Record<string, unknown> {
     return {
+      snack: this.snack.debug(),
       ...this.machine.debug(),
       race: { state: this.race, t: +this.raceT.toFixed(2), athlete: +(this.athletes[0]?.x ?? 0).toFixed(1), winner: this.raceWinner },
       jump: { state: this.jump, x: +this.jumpX.toFixed(2), board: JUMP.board },
@@ -1752,6 +1767,7 @@ export class GreecePlay {
   dispose(): void {
     this.restoreArms();
     this.machine.dispose();
+    this.snack.dispose();
     this.root.removeFromParent();
     this.puff.dispose();
   }
