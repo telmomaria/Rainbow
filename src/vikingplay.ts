@@ -14,6 +14,8 @@ import {
   HEARTH,
   ICEBERGS,
   ISLET,
+  ISLET_LAND,
+  ISLET_MOOR,
   KIDS,
   LITTLE,
   LONG,
@@ -63,8 +65,9 @@ import type { Interactable, Obstacle } from './world';
  *      the pier end (or tapping the boat) = she gets in. Arrows / a tap on the water steer, she rows; "Segue a estrela
  *      mais brilhante!" — the Pole Star, low in the north, over the islet at the end of the fjord. A gentle pull keeps
  *      the bow towards the star when she rows straight on. Bumping into an iceberg = the boat is pushed back (nothing
- *      lost). At the islet the sunstone on the stone cairn flies to her, +3 coins once. Space / Enter / tapping her =
- *      the boat rows itself back to the pier (or she rows back herself).
+ *      lost). At the islet the boat ties up: Space / Enter / tapping her = she gets out, walks to the cairn (touch it =
+ *      the sunstone flies to her, +3 coins once), walks back to the boat and ROWS home herself — the boat never rows by
+ *      itself (Telmo 2026-12-13). Out on the fjord, Space / Enter only says "Rema de volta até ao cais!".
  *  - The longhouse (enter by the door on its east end): the long fire, benches with furs, the family.
  *  - The food stall: bread 1 · smoked fish 1. The saga-teller by his fire (the saga of Leif Erikson), children
  *    playing with wooden swords, the boat-builder, rune stones, the longships.
@@ -380,7 +383,7 @@ const thud = () => {
 };
 
 // ---------------------------------------------------------------- seats
-/** Her rowing boat (she steers it; Space / Enter / tapping her = it rows itself back to the pier). */
+/** Her rowing boat (she steers it; Space / Enter / tapping her = out, at the pier or at the islet). */
 class BoatSeat implements SwingSeat {
   readonly follow = true;
   active = false;
@@ -407,7 +410,7 @@ class BoatSeat implements SwingSeat {
     this.owner.boatLeave();
   }
   getOff(): THREE.Vector3 {
-    return new THREE.Vector3(BOAT_OFF.x, 0, BOAT_OFF.z);
+    return this.owner.boatOff();
   }
 }
 /** At the anvil with a hammer: a tap anywhere / Enter / Space = strike; the arrows = she lets go. */
@@ -437,7 +440,7 @@ class AnvilSpot implements SwingSeat {
   }
 }
 
-type BoatState = 'home' | 'row' | 'auto' | 'done';
+type BoatState = 'home' | 'row' | 'done';
 
 export class VikingPlay {
   readonly things: Interactable[] = [];
@@ -454,12 +457,14 @@ export class VikingPlay {
   // the boat
   private readonly boatSeat: BoatSeat;
   private boat: BoatState = 'home';
+  /** The boat is tied up at the islet (she is on the islet, or about to get out there). */
+  private atIslet = false;
+  private homeToldAt = -99;
   private bx: number = BOAT_HOME.x;
   private bz: number = BOAT_HOME.z;
   private bh = 0;
   private bv = 0;
   private recoil = { t: 0, vx: 0, vz: 0 };
-  private autoT = 0;
   private iceToldAt = -99;
   private edgeToldAt = -99;
   private starToldAt = 0;
@@ -716,7 +721,25 @@ export class VikingPlay {
       position: new THREE.Vector3(BOARD.x, 0, BOARD.z),
       radius: 1.4,
       seat: this.boatSeat,
-      interact: () => true,
+      interact: () => !this.atIslet,
+    });
+    // on the islet: back to her boat (walk to the landing spot / tap the boat)
+    this.things.push({
+      object: this.world.boat,
+      position: new THREE.Vector3(ISLET_LAND.x, 0, ISLET_LAND.z),
+      radius: 1.5,
+      seat: this.boatSeat,
+      interact: () => this.atIslet,
+    });
+    // the cairn: touch it (walk up / tap) = the sunstone flies down to her
+    this.things.push({
+      object: this.stone,
+      position: new THREE.Vector3(ISLET.x, 0, ISLET.z),
+      radius: 2.0,
+      interact: () => {
+        this.takeSunstone();
+        return false;
+      },
     });
     // the longships: tap = a word about them
     for (const s of LONGSHIPS)
@@ -726,6 +749,18 @@ export class VikingPlay {
   }
   boatTake(): void {
     this.boat = 'row';
+    if (this.atIslet) {
+      // back in the boat at the islet: the bow towards home (south)
+      this.atIslet = false;
+      this.bx = ISLET_MOOR.x;
+      this.bz = ISLET_MOOR.z;
+      this.bh = Math.PI;
+      this.bv = 0;
+      this.recoil.t = 0;
+      splash(0.06);
+      this.tell(this.hasArt('pedra') ? ['Agora rema de volta até ao cais!'] : ['Ainda não tens a pedra! Vai buscá-la ao monte de pedras.']);
+      return;
+    }
     this.bx = BOAT_HOME.x;
     this.bz = BOAT_HOME.z;
     this.bh = 0;
@@ -736,30 +771,60 @@ export class VikingPlay {
     splash(0.06);
     if (!this.flag('vik:rowed'))
       this.tell(['Vamos remar!', 'Usa as setas, ou toca na água para onde queres ir.', 'Segue a estrela mais brilhante! É a Estrela Polar, que mostra sempre o norte.']);
-    else this.tell(this.hasArt('pedra') ? ['Lá vamos nós! Para voltar, carrega no espaço.'] : ['Segue a estrela mais brilhante!']);
+    else this.tell(this.hasArt('pedra') ? ['Lá vamos nós!'] : ['Segue a estrela mais brilhante!']);
     this.ctx.setFlag('vik:rowed', 1);
   }
   boatPose(): { pos: THREE.Vector3; heading: number; tilt: number } {
     const bob = Math.sin(this.t * 1.3) * 0.05;
     return { pos: new THREE.Vector3(this.bx, WATER_Y + 0.55 + bob, this.bz), heading: this.bh, tilt: 0 };
   }
-  /** Space / Enter / tapping her: at the pier = out; out on the fjord = the boat rows itself back. */
+  /** Space / Enter / tapping her: at the pier = out; at the islet = out onto it; out on the fjord she must row back. */
   boatLand(): boolean {
     if (this.boat === 'row') {
       if (Math.hypot(this.bx - BOAT_HOME.x, this.bz - BOAT_HOME.z) < 7) this.boat = 'done';
-      else {
-        this.boat = 'auto';
-        this.autoT = 0;
-        this.tell(['O barco volta sozinho para o cais.']);
+      else if (Math.hypot(this.bx - ISLET.x, this.bz - ISLET.z) < ISLET.r + 5) {
+        // tie up at the islet and step out
+        this.bx = ISLET_MOOR.x;
+        this.bz = ISLET_MOOR.z;
+        this.bh = 0;
+        this.bv = 0;
+        this.atIslet = true;
+        this.boat = 'done';
+      } else if (this.t - this.homeToldAt > 4) {
+        this.homeToldAt = this.t;
+        this.tell(['O barco não anda sozinho. Rema de volta até ao cais!']);
       }
     }
     return true;
+  }
+  /** Where she stands after getting out: on the pier, or on the islet's landing spot. */
+  boatOff(): THREE.Vector3 {
+    // on the islet a few steps in from the landing spot (not inside its touch circle: she would get straight back in)
+    return this.atIslet ? new THREE.Vector3(ISLET.x, 0, ISLET.z + 2.9) : new THREE.Vector3(BOAT_OFF.x, 0, BOAT_OFF.z);
+  }
+  /** On the islet, at the cairn: the sunstone flies down to her (+3 coins once). */
+  private takeSunstone(): void {
+    if (this.hasArt('pedra')) return;
+    this.stoneGlint.removeFromParent();
+    this.world.beacon.visible = false;
+    const extra: string[] = ['A pedra-do-sol brilha em cima do monte de pedras!'];
+    if (!this.flag('vik:row')) {
+      this.ctx.setFlag('vik:row', 1);
+      this.ctx.addCoins(ROW_REWARD);
+      extra.push(`Remaste até à ilha! Ganhaste ${ROW_REWARD} moedas.`);
+    }
+    this.award('pedra', this.stone, extra);
+    setTimeout(() => this.tell(['Agora volta para o barco e rema até ao cais.']), 300);
   }
   boatDone(): boolean {
     return this.boat === 'done';
   }
   boatLeave(): void {
     this.boat = 'home';
+    this.restoreArms();
+    this.bv = 0;
+    this.recoil.t = 0;
+    if (this.atIslet) return; // the boat stays tied up at the islet, waiting for her
     this.bx = BOAT_HOME.x;
     this.bz = BOAT_HOME.z;
     this.bh = 0;
@@ -781,13 +846,7 @@ export class VikingPlay {
   }
   /** One frame of rowing (main.ts, through the seat, only when the game isn't paused). */
   row(dt: number, throttle: number, turn: number): void {
-    if (this.boat === 'auto' && (throttle !== 0 || turn !== 0)) this.boat = 'row'; // she takes the oars again
-    if (this.boat === 'auto') {
-      const a = this.autopilot(dt);
-      throttle = a.throttle;
-      turn = a.turn;
-    }
-    if (this.boat !== 'row' && this.boat !== 'auto') return;
+    if (this.boat !== 'row') return;
     if (this.recoil.t > 0) {
       // pushed back off an iceberg
       const k = this.recoil.t / 0.7;
@@ -845,48 +904,6 @@ export class VikingPlay {
     this.bx = nx;
     this.bz = nz;
   }
-  /** The boat rows itself back: towards the pier, steering round the icebergs and the islet. */
-  private autopilot(dt: number): { throttle: number; turn: number } {
-    this.autoT += dt;
-    const home = { x: BOAT_HOME.x, z: BOAT_HOME.z };
-    const dHome = Math.hypot(home.x - this.bx, home.z - this.bz);
-    if (dHome < 2.5 || this.autoT > 75) {
-      // the last bit: glide into the mooring and turn the bow to the north
-      const k = Math.min(1, dt * 1.5);
-      this.bx += (home.x - this.bx) * k;
-      this.bz += (home.z - this.bz) * k;
-      this.bh += Math.atan2(Math.sin(-this.bh), Math.cos(-this.bh)) * k;
-      if (Math.hypot(home.x - this.bx, home.z - this.bz) < 0.25 || this.autoT > 80) {
-        this.bx = home.x;
-        this.bz = home.z;
-        this.bh = 0;
-        this.boat = 'done';
-        this.tell(['Chegámos ao cais!']);
-      }
-      return { throttle: 0, turn: 0 };
-    }
-    // aim a little north of the mooring first (to come in beside the pier), then at it
-    const aim = this.bz < home.z - 8 ? { x: home.x - 1.5, z: home.z - 7 } : home;
-    let dx = aim.x - this.bx;
-    let dz = aim.z - this.bz;
-    const d = Math.hypot(dx, dz) || 1;
-    dx /= d;
-    dz /= d;
-    for (const b of [...ICEBERGS, { x: ISLET.x, z: ISLET.z, r: ISLET.r + 1 }]) {
-      const ox = this.bx - b.x;
-      const oz = this.bz - b.z;
-      const od = Math.hypot(ox, oz);
-      const reach = b.r + 9;
-      if (od < reach && od > 0.01) {
-        const k = ((reach - od) / 9) * 2.2;
-        dx += (ox / od) * k;
-        dz += (oz / od) * k;
-      }
-    }
-    const want = Math.atan2(-dx, -dz);
-    const diff = Math.atan2(Math.sin(want - this.bh), Math.cos(want - this.bh));
-    return { throttle: Math.abs(diff) > 1.2 ? 0.35 : dHome < 8 ? 0.45 : 0.8, turn: THREE.MathUtils.clamp(diff * 2, -1, 1) };
-  }
   private updateBoat(dt: number, paused: boolean): void {
     const b = this.world.boat;
     b.position.set(this.bx, WATER_Y + 0.25 + Math.sin(this.t * 1.3) * 0.05, this.bz);
@@ -910,18 +927,9 @@ export class VikingPlay {
         // the islet: the sunstone flies to her
         const dI = Math.hypot(this.bx - ISLET.x, this.bz - ISLET.z);
         if (dI < 45) this.onceNow('islet-see', ['Olha! Uma ilha com um monte de pedras! Rema até lá.']);
-        if (dI < ISLET.r + 4.5 && !this.hasArt('pedra')) {
-          this.bv = 0;
-          this.stoneGlint.removeFromParent();
-          this.world.beacon.visible = false;
-          const extra: string[] = ['A pedra brilha em cima do monte de pedras!'];
-          if (!this.flag('vik:row')) {
-            this.ctx.setFlag('vik:row', 1);
-            this.ctx.addCoins(ROW_REWARD);
-            extra.push(`Remaste até à ilha! Ganhaste ${ROW_REWARD} moedas.`);
-          }
-          this.award('pedra', this.stone, extra);
-          setTimeout(() => this.tell(['Agora volta ao cais. Se quiseres, carrega no espaço e o barco volta sozinho.']), 300);
+        if (dI < ISLET.r + 5 && !this.hasArt('pedra') && this.t - this.homeToldAt > 10) {
+          this.homeToldAt = this.t;
+          this.tell(['Chegaste à ilha!', 'Carrega no espaço, ou toca em ti, para saíres do barco. Depois vai buscar a pedra.']);
         }
         // a reminder now and then, while the stone is still out there
         if (!this.hasArt('pedra') && this.t - this.starToldAt > 30) {
@@ -1500,9 +1508,9 @@ export class VikingPlay {
   lowCamera(): boolean {
     return this.boatSeat.active;
   }
-  /** The boat rowing itself back (main.ts: no idle pause then). */
+  /** Nothing she just watches here (main.ts: no idle pause then) — the boat never rows by itself any more. */
   watching(): boolean {
-    return this.boatSeat.active && this.boat === 'auto';
+    return false;
   }
   /** Inside the longhouse the camera stays under its roof (main.ts). */
   cameraBox(): { minX: number; maxX: number; minZ: number; maxZ: number; maxY: number } | null {

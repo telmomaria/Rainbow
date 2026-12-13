@@ -14,7 +14,7 @@ import type { Interactable, Obstacle } from './world';
  *  - it is hidden away from where she arrives (place()); until the 3 artefacts are found it is sunk in the ground: only
  *    its blinking antenna sticks out of a little patch of loose earth (Telmo 2026-12-13: "basta mostrar a antena").
  *    Touch = rumble underground, sand puffs, the snack and what is missing;
- *  - with the 3 artefacts the compass points to it and, when she comes within ~18 m, the wind blows the sand away and
+ *  - with the 3 artefacts AND 100 coins the compass points to it and, when she comes within ~18 m, the wind blows the sand away and
  *    the machine comes up out of the ground (whoosh, sand pouring off). Saved: flag `<prefix>:machine`;
  *  - the jump: the door opens, she walks round to it and in, the door shuts, the machine whirls → `onJump`.
  * Touching it once uncovered (walk into it / tap it):
@@ -176,6 +176,8 @@ export class EraMachine {
     this.mound.position.set(x, -0.04, z);
     this.mound.castShadow = this.mound.receiveShadow = true;
     scene.add(this.mound);
+    // uncovered by the older rule (3 treasures only) without the 100 coins: buried again — one rule only
+    if (!this.buried() && !this.ready()) ctx.setFlag(`${o.prefix}:machine`, 0);
     const buried = this.buried();
     this.mound.visible = buried;
     g.position.y = buried ? SUNK : 0;
@@ -225,7 +227,8 @@ export class EraMachine {
       const x = from.x + Math.cos(a) * d;
       const z = from.z + Math.sin(a) * d;
       if (Math.hypot(x, z) < half * 0.35) continue; // not the middle of the age
-      if (!inPlayArea(x, z, 5) || inNoSpawn(x, z, 4) || !isFree(x, z, 4, this.obstacles) || !flat(x, z)) continue;
+      // room to walk all round it (Telmo 2026-12-13: "não se consegue passar"): ~4 m clear beyond its 2.2 m body
+      if (!inPlayArea(x, z, 7) || inNoSpawn(x, z, 5) || !isFree(x, z, 6.5, this.obstacles) || !flat(x, z)) continue;
       this.at = { x, z };
       break;
     }
@@ -254,9 +257,9 @@ export class EraMachine {
   ready(): boolean {
     return this.ctx.coins() >= COINS_PER_LEVEL && this.artCount() === this.o.arts.length;
   }
-  /** Compass target once the 3 treasures are found (the wind will uncover it) — null otherwise / while jumping. */
+  /** Compass target once she has the 3 treasures AND 100 coins (the wind will uncover it) — null otherwise / jumping. */
   compassTarget(): THREE.Vector3 | null {
-    return (this.ready() || (this.artCount() === this.o.arts.length && this.buried())) && this.jumping < 0
+    return this.ready() && this.jumping < 0
       ? new THREE.Vector3(this.at.x, 0, this.at.z)
       : null;
   }
@@ -326,7 +329,7 @@ export class EraMachine {
     this.toldMound = true;
     const n = this.artCount();
     lines.push(
-      'Encontra os três tesouros desta época e o vento vai destapá-la.',
+      `Junta os três tesouros desta época e cem ${this.o.coinWord}, e o vento vai destapá-la.`,
       `Tens ${n === 0 ? 'nenhum tesouro' : n === 1 ? 'um tesouro' : `${n} tesouros`}.`,
     );
     this.pending = { lines, until: this.t + 20 };
@@ -386,11 +389,12 @@ export class EraMachine {
     const arts = this.artCount();
     const all = arts === this.o.arts.length;
     // the third treasure found: the narrator sends her to the machine (the compass points to it)
-    if (all && this.hadArts < arts && this.buried() && !paused) {
-      this.ctx.say(['Tens os três tesouros!', 'Vai até à máquina do tempo. Segue a bússola!']);
+    if (all && this.hadArts < arts && this.buried() && !paused && !ready) {
+      this.ctx.say(['Tens os três tesouros!', `Agora junta cem ${this.o.coinWord} e a máquina do tempo aparece.`]);
     }
     this.hadArts = arts;
-    if (all && this.buried() && this.uncover < 0 && !paused && this.t > 1 && !document.querySelector('.quiz')) {
+    // it only comes out with everything: the 3 treasures AND 100 coins (Telmo 2026-12-13: "surgiu antes das 100 moedas")
+    if (ready && this.buried() && this.uncover < 0 && !paused && this.t > 1 && !document.querySelector('.quiz')) {
       const p = this.ctx.player;
       if (Math.hypot(p.x - this.at.x, p.z - this.at.z) < 18) this.startUncover();
     }
@@ -433,7 +437,7 @@ export class EraMachine {
     }
     if (ready && !this.announced && !paused) {
       this.announced = true;
-      this.ctx.say([`Juntaste cem ${this.o.coinWord} e os três tesouros!`, 'Volta à máquina do tempo!']);
+      this.ctx.say([`Juntaste cem ${this.o.coinWord} e os três tesouros!`, this.buried() ? 'Vai até à máquina do tempo. Segue a bússola!' : 'Volta à máquina do tempo!']);
     }
 
     // the jump: the door opens, she walks round to it and in, the door shuts, sparkles → main.ts (vortex → next age)

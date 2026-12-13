@@ -10,6 +10,9 @@
     <meta name="theme-color" content="#7c3aed" />
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; }
+      /* no blue text selection over the icons and counters (double taps / drags — Telmo 2026-12-13) */
+      body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
       #game { display: block; width: 100vw; height: 100vh; touch-action: none; outline: none; }
     </style>
   </head>

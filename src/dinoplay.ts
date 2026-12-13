@@ -265,7 +265,7 @@ export class DinoPlay {
     // free food near where she arrives (erasnack.ts): her energy, now that the time machine is hidden away
     this.snack = new EraSnack(scene, obstacles, ctx, {
       kind: 'fruit-tree',
-      toward: FRUIT_BUSH,
+      toward: { x: 16, z: 22 }, // (where the fruit bush used to be: near her arrival)
       energyFull: hooks.energyFull,
       tell: (l) => this.tell(l),
       ate: ['Que fruta tão doce! Energia cheia!'],
@@ -510,8 +510,8 @@ export class DinoPlay {
     const rockM = mat(0xa8957a, { side: THREE.DoubleSide }); // open halves: the inside shows when it splits
     const halves: THREE.Mesh[] = [];
     for (const s of [-1, 1]) {
-      const h = new THREE.Mesh(new THREE.SphereGeometry(1.3, 10, 8, s < 0 ? 0 : Math.PI, Math.PI), rockM);
-      h.rotation.y = Math.PI / 2;
+      // the −X half and the +X half (Telmo 2026-12-13: "as conchas abrem-se ao contrário" — they were swapped)
+      const h = new THREE.Mesh(new THREE.SphereGeometry(1.3, 10, 8, s < 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI), rockM);
       h.scale.y = 0.85;
       h.position.set(FOSSILS.x, 0.9, FOSSILS.z);
       h.castShadow = true;
@@ -641,7 +641,7 @@ export class DinoPlay {
         if (!this.triFed) {
           this.shake = 1;
           tone(160, 0, 0.25, 'sawtooth', 0.05);
-          this.tell(['O tricerátopo tem fome.', 'Traz-lhe uma fruta do arbusto e ele deixa-te subir!']);
+          this.tell(['O tricerátopo tem fome.', 'Traz-lhe uma fruta do arbusto, do outro lado do vale, e ele deixa-te subir!']);
           return false;
         }
         this.triFed = false;
@@ -892,7 +892,7 @@ export class DinoPlay {
     const opts: string[] = [];
     if (LOST_EGGS.some((_, i) => this.flag(`dino:egg:${i}`) === 0)) opts.push('Há ovos perdidos pelo vale. A mãe quer os ovos no ninho!');
     if (LOST_EGGS.some((_, i) => this.flag(`dino:egg:${i}`) === 1)) opts.push('Leva o ovo ao ninho!');
-    if (!this.flag('dino:rode')) opts.push('O tricerátopo gosta de fruta. Dá-lhe uma e ele deixa-te subir!');
+    if (!this.flag('dino:rode')) opts.push('O tricerátopo gosta de fruta. O arbusto da fruta fica do outro lado do vale!');
     if (this.mounds.some((m) => !m.dug)) opts.push('Há ossos escondidos na areia, no vale dos fósseis!');
     for (const a of missing) opts.push(treasure[a]);
     if (opts.length === 0) return null;
@@ -990,7 +990,7 @@ export class DinoPlay {
     this.rockHalves.forEach((h, i) => {
       const s = i === 0 ? -1 : 1;
       h.position.x = FOSSILS.x + s * this.rockOpen * 0.9;
-      h.rotation.z = s * this.rockOpen * 0.35;
+      h.rotation.z = -s * this.rockOpen * 0.35; // the tops fall outwards, the inside shows
     });
     if (this.ammo.visible && this.ammo.parent === this.root && !this.flying.some((f) => f.g === this.ammo)) {
       this.ammo.position.y = 0.5 + Math.min(1, this.rockOpen) * 0.9;

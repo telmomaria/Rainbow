@@ -26,7 +26,8 @@ export const FOSSILS = { x: 30, z: 36, r: 11 } as const;
 /** Waterfall pool (the cliff stands behind it, in the −X +Z corner). */
 export const FALLS = { x: -40, z: 40, r: 4.2 } as const;
 export const GEYSER = { x: 2, z: -40 } as const;
-export const FRUIT_BUSH = { x: 16, z: 22 } as const;
+/** The fruit bush (fruit for the triceratops): on the far side of the valley from its meadow (Telmo 2026-12-13: "têm que estar em lados opostos"). */
+export const FRUIT_BUSH = { x: -20, z: 4 } as const;
 /** The sleeping tyrannosaurus (west, lying along Z with its head to +Z: seen side-on from the valley) and the tooth by its nose (a treasure). */
 export const REX = { x: -45, z: 2 } as const;
 export const REX_TOOTH = { x: -40.5, z: 12.5 } as const;

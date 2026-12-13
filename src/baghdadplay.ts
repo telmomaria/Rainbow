@@ -1289,7 +1289,7 @@ export class BaghdadPlay {
       cu.scale.z = 0.8;
       this.root.add(cu);
     }
-    this.sit(this.storyteller, STORY.x, STORY.z, -Math.PI / 2, 0.28);
+    this.sit(this.storyteller, STORY.x, STORY.z, BaghdadPlay.face(STORY.x, STORY.z, CUSHION.x, STORY.z), 0.28); // facing his listeners (he had his back to them — Telmo 2026-12-13)
     obstacles.push(box(STORY.x, STORY.z, 0.6));
     for (const [dx, dz, robe] of [[-1.6, -1.6, 0x4dabf7], [-1.9, 1.5, 0xf783ac], [-3.4, -0.9, 0x51cf66]] as const) {
       const kid = arab({ skin: [0xd9a77c, 0xc68b5e, 0xe0b48c][this.listeners.length], hair: 0x1b1210, robe, trim: 0xf2c94c, head: robe === 0xf783ac ? 'braid' : 'cap', headColor: 0xffffff, scale: 0.6 });

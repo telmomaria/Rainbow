@@ -725,6 +725,7 @@ function spawnActors(): void {
     if (eraPlay instanceof RomePlay) {
       const rp = eraPlay;
       guide.busy = () => rp.busy();
+      guide.avoid = romeBlocked; // never on the circus track nor in the baths (Telmo 2026-12-13)
     }
     if (eraPlay instanceof ChinaPlay) {
       const cp = eraPlay;
@@ -734,10 +735,12 @@ function spawnActors(): void {
     if (eraPlay instanceof BaghdadPlay) {
       const bp = eraPlay;
       guide.busy = () => bp.busy(); // quiet while she chases the thief, listens to the story or flies the carpet
+      guide.avoid = baghdadBlocked; // never in the cave (she blocked the way to the lamp), the Casa, the story corner
     }
     if (eraPlay instanceof VikingPlay) {
       const vp = eraPlay;
       guide.busy = () => vp.busy(); // quiet while she rows, strikes at the anvil or gets the horn
+      guide.avoid = vikingBlocked; // never in the longhouse, the smithy, on the pier
     }
     monsters = new Monsters(
       scene,
@@ -1457,7 +1460,24 @@ function getOffSwing(): void {
   player.prone = false;
   player.airborne = false;
   player.root.rotation.x = 0;
-  player.position.set(off.x, 0, off.z);
+  // never let her down inside something (Telmo 2026-12-13: after the triceratops ride she couldn't walk): the nearest
+  // free spot round the getting-off point
+  let fx = off.x;
+  let fz = off.z;
+  if (!isFree(fx, fz, CHARACTER_RADIUS, world.obstacles)) {
+    search: for (let r = 0.5; r <= 8; r += 0.5)
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const x = off.x + Math.cos(a) * r;
+        const z = off.z + Math.sin(a) * r;
+        if (isFree(x, z, CHARACTER_RADIUS, world.obstacles)) {
+          fx = x;
+          fz = z;
+          break search;
+        }
+      }
+  }
+  player.position.set(fx, 0, fz);
 }
 // Enter next to a shop counter buys too (keyboard players)
 window.addEventListener('keydown', (e) => {

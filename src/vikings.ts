@@ -35,6 +35,11 @@ export const BOARD = { x: 9.0, z: -38.4 } as const;
 export const BOAT_OFF = { x: 10, z: -31.5 } as const;
 /** The islet with the stone cairn at the end of the fjord (the sunstone), due north of the pier: the Pole Star shows the way. */
 export const ISLET = { x: 6, z: -152, r: 6.5 } as const;
+/** Where her boat ties up at the islet (south side) and where she steps on/off it (Telmo 2026-12-13: she gets out and
+ *  walks to the cairn, then back to the boat and rows home). She walks on the islet within ISLET_WALK of its centre. */
+export const ISLET_MOOR = { x: ISLET.x, z: ISLET.z + ISLET.r + 1.7 } as const;
+export const ISLET_LAND = { x: ISLET.x, z: ISLET.z + ISLET.r - 1.4 } as const;
+export const ISLET_WALK = ISLET.r - 1.0;
 /** Icebergs in the fjord (the boat bumps into them): rows with wide gaps between them. */
 export const ICEBERGS: { x: number; z: number; r: number }[] = [
   { x: -16, z: -60, r: 3.5 }, { x: 6, z: -61, r: 4 }, { x: 27, z: -59, r: 3.5 },
@@ -75,9 +80,14 @@ export const KIDS = { x: 27, z: 44 } as const;
 export const STALL = { x: 18, z: 27 } as const;
 export const RUNESTONES = [{ x: -2, z: 20 }, { x: -52, z: 34 }, { x: 46, z: 48 }] as const;
 
-/** Flat ground everywhere she walks (the beach slope is only seen, not felt). */
-export function vikingHeight(): number {
-  return 0;
+/** Flat ground everywhere she walks (the beach slope is only seen, not felt) — except the islet's low hump. */
+export function vikingHeight(x = 0, z = 0): number {
+  const d = Math.hypot(x - ISLET.x, z - ISLET.z);
+  if (d >= ISLET.r) return 0;
+  const rock = WATER_Y - 0.2 + 0.32 * Math.sqrt(ISLET.r * ISLET.r - d * d);
+  const sr = ISLET.r * 0.75;
+  const snow = d < sr ? WATER_Y + 0.05 + 0.32 * Math.sqrt(sr * sr - d * d) : -9;
+  return Math.max(rock, snow);
 }
 
 /** Places the raiders never go: in the longhouse, the smithy, round the saga fire, on the pier. */
@@ -835,10 +845,31 @@ function buildHarbour(scene: THREE.Scene, obstacles: Obstacle[]): HarbourParts {
     scene.add(p);
     obstacles.push({ minX: x - 0.25, maxX: x + 0.25, minZ: SHORE + 0.95, maxZ: SHORE + 1.45 });
   }
-  // the water is not for walking: everything north of the shore, except the pier
-  obstacles.push({ minX: -400, maxX: PIER.x0, minZ: -600, maxZ: SHORE });
-  obstacles.push({ minX: PIER.x1, maxX: 400, minZ: -600, maxZ: SHORE });
-  obstacles.push({ minX: PIER.x0 - 1, maxX: PIER.x1 + 1, minZ: -600, maxZ: PIER.z0 });
+  // the water is not for walking: everything north of the shore, except the pier — and the islet, where she lands
+  // with her boat (its square is cut out of the water boxes; a ring of stones round its edge keeps her on it)
+  const hole = { minX: ISLET.x - ISLET.r, maxX: ISLET.x + ISLET.r, minZ: ISLET.z - ISLET.r, maxZ: ISLET.z + ISLET.r };
+  const water = (o: Obstacle) => {
+    if (o.maxX <= hole.minX || o.minX >= hole.maxX || o.maxZ <= hole.minZ || o.minZ >= hole.maxZ) {
+      obstacles.push(o);
+      return;
+    }
+    if (o.minZ < hole.minZ) obstacles.push({ ...o, maxZ: hole.minZ });
+    if (o.maxZ > hole.maxZ) obstacles.push({ ...o, minZ: hole.maxZ });
+    const z0 = Math.max(o.minZ, hole.minZ);
+    const z1 = Math.min(o.maxZ, hole.maxZ);
+    if (o.minX < hole.minX) obstacles.push({ minX: o.minX, maxX: hole.minX, minZ: z0, maxZ: z1 });
+    if (o.maxX > hole.maxX) obstacles.push({ minX: hole.maxX, maxX: o.maxX, minZ: z0, maxZ: z1 });
+  };
+  water({ minX: -400, maxX: PIER.x0, minZ: -600, maxZ: SHORE });
+  water({ minX: PIER.x1, maxX: 400, minZ: -600, maxZ: SHORE });
+  water({ minX: PIER.x0 - 1, maxX: PIER.x1 + 1, minZ: -600, maxZ: PIER.z0 });
+  for (let k = 0; k < 40; k++) {
+    const a = (k / 40) * Math.PI * 2;
+    const x = ISLET.x + Math.cos(a) * (ISLET_WALK + 0.55);
+    const z = ISLET.z + Math.sin(a) * (ISLET_WALK + 0.55);
+    obstacles.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45 });
+  }
+  obstacles.push({ minX: ISLET.x - 0.9, maxX: ISLET.x + 0.9, minZ: ISLET.z - 0.9, maxZ: ISLET.z + 0.9 }); // the cairn
   addNoSpawnZone({ minX: -400, maxX: 400, minZ: -600, maxZ: SHORE + 2.5 });
   // the longships, moored east of the pier
   const sail = sailTex();

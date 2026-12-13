@@ -70,6 +70,9 @@ export class DinoGuide {
   busy: () => boolean = () => false;
   /** Uneven ground of the age (Grécia: the Acropolis and its ramp): his feet follow it. */
   heightAt: ((x: number, z: number) => number) | null = null;
+  /** Places the guide never goes into (Telmo 2026-12-13: Bagdade's cave — she blocked the way —, Roma's circus…): he
+   *  waits outside while she is in there. */
+  avoid: ((x: number, z: number) => boolean) | null = null;
 
   constructor(
     scene: THREE.Scene,
@@ -154,7 +157,7 @@ export class DinoGuide {
     let speed = 0;
     let face: { x: number; z: number } | null = null;
     // far behind (stuck behind the lake, the cliff, a dinosaur…): he pops up near her, out of sight
-    if (d > 26) {
+    if (d > 26 && !this.avoid?.(player.x, player.z)) {
       this.stuck += dt;
       if (this.stuck > 3) {
         this.respawnNear(player);
@@ -181,7 +184,7 @@ export class DinoGuide {
         this.waitSpot = g.position.clone();
         for (const off of [0.9, -0.9, 1.2, -1.2, 0.7, -0.7]) {
           const spot = new THREE.Vector3(player.x - Math.sin(h + off) * 6.5, 0, player.z - Math.cos(h + off) * 6.5);
-          if (isFree(spot.x, spot.z, BODY_R + 0.3, this.obstacles)) {
+          if (isFree(spot.x, spot.z, BODY_R + 0.3, this.obstacles) && !this.avoid?.(spot.x, spot.z)) {
             this.waitSpot = spot;
             break;
           }
@@ -256,11 +259,13 @@ export class DinoGuide {
     const s = Math.min(speed * dt, dist);
     // straight on; if something is in the way, try going round it (a little to one side, then more)
     const base = Math.atan2(dx, dz);
+    const outside = !this.avoid?.(g.position.x, g.position.z); // already inside one: he may walk out
     for (const off of [0, 0.7, -0.7, 1.3, -1.3, 1.9, -1.9]) {
       const a = base + off;
       const nx = g.position.x + Math.sin(a) * s;
       const nz = g.position.z + Math.cos(a) * s;
       if (!isFree(nx, nz, BODY_R, this.obstacles)) continue;
+      if (outside && this.avoid?.(nx, nz)) continue;
       g.position.x = nx;
       g.position.z = nz;
       turnTo(g, Math.sin(a), Math.cos(a), dt * 8);
@@ -275,7 +280,7 @@ export class DinoGuide {
       const a = (k / 12) * Math.PI * 2;
       const x = player.x + Math.cos(a) * 5;
       const z = player.z + Math.sin(a) * 5;
-      if (isFree(x, z, BODY_R, this.obstacles)) {
+      if (isFree(x, z, BODY_R, this.obstacles) && !this.avoid?.(x, z)) {
         g.position.set(x, 0, z);
         return;
       }
