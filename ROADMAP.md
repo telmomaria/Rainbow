@@ -12,7 +12,7 @@ Aplicar no Session End Protocol.
 
 | # | Action | Owner | Blocker |
 |---|---|---|---|
-| 1 | Telmo joga a versão publicada (d5f0e86) e **ouve o som** (vozes, pronúncias, inglês dos astronautas, Casa da Música, violinista, corrida); lista o que afinar | Telmo | none |
+| 1 | Telmo joga a versão publicada (Pai Natal no ar até 25 dez.) e **ouve o som** (sinos, "Rou, rou, rou") (vozes, pronúncias, inglês dos astronautas, Casa da Música, violinista, corrida); lista o que afinar | Telmo | none |
 | 2 | Medir fps num tablet médio (Casa da Música 15–19 fps no teste; Nuuk nevada; 27 personagens) | Telmo + agent | tablet |
 | 3 | Escolher o nome do jogo (Hello Mundo · Rainbow Atlas · Rainbow Voyage) + marcas (EUIPO/INPI/USPTO) e domínios (.app/.games livres) | Telmo | none |
 | 4 | Season 2 — níveis 1–9 feitos (até aos Vikings, 2026-12-13), só em testes; o Telmo joga 6–9 e valida; depois o nível 10 (Idade Média/Templários); decidir se publica | Telmo | none |
@@ -47,6 +47,7 @@ Aplicar no Session End Protocol.
 - ✅ Interatividade sem UI: botão→luz, entrar/conduzir carro, dar moeda a um pobre, + 12 adereços por cidade
 - ⬜ Roupas para encontrar e trocar fora da feira. A feira já grava acessórios (`save.wear`); chapéus, capa e arco por decidir
 - ⬜ Áudio: músicas/sons originais por personagem e cidade
+- ✅ Pai Natal de 1 a 25 de dezembro nas cidades cristãs (2026-12-13)
 - ⬜ Desempenho ≥30 fps em tablet médio (LOD, instancing, culling)
 
 ### 🟢 Nice-to-have
@@ -108,6 +109,7 @@ Jogo para lançar **internacionalmente**: história do mundo, não só de Portug
 | v1.6 | 2026-11-11 | Aeroporto e voo, ícone, Casa, 10 personagens, carro, pobre, 12 adereços |
 | v1.7 | 2026-11-11 | Cidade viva: lojas, pombos, adeptos, bar, trânsito, hospital, tempo real, gato na árvore; ecrã inicial e definições |
 | v1.8 | 2026-11-11 | Compra por clique, inventário, definições no início, dia/noite real com candeeiros |
+| v3.5 | 2026-12-13 | #SEP: Pai Natal em dezembro nas cidades cristãs (santa.ts, "Rou, rou, rou"); Grécia com 2 casas com pátio e casa dos banhos; pescadora viking só paga 3 peixes — `546b190`, com push |
 | v3.4 | 2026-12-13 | #SEP: Season 2 níveis 4–9 (Egito, Grécia, Roma, China, Bagdade, Vikings); máquina do tempo enterrada (3 tesouros + 100 moedas); energia por época; guias que não fogem; muitas correções jogadas pelo Telmo — `951a6c4`…`f11b1c1`, publicado fechado |
 | v3.3 | 2026-12-09 | #SEP: Season 2 — objetivo dito + contador, 2 tesouros à vista + 1 difícil (sleeper.ts), fruta grátis, grutas com fogo à porta (`cf6a809`); nível 3 Mesopotâmia (`e6a725b`); sem push |
 | v3.2 | 2026-12-08 | #SEP: Season 2 níveis 1 (Dinossauros) e 2 (Cavernas) jogáveis só em testes (SEASON2_OPEN); máquina do tempo partilhada salta entre épocas; tesouros à vista; moedas normais — `4d42566` + `4cbbce7`, publicado fechado |

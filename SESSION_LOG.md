@@ -273,3 +273,21 @@
 - **Lições:** (1) janelas de tempo para crianças: ≥0,7 s e a contar com a reação ao movimento (0,3–0,5 s depois do sinal); (2) "começa aqui" tem de se ver (zona verde) — círculos invisíveis pequenos falham; (3) guias que fogem impedem as perguntas — ir ter com eles deve dar pergunta; (4) agentes a meio podem partir o dev (importar ficheiro ainda não criado) — pedir árvore sempre carregável; (5) o jogo pausa aos 30 s sem input: os scripts de QA têm de carregar numa tecla; (6) figuras `buildFolk` olham para −Z: braço x positivo = para a frente.
 - **Não verificado:** som, fps em tablet, `avoid` em Roma/Vikings, regresso do barco ao cais. Capacidade alta (sessão longa, 1 compactação).
 - `.tmp/`: nada a promover. LINEAGE/bootstrap: N/A (uma janela).
+
+## 2026-12-13 (noite) — Pai Natal, casas gregas com pátio, casa dos banhos (#SS → #SEP)
+
+- **Respostas do Telmo às perguntas pendentes:** pescadora viking só paga os 3 primeiros peixes (`vikingplay.ts`); casas gregas
+  com pátio → "faz duas" + "uma casa dos banhos onde eles se banhavam, onde a personagem se pode banhar e outras pessoas".
+- **Grécia:** `COURT_HOUSES` (2 casas atrás da stoa: poço + tear; altar + oliveira + avô + crianças aos ossinhos; câmara dentro do
+  pátio via `cameraBox`) e `BATHS` (sala redonda com 7 banheiras de barro; `TubSeat`, ajudante que dá a volta ao anel e deita água
+  morna, energia como o SPA; `greeceBlocked` para soldados e Dafne). Testado no browser (gre10.mjs): pátio 6,4 m era pequeno de mais
+  para a câmara → casas de 14 m com pátio de 8,4 m; pernas fora da banheira → sentada mais junto ao encosto.
+- **Pai Natal (`src/santa.ts`):** 1–25 dez., cidades cristãs da S1 (sem Pequim, Tóquio, Lua), na Casa (`House.chimney()`): trenó com
+  6 renas pousa no telhado, desce pela chaminé, 10 s, sobe e parte pelo ar com sinos; "Olha para o céu!" levanta a câmara
+  (`skyGazeT`). Telmo: "Ho Ho Ho" lê-se [ROU ROU ROU] → `PRONOUNCE` (também o "Ho ho" dos vikings). Testado no Porto
+  (santa1.mjs, todas as fases, 0 erros) e Pequim (sem Pai Natal).
+- **Commits:** `546b190` (tudo) + este fecho; push pedido pelo Telmo ("faz commit e push").
+- **Não verificado:** som (sinos, "Rou, rou, rou", vozes), Pai Natal nas outras 12 cidades, pescadora no browser, fps.
+- **Escolhas minhas por validar:** Moscovo incluído; saco cheio à chegada e à partida; repete a cada ~4 min se ela estiver perto.
+- **Lição:** um pátio fechado precisa de ≥8 m para a câmara de 3.ª pessoa caber lá dentro sem colar à cabeça dela.
+- `.tmp/`: nada a promover. LINEAGE/bootstrap: N/A (uma janela).

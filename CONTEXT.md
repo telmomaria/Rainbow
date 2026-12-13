@@ -1,6 +1,6 @@
 # CONTEXT — Rainbow
 
-> Substituído a 2026-12-13 (#SEP). Uma só janela: sem LINEAGE.
+> Substituído a 2026-12-13 noite (#SEP). Uma só janela: sem LINEAGE.
 > Ler com [ROADMAP.md](ROADMAP.md) · [CLAUDE.md](CLAUDE.md) · [docs/matriz-cidades.md](docs/matriz-cidades.md) · [docs/season2.md](docs/season2.md) · [memory/MEMORY.md](memory/MEMORY.md).
 
 ## O que é
@@ -12,7 +12,7 @@ Idade de Ouro árabe/Bagdade · Vikings), só em testes.
 
 ## Publicado
 
-- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy a cada push para `main`). `origin/main` = `f11b1c1` (2026-12-13).
+- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy a cada push para `main`). Push de 2026-12-13 (noite) com o Pai Natal (ativo já: 1–25 dez.).
   Não confirmei os deploys desta sessão no Vercel.
 - A Season 2 está no código publicado mas **fechada** (`SEASON2_OPEN`: só localhost dev ou `?debug`).
 - Registo de visitas: `api/visit.js` → Vercel Blob; `npm run ips` → `ip.txt` (gitignored). Rever antes de divulgar.
@@ -34,19 +34,22 @@ Idade de Ouro árabe/Bagdade · Vikings), só em testes.
 - Correções jogadas pelo Telmo hoje: corda do Egito (janela larga), salto/corrida da Grécia (pistas laranja, zonas verdes de partida),
   gladiadores com espada e um só vencedor, vista a rodar nas termas/Coliseu, barco viking a remar à ilha e de volta (sai na ilha e vai
   a pé ao monte), rocha da amonite, arbusto da fruta longe do tricerátopo, contador de histórias virado para quem ouve.
+- **Grécia (2026-12-13 noite):** 2 casas com pátio interior + casa dos banhos (banheiras de barro, ajudante, energia).
+- **Pai Natal (S1, 1–25 dez.):** na Casa das cidades cristãs, trenó + renas no telhado, chaminé, 10 s, parte pelo ar com sinos.
 
 ## What's broken / not verified
 
 - **Nada de áudio ouvido** pelos testes (browser sem som): vozes dos guias, tambor, música da lira, falas novas.
 - **fps num tablet nunca medidos** (as épocas têm muitas figuras animadas).
 - Não confirmado no browser: Roma/Vikings `avoid` do guia; remar até ao cais e sair lá; seleção azul desligada (só CSS).
-- Pescadora dos Vikings: agora só paga os 3 primeiros peixes (Telmo 2026-12-13); não testado no browser.
+- Pescadora dos Vikings só paga os 3 primeiros peixes (2026-12-13) — não testado no browser.
+- **Pai Natal** (santa.ts): só testado no Porto e em Pequim (ausente); sinos e "Rou, rou, rou" nunca ouvidos.
 - Possível bug de sinal dos braços nas figuras das Cavernas/Mesopotâmia (não investigado).
 
 ## Top pending
 
 1. **Telmo:** jogar Roma, China, Bagdade e Vikings (Definições → Season 2 → 6–9) e validar dificuldade, nomes (Lívia, Mei, Zahra, Sigrid), visual.
-2. Telmo: ver na Grécia as 2 casas com pátio e a casa dos banhos (2026-12-13, testadas no browser, por validar).
+2. Telmo: ver o Pai Natal (ouvir sinos e "Rou, rou, rou"; Moscovo incluído? saco cheio à saída?) e as casas/banhos da Grécia.
 3. Season 2 nível 10 (Idade Média/Templários) — tesouros já planeados em docs/season2.md (escudo com brasão · pergaminho · chave).
 4. Decidir se a Season 2 se abre a todos (`SEASON2_OPEN`).
 5. Medir fps num tablet; ouvir o som. Nome do jogo; rever registo de IPs antes de divulgar.
