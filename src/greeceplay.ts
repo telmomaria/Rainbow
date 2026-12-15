@@ -241,7 +241,10 @@ registerItem('azeitonas', { name: 'azeitonas', icon: '🫒', build: olivesModel,
 registerItem('figos-gregos', { name: 'figos', icon: '🟣', build: figsModel, edible: true });
 registerWearable('era-coroa', { name: 'coroa de oliveira', slot: 'head', build: crownModel });
 registerItem('art-lira', { name: 'lira', icon: LYRE_ICON, build: lyreModel, edible: false });
-registerItem('art-mascara', { name: 'máscara de teatro', icon: '🎭', build: () => theatreMaskModel(), edible: false });
+/** 'art-pedra' / 'art-mascara' exist in two ages (Cavernas + Vikings, Egito + Grécia) and the item registry keeps only the
+ *  last one: each age registers its own again when it starts (constructor), so the bag shows the right one. */
+const registerSharedArt = (): void => registerItem('art-mascara', { name: 'máscara de teatro', icon: '🎭', build: () => theatreMaskModel(), edible: false });
+registerSharedArt();
 registerItem('art-coroa', { name: 'coroa de oliveira', icon: '🌿', build: crownModel, edible: false });
 
 /**
@@ -547,6 +550,7 @@ export class GreecePlay {
     private readonly ctx: GameCtx,
     hooks: MachineHooks,
   ) {
+    registerSharedArt();
     scene.add(this.root);
     const obstacles = world.obstacles;
     // a treasure counted as found but missing from her bag goes back into it (see mesoplay.ts; after the start)

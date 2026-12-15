@@ -55,3 +55,6 @@ não mexer no `.env` de outro projeto. Comandos para ele correr devem mostrar o 
 Sessão 2026-11-28/29: no prompt de cada agente, exigir scripts/capturas de QA em `C:/tmp/<nome>/` (três agentes deixaram
 pastas `.qa-*` dentro do repo) e confirmar o `git status` antes do commit. Se os agentes falham com HTTP 429 (limite de
 gastos da organização), o trabalho parcial fica no disco: retomar cada um com SendMessage, sem relançar do zero.
+
+2026-12-15: frases como "tem-se que clicar 5 vezes para tirar a espada" eram um **pedido** (nova regra), não uma queixa.
+**How to apply:** quando a frase pode ser queixa ou pedido, ver no código o que acontece hoje (ou testar) — se o jogo ainda não faz isso, é um pedido.

@@ -173,7 +173,10 @@ function lampModel(lit = true): THREE.Group {
 registerItem('bagas', { name: 'bagas', icon: '🫐', build: berriesModel, edible: false });
 registerItem('peixe', { name: 'peixe', icon: '🐟', build: () => fishModel(false), edible: false });
 registerItem('assado', { name: 'peixe assado', icon: '🍢', build: () => fishModel(true), edible: true });
-registerItem('art-pedra', { name: 'pedra lascada', icon: '🪨', build: flintModel, edible: false });
+/** 'art-pedra' / 'art-mascara' exist in two ages (Cavernas + Vikings, Egito + Grécia) and the item registry keeps only the
+ *  last one: each age registers its own again when it starts (constructor), so the bag shows the right one. */
+const registerSharedArt = (): void => registerItem('art-pedra', { name: 'pedra lascada', icon: '🪨', build: flintModel, edible: false });
+registerSharedArt();
 registerItem('art-mamute', { name: 'dente de mamute', icon: '🦷', build: tuskModel, edible: false });
 registerItem('art-agulha', { name: 'agulha de osso', icon: '🪡', build: needleModel, edible: false });
 // (2026-12-09: no longer treasures; kept registered so an old bag still shows them)
@@ -533,6 +536,7 @@ export class CavePlay {
     private readonly ctx: GameCtx,
     hooks: MachineHooks,
   ) {
+    registerSharedArt();
     scene.add(this.root);
     const obstacles = world.obstacles;
     // a treasure counted as found but missing from her bag (the page closed while it flew to her, or she came back to

@@ -188,7 +188,10 @@ registerItem('figos', { name: 'figos', icon: '🟣', build: figsModel, edible: t
 registerWearable('era-amuleto', { name: 'amuleto do olho de Hórus', slot: 'neck', build: amuletModel });
 registerItem('art-escaravelho', { name: 'escaravelho', icon: '🪲', build: scarabModel, edible: false });
 registerItem('art-papiro', { name: 'papiro', icon: '📜', build: papyrusModel, edible: false });
-registerItem('art-mascara', { name: 'máscara dourada', icon: MASK_ICON, build: maskModel, edible: false });
+/** 'art-pedra' / 'art-mascara' exist in two ages (Cavernas + Vikings, Egito + Grécia) and the item registry keeps only the
+ *  last one: each age registers its own again when it starts (constructor), so the bag shows the right one. */
+const registerSharedArt = (): void => registerItem('art-mascara', { name: 'máscara dourada', icon: MASK_ICON, build: maskModel, edible: false });
+registerSharedArt();
 
 /** A cat of Egypt (sandy, with dark stripes), sitting. Faces +Z. */
 function catModel(color = 0xc9a46b): { root: THREE.Group; tail: THREE.Mesh } {
@@ -479,6 +482,7 @@ export class EgyptPlay {
     private readonly ctx: GameCtx,
     hooks: MachineHooks,
   ) {
+    registerSharedArt();
     scene.add(this.root);
     const obstacles = world.obstacles;
     // a treasure counted as found but missing from her bag goes back into it (see mesoplay.ts; after the start)

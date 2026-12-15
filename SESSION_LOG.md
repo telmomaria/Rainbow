@@ -306,3 +306,12 @@
 - **Não verificado:** som, 2.ª justa, largar o cavalo a meio, viagem Vikings → Idade Média, fps; correntes da ponte paradas.
 - **Lição:** com o contrato escrito antes, dois forks no mesmo nível (mundo + jogo) trabalham em paralelo sem se pisar.
 - `.tmp/`: nada a promover. LINEAGE/bootstrap: N/A (uma janela).
+
+## 2026-12-15 (tarde) — correções da Idade Média jogadas pelo Telmo, igreja, revisão #T, Dinossauros maiores (#SEP)
+
+- **Correções pedidas a jogar (commit `cf94516`, push):** lança que "nem lhe toca" (cavalos a 1,15 m da barreira; lança aponta ao escudo; toque quando a ponta lá chega — medido: 0,18 m) · espada com 5 puxões e bem segura na mão · touca que tapava a cara · telhados sem telhas laranja (colmo, tabuinhas, lousa) · cruzes na igreja · cavaleiros negros com espada · câmara presa no portão do castelo (`cameraBox` no pátio) · **igreja onde se entra** (nave, bancos, vitrais, altar, monges com canto gregoriano, 7 velas).
+- **#T revisão da Season 2:** `art-pedra`/`art-mascara` com o mesmo id em duas épocas mostravam o tesouro errado no inventário → re-registo por época (verificado no browser); objetos de tarefas a meio (`ERA_TASK_ITEMS`) ficam para trás na máquina. Por decidir: acessórios gravados que passam de época; épocas 1–4 sem `avoid`/`blocked`.
+- **Área:** o Telmo achou todas as épocas apertadas (120–140 m vs 280 m na S1). Piloto: Dinossauros 180 × 180 m (`SPREAD` 1,5). Testado: todos os sítios no lugar, 0 erros.
+- **Por enviar:** revisão #T + piloto (sem commit — o Telmo ainda não pediu).
+- **Lição:** "tem-se que clicar 5 vezes" era um pedido, não uma queixa — confirmar no código o comportamento atual antes de decidir o sentido.
+- `.tmp/`: nada a promover. LINEAGE/bootstrap: N/A (uma janela).

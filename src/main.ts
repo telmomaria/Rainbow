@@ -653,13 +653,15 @@ function eraHooks(): MachineHooks {
  * The time machine jumps to the next age: 100 coins (the rest stays), the age's artefacts stay in the machine (out of
  * her bag), the vortex (timewarp.ts), then the next age fades in from white.
  */
+/** Things from an age's tasks that make no sense in the next one (the time machine leaves them behind; food and bought things stay). */
+const ERA_TASK_ITEMS = ['dino-ovo', 'chi-pedra', 'chi-molde', 'recado', 'bgd-lampada', 'vik-peixe', 'med-saco'];
 async function eraJump(): Promise<void> {
   paused = true;
   clearTarget();
   input.releaseAll();
   holdItem(null);
   save.coins = Math.max(0, save.coins - COINS_PER_LEVEL);
-  for (const k of Object.keys(save.bag)) if (k.startsWith('art-') || k === CARPET_ITEM || k === 'vik-peixe' || k === 'med-saco') delete save.bag[k]; // (the flying carpet stays in Bagdade)
+  for (const k of Object.keys(save.bag)) if (k.startsWith('art-') || k === CARPET_ITEM || ERA_TASK_ITEMS.includes(k)) delete save.bag[k]; // (the flying carpet stays in Bagdade)
   writeSave(save);
   hud.set('coins', save.coins);
   refreshBag();

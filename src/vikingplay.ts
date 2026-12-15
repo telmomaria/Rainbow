@@ -243,7 +243,10 @@ registerItem('art-capacete', { name: 'capacete viking', icon: HELMET_ICON, build
   h.position.y = 0.3;
   return h;
 }, edible: false });
-registerItem('art-pedra', { name: 'pedra-do-sol', icon: STONE_ICON, build: stoneModel, edible: false });
+/** 'art-pedra' / 'art-mascara' exist in two ages (Cavernas + Vikings, Egito + Grécia) and the item registry keeps only the
+ *  last one: each age registers its own again when it starts (constructor), so the bag shows the right one. */
+const registerSharedArt = (): void => registerItem('art-pedra', { name: 'pedra-do-sol', icon: STONE_ICON, build: stoneModel, edible: false });
+registerSharedArt();
 
 /**
  * A Viking (picture stones, the finds of Birka and Oseberg): men in a wool tunic to the knee with a belt, trousers, a
@@ -508,6 +511,7 @@ export class VikingPlay {
     private readonly ctx: GameCtx,
     hooks: MachineHooks,
   ) {
+    registerSharedArt();
     scene.add(this.root);
     const obstacles = world.obstacles;
     // a treasure counted but missing from her bag goes back into it (after the start)

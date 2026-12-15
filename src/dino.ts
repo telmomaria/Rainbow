@@ -14,37 +14,31 @@ import { SPAWN, type Obstacle, type World } from './world';
  *   · geyser N · sleeping tyrannosaurus W · the volcano far beyond the lake (−Z).
  */
 
-/** She walks inside ±DINO_HALF m (the hills rise beyond). */
-export const DINO_HALF = 60;
+/** She walks inside ±DINO_HALF m (the hills rise beyond). 60 → 90 on 2026-12-15 (Telmo: "os níveis são curtos demais
+ *  em área"): the valley is 1.5× wider and every place below is 1.5× further from the middle (sizes unchanged). */
+export const DINO_HALF = 90;
+/** How much further apart the places are than in the first (60 m) valley. */
+const SPREAD = 1.5;
+const at = (x: number, z: number) => ({ x: x * SPREAD, z: z * SPREAD });
 /** The time machine she came in (right behind her arrival spot). */
 export const MACHINE = { x: SPAWN.x - 8, z: SPAWN.z } as const;
-export const LAKE = { x: -26, z: -24, r: 11 } as const;
-export const NEST = { x: 27, z: -30 } as const;
+export const LAKE = { ...at(-26, -24), r: 11 } as const;
+export const NEST = at(27, -30);
 /** Triceratops meadow: the ride walks a ring of this radius round its centre. */
-export const MEADOW = { x: 31, z: 6, r: 8 } as const;
-export const FOSSILS = { x: 30, z: 36, r: 11 } as const;
+export const MEADOW = { ...at(31, 6), r: 8 } as const;
+export const FOSSILS = { ...at(30, 36), r: 11 } as const;
 /** Waterfall pool (the cliff stands behind it, in the −X +Z corner). */
-export const FALLS = { x: -40, z: 40, r: 4.2 } as const;
-export const GEYSER = { x: 2, z: -40 } as const;
+export const FALLS = { ...at(-40, 40), r: 4.2 } as const;
+export const GEYSER = at(2, -40);
 /** The fruit bush (fruit for the triceratops): on the far side of the valley from its meadow (Telmo 2026-12-13: "têm que estar em lados opostos"). */
-export const FRUIT_BUSH = { x: -20, z: 4 } as const;
+export const FRUIT_BUSH = at(-20, 4);
 /** The sleeping tyrannosaurus (west, lying along Z with its head to +Z: seen side-on from the valley) and the tooth by its nose (a treasure). */
-export const REX = { x: -45, z: 2 } as const;
-export const REX_TOOTH = { x: -40.5, z: 12.5 } as const;
+export const REX = at(-45, 2);
+export const REX_TOOTH = { x: REX.x + 4.5, z: REX.z + 10.5 } as const;
 /** Giant footprints: from right in front of her arrival (ahead-left) to the waterfall, ending at the stone slab (an artefact). */
-export const TRAIL = [
-  { x: 14, z: 13 },
-  { x: 2, z: 24 },
-  { x: -10, z: 26 },
-  { x: -22, z: 31 },
-  { x: -31, z: 31 },
-] as const;
+export const TRAIL = [at(14, 13), at(2, 24), at(-10, 26), at(-22, 31), at(-31, 31)] as const;
 /** Three eggs that rolled away from the nest. */
-export const LOST_EGGS = [
-  { x: -24, z: -50 },
-  { x: 8, z: -52 },
-  { x: -14, z: 50 },
-] as const;
+export const LOST_EGGS = [at(-24, -50), at(8, -52), at(-14, 50)] as const;
 
 /** Places nothing decorative may cover (ferns, palms, rocks): she plays there. */
 const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
@@ -80,7 +74,7 @@ const clearOf = (x: number, z: number, extra = 0) =>
   KEEP_CLEAR.every((c) => Math.hypot(x - c.x, z - c.z) > c.r + extra) && trailDist(x, z) > 3.5 + extra;
 
 /** The cliff (behind the waterfall pool), as an obstacle box. */
-const CLIFF = { minX: -DINO_HALF - 10, maxX: -45, minZ: 30, maxZ: 52 };
+const CLIFF = { minX: -DINO_HALF - 10, maxX: -45 * SPREAD, minZ: 30 * SPREAD, maxZ: 52 * SPREAD };
 
 /** A round thing as a few boxes (so she can walk close to the curved edge, not only to a big square). */
 export function circleBoxes(x: number, z: number, r: number, height?: number, n = 5): Obstacle[] {
@@ -292,7 +286,7 @@ export function createDinoWorld(scene: THREE.Scene, city: City): DinoWorld {
   // --- palms and ferns all round (never on the places where she plays)
   const r = rng(42);
   const ferns: THREE.Group[] = [];
-  for (let i = 0, n = 0; i < 400 && n < 46; i++) {
+  for (let i = 0, n = 0; i < 700 && n < 72; i++) {
     const x = (r() * 2 - 1) * (DINO_HALF + 25);
     const z = (r() * 2 - 1) * (DINO_HALF + 25);
     if (!clearOf(x, z, 2)) continue;
@@ -305,7 +299,7 @@ export function createDinoWorld(scene: THREE.Scene, city: City): DinoWorld {
     if (!out) obstacles.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45 });
     n++;
   }
-  for (let i = 0, n = 0; i < 500 && n < 70; i++) {
+  for (let i = 0, n = 0; i < 900 && n < 120; i++) {
     const x = (r() * 2 - 1) * (DINO_HALF - 2);
     const z = (r() * 2 - 1) * (DINO_HALF - 2);
     if (!clearOf(x, z)) continue;
@@ -328,7 +322,7 @@ export function createDinoWorld(scene: THREE.Scene, city: City): DinoWorld {
     ferns.push(f);
   }
   // rocks (the bigger ones block)
-  for (let i = 0, n = 0; i < 200 && n < 22; i++) {
+  for (let i = 0, n = 0; i < 400 && n < 40; i++) {
     const x = (r() * 2 - 1) * (DINO_HALF - 4);
     const z = (r() * 2 - 1) * (DINO_HALF - 4);
     if (!clearOf(x, z, 1)) continue;

@@ -15,7 +15,7 @@ Aplicar no Session End Protocol.
 | 1 | Telmo joga a versão publicada (Pai Natal no ar até 25 dez.) e **ouve o som** (sinos, "Rou, rou, rou") (vozes, pronúncias, inglês dos astronautas, Casa da Música, violinista, corrida); lista o que afinar | Telmo | none |
 | 2 | Medir fps num tablet médio (Casa da Música 15–19 fps no teste; Nuuk nevada; 27 personagens) | Telmo + agent | tablet |
 | 3 | Escolher o nome do jogo (Hello Mundo · Rainbow Atlas · Rainbow Voyage) + marcas (EUIPO/INPI/USPTO) e domínios (.app/.games livres) | Telmo | none |
-| 4 | Season 2 — níveis 1–10 feitos (até à Idade Média, 2026-12-15), só em testes; o Telmo joga 6–10 e valida; depois o nível 11 (Reino do Mali, tesouros já escolhidos); decidir se publica | Telmo | none |
+| 4 | Season 2 — níveis 1–10 feitos, só em testes; o Telmo joga os Dinossauros maiores (piloto 180 m) e decide alargar as outras épocas; joga 6–10 e valida; depois o nível 11 (Reino do Mali, tesouros já escolhidos); decidir se publica | Telmo | none |
 | 5 | Rever o registo de IPs antes de divulgar o jogo | Telmo | divulgação |
 
 ---
@@ -56,6 +56,8 @@ Aplicar no Session End Protocol.
 - ⬜ Limites conhecidos, sem data: autocarro não usa as pontas das ruas; bilhete do concerto não fica preso à sessão; espectadores atravessam-se
 
 ### 🔮 Rainbow 2 e 3 — proposta (por decidir, 2026-12-08)
+- ✅ **Season 2 — revisão de consistência (#T, 2026-12-15):** tesouros com o mesmo id em duas épocas (`art-pedra`, `art-mascara`) mostravam o ícone/modelo errado → re-registo por época; objetos de tarefas deixados pela máquina do tempo (`ERA_TASK_ITEMS`). ⬜ Por decidir: acessórios de época gravados (coroa, louros, capacete, escudo) seguem para as épocas seguintes; Egito/Cavernas/Mesopotâmia/Dinossauros sem `avoid` para a guia nem `blocked` para os bichos maus.
+
 > **Season 2 aprovada em linhas gerais (21 níveis, com a Idade Média e os Templários no nível 10): documento em [docs/season2.md](docs/season2.md).** A lista abaixo é a proposta anterior (15 níveis).
 Jogo para lançar **internacionalmente**: história do mundo, não só de Portugal (Telmo tirou "Nasce Portugal", "Primeiros voos", "25 de Abril").
 - **Season 2 — a máquina do tempo leva-a pela história** (15 níveis propostos, por ordem): Dinossauros · Homens das cavernas · Mesopotâmia (roda, escrita) · Antigo Egito (África) · Grécia Antiga (Jogos Olímpicos) · Império Romano (a Roma da S1 "nova") · China imperial · Idade de Ouro árabe (Bagdade, Casa da Sabedoria, números, astrolábio, Alhambra) · Vikings · Reino do Mali (Tombuctu, Mansa Musa — África) · Maias e Incas (Machu Picchu — Américas) · Era dos Descobrimentos (mundial: Vasco da Gama, Colombo, Zheng He) · Renascimento (oficina de Leonardo da Vinci) · Japão dos samurais · Comboio a vapor e invenções.

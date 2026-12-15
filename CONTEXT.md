@@ -1,6 +1,6 @@
 # CONTEXT — Rainbow
 
-> Substituído a 2026-12-15 (#SEP). Uma só janela: sem LINEAGE.
+> Substituído a 2026-12-15 (2.º #SEP do dia). Uma só janela: sem LINEAGE.
 > Ler com [ROADMAP.md](ROADMAP.md) · [CLAUDE.md](CLAUDE.md) · [docs/matriz-cidades.md](docs/matriz-cidades.md) · [docs/season2.md](docs/season2.md) · [memory/MEMORY.md](memory/MEMORY.md).
 
 ## O que é
@@ -12,7 +12,7 @@ Idade de Ouro árabe/Bagdade · Vikings · Idade Média — 2026-12-15, por vali
 
 ## Publicado
 
-- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy a cada push para `main`). Último push: `ebd80b3` (2026-12-15, nível 10 Idade Média — fechado como toda a Season 2).
+- **https://rainbow-alpha-liard.vercel.app/** (Vercel, deploy a cada push para `main`). Último push: `cf94516` (2026-12-15, Idade Média corrigida + igreja onde se entra). Por enviar: revisão #T + piloto dos Dinossauros maiores.
   Não confirmei o deploy no Vercel.
 - A Season 2 está no código publicado mas **fechada** (`SEASON2_OPEN`: só localhost dev ou `?debug`).
 - Registo de visitas: `api/visit.js` → Vercel Blob; `npm run ips` → `ip.txt` (gitignored). Rever antes de divulgar.
@@ -47,13 +47,15 @@ Idade de Ouro árabe/Bagdade · Vikings · Idade Média — 2026-12-15, por vali
 - Não confirmado no browser: Roma/Vikings `avoid` do guia; remar até ao cais e sair lá; seleção azul desligada (só CSS).
 - Pescadora dos Vikings só paga os 3 primeiros peixes (2026-12-13) — não testado no browser.
 - **Pai Natal** (santa.ts): só testado no Porto e em Pequim (ausente); sinos e "Rou, rou, rou" nunca ouvidos.
+- **Dinossauros maiores (piloto, 2026-12-15, por validar pelo Telmo):** 180 × 180 m em vez de 120 (`DINO_HALF` 90, tudo ×1,5). O Telmo sentiu todas as épocas apertadas; as outras 9 só depois de ele jogar o piloto. Não verificado: distâncias a pé, sítio da máquina, fps.
+- **Por decidir (revisão #T):** acessórios de época gravados (coroa, louros, capacete, escudo) seguem para as épocas seguintes — proposta: tirá-los a cada época; Egito/Cavernas/Mesopotâmia/Dinossauros sem sítios proibidos para guia e bichos maus (pirâmide do Egito).
 - **Idade Média — não verificado:** som (arauto, trompetas, alaúde), 2.ª justa "por brincar", largar o cavalo a meio, chegar pela máquina dos
   Vikings, fps. Correntes da ponte levadiça não acompanham a ponte; no portão do castelo a câmara fica entre as paredes.
 - Possível bug de sinal dos braços nas figuras das Cavernas/Mesopotâmia (não investigado).
 
 ## Top pending
 
-1. **Telmo:** jogar a Idade Média (Season 2 → 10: a justa, espada, pergaminho; nome Leonor) e Roma, China, Bagdade e Vikings (6–9) e validar dificuldade, nomes (Lívia, Mei, Zahra, Sigrid), visual.
+1. **Telmo:** jogar os Dinossauros maiores (Season 2 → 1) e dizer se alarga as outras épocas; responder às 2 decisões da revisão #T; jogar a Idade Média (Season 2 → 10: a justa, espada, pergaminho; nome Leonor) e Roma, China, Bagdade e Vikings (6–9) e validar dificuldade, nomes (Lívia, Mei, Zahra, Sigrid), visual.
 2. Telmo: ver o Pai Natal (ouvir sinos e "Rou, rou, rou"; Moscovo incluído? saco cheio à saída?) e as casas/banhos da Grécia.
 3. Season 2 nível 11 (Reino do Mali) — tesouros escolhidos (manuscrito · placa de sal · pepita de ouro no garimpo); caravana em fila.
 4. Decidir se a Season 2 se abre a todos (`SEASON2_OPEN`).
