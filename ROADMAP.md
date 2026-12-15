@@ -15,7 +15,7 @@ Aplicar no Session End Protocol.
 | 1 | Telmo joga a versão publicada (Pai Natal no ar até 25 dez.) e **ouve o som** (sinos, "Rou, rou, rou") (vozes, pronúncias, inglês dos astronautas, Casa da Música, violinista, corrida); lista o que afinar | Telmo | none |
 | 2 | Medir fps num tablet médio (Casa da Música 15–19 fps no teste; Nuuk nevada; 27 personagens) | Telmo + agent | tablet |
 | 3 | Escolher o nome do jogo (Hello Mundo · Rainbow Atlas · Rainbow Voyage) + marcas (EUIPO/INPI/USPTO) e domínios (.app/.games livres) | Telmo | none |
-| 4 | Season 2 — níveis 1–9 feitos (até aos Vikings, 2026-12-13), só em testes; o Telmo joga 6–9 e valida; depois o nível 10 (Idade Média/Templários); decidir se publica | Telmo | none |
+| 4 | Season 2 — níveis 1–10 feitos (até à Idade Média, 2026-12-15), só em testes; o Telmo joga 6–10 e valida; depois o nível 11 (Reino do Mali, tesouros já escolhidos); decidir se publica | Telmo | none |
 | 5 | Rever o registo de IPs antes de divulgar o jogo | Telmo | divulgação |
 
 ---

@@ -40,6 +40,8 @@ import { baghdadBlocked, createBaghdadWorld, type BaghdadWorld } from './baghdad
 import { BGD_ARTEFACTS, BaghdadPlay, CARPET_ITEM, ZAHRA } from './baghdadplay';
 import { createVikingWorld, vikingBlocked, type VikingWorld } from './vikings';
 import { SIGRID, VIK_ARTEFACTS, VikingPlay } from './vikingplay';
+import { createMedievalWorld, medievalBlocked, type MedievalWorld } from './medieval';
+import { LEONOR, MED_ARTEFACTS, MedievalPlay } from './medievalplay';
 import { setCoinStyle } from './collectibles';
 import { ENERGY_MAX } from './life';
 import { Car } from './car';
@@ -167,6 +169,9 @@ if (DEBUG) {
     } else if (city.kind === 'viking') {
       eraQa('vik', [...VIK_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
       loadCity();
+    } else if (city.kind === 'medieval') {
+      eraQa('med', [...MED_ARTEFACTS])(e); // (prefix ≠ kind: rebuild here)
+      loadCity();
     }
   });
   // QA: drop a comet on her now (Moon only)
@@ -257,6 +262,7 @@ function buildWorld(): World {
   if (city.kind === 'china') return createChinaWorld(scene, city);
   if (city.kind === 'baghdad') return createBaghdadWorld(scene, city);
   if (city.kind === 'viking') return createVikingWorld(scene, city);
+  if (city.kind === 'medieval') return createMedievalWorld(scene, city);
   return createWorld(scene, city);
 }
 /** Levels with no airport, no city and no traffic: the Moon and the Season 2 ages. */
@@ -312,7 +318,7 @@ let paintWall: PaintWall | null = null; // mural wall with paint buckets — eve
 /** Moon level: time machine (the end), food capsule at the lander, comets (moonplay.ts). */
 let moonPlay: { machine: TimeMachine; food: LanderFood; comets: Comets; dizzy: DizzyStars; dust: HopDust } | null = null;
 /** Season 2 level 1 — the dinosaur valley: nest, eggs, fossils, footprints, triceratops ride… (dinoplay.ts). */
-let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | RomePlay | ChinaPlay | BaghdadPlay | VikingPlay | null = null;
+let eraPlay: DinoPlay | CavePlay | MesoPlay | EgyptPlay | GreecePlay | RomePlay | ChinaPlay | BaghdadPlay | VikingPlay | MedievalPlay | null = null;
 /** Progress 0..1 through her current Moon hop (−1 = feet on the ground) and the camera's smoothed height. */
 let hopU = -1;
 let camHopY: number | null = null;
@@ -631,7 +637,7 @@ function applyEraLook(): void {
   hud.setCoinIcon(null);
   setCoinStyle('coin');
   setCoinWord('moedas');
-  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : city.kind === 'rome' ? 'era-roma' : city.kind === 'china' ? 'era-china' : city.kind === 'baghdad' ? 'era-arabe' : city.kind === 'viking' ? 'era-viking' : null);
+  player.setEra(caves ? 'era-peles' : city.kind === 'meso' ? 'era-sumeria' : city.kind === 'egypt' ? 'era-egito' : city.kind === 'greece' ? 'era-grecia' : city.kind === 'rome' ? 'era-roma' : city.kind === 'china' ? 'era-china' : city.kind === 'baghdad' ? 'era-arabe' : city.kind === 'viking' ? 'era-viking' : city.kind === 'medieval' ? 'era-medieval' : null);
 }
 
 /** What the ages' time machine (eramachine.ts) needs from the game. */
@@ -653,7 +659,7 @@ async function eraJump(): Promise<void> {
   input.releaseAll();
   holdItem(null);
   save.coins = Math.max(0, save.coins - COINS_PER_LEVEL);
-  for (const k of Object.keys(save.bag)) if (k.startsWith('art-') || k === CARPET_ITEM || k === 'vik-peixe') delete save.bag[k]; // (the flying carpet stays in Bagdade)
+  for (const k of Object.keys(save.bag)) if (k.startsWith('art-') || k === CARPET_ITEM || k === 'vik-peixe' || k === 'med-saco') delete save.bag[k]; // (the flying carpet stays in Bagdade)
   writeSave(save);
   hud.set('coins', save.coins);
   refreshBag();
@@ -712,7 +718,7 @@ function spawnActors(): void {
     // the age's guide (Pipo the baby dinosaur / Nara the cave girl) asks the questions; the age's "bichos maus":
     // velociraptors (they run off when she stands still) or wolves (afraid of the lit fire)
     const caves = city.kind === 'caves';
-    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : city.kind === 'rome' ? LIVIA : city.kind === 'china' ? MEI : city.kind === 'baghdad' ? ZAHRA : city.kind === 'viking' ? SIGRID : undefined);
+    const guide = new DinoGuide(scene, world.obstacles, questionAvailable, questionRecyclable, () => eraPlay?.hint() ?? null, player.position, () => player.heading, caves ? NARA : city.kind === 'meso' ? KIRI : city.kind === 'egypt' ? NEFER : city.kind === 'greece' ? DAFNE : city.kind === 'rome' ? LIVIA : city.kind === 'china' ? MEI : city.kind === 'baghdad' ? ZAHRA : city.kind === 'viking' ? SIGRID : city.kind === 'medieval' ? LEONOR : undefined);
     npcs = guide as unknown as Npcs;
     if (eraPlay instanceof DinoPlay) eraPlay.guidePos = guide.pipo.group.position;
     if (eraPlay instanceof EgyptPlay) {
@@ -745,6 +751,11 @@ function spawnActors(): void {
       guide.busy = () => vp.busy(); // quiet while she rows, strikes at the anvil or gets the horn
       guide.avoid = vikingBlocked; // never in the longhouse, the smithy, on the pier
     }
+    if (eraPlay instanceof MedievalPlay) {
+      const mp = eraPlay;
+      guide.busy = () => mp.busy(); // quiet while she jousts, paints the letter or pulls the sword
+      guide.avoid = medievalBlocked; // never in the castle, the lists, the scriptorium, the round church
+    }
     monsters = new Monsters(
       scene,
       world.obstacles,
@@ -764,6 +775,8 @@ function spawnActors(): void {
           ? { look: 'ladrao', blocked: baghdadBlocked } // the Forty Thieves (Bagdade); never in the Casa da Sabedoria, the cave, the story corner
           : city.kind === 'viking'
           ? { look: 'saqueador', blocked: vikingBlocked } // clumsy Viking raiders (Vikings); never in the longhouse, the smithy, on the pier
+          : city.kind === 'medieval'
+          ? { look: 'cavaleiro', blocked: medievalBlocked } // clumsy black knights (Idade Média); never in the castle, the lists, the scriptorium
           : { look: 'raptor' },
     );
     monsters.difficulty = DIFFICULTY_FACTOR[save.difficulty];
@@ -997,6 +1010,16 @@ function addCityExtras(): Car {
     services?.dispose();
     services = null;
     eraPlay = new VikingPlay(scene, world as VikingWorld, gameCtx, eraHooks());
+    world.interactables.push(...eraPlay.things);
+    return quietExtras();
+  }
+
+  // Season 2 level 10: a Idade Média — the joust (the shield with a coat of arms), the scriptorium (the illuminated
+  // parchment), the sword in the stone, the drawbridge, the windmill, the Templars (medievalplay.ts)
+  if (city.kind === 'medieval') {
+    services?.dispose();
+    services = null;
+    eraPlay = new MedievalPlay(scene, world as MedievalWorld, gameCtx, eraHooks());
     world.interactables.push(...eraPlay.things);
     return quietExtras();
   }
@@ -2349,7 +2372,7 @@ function tick(time: number): void {
 
   // --- idle for 30 s → pause (so the creatures don't eat all the coins) ---
   // (not while she's watching the concert or listening in the Casa da Música — standing still is the whole point there)
-  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !((eraPlay instanceof GreecePlay || eraPlay instanceof RomePlay || eraPlay instanceof BaghdadPlay || eraPlay instanceof VikingPlay) && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
+  if (!paused && !flight && !onBus() && hospitalPhase === 'none' && !concert.isInside() && !pool.isInside() && !house.isInside() && !fair.isInside() && !casaDaMusicaInside() && !((eraPlay instanceof GreecePlay || eraPlay instanceof RomePlay || eraPlay instanceof BaghdadPlay || eraPlay instanceof VikingPlay || eraPlay instanceof MedievalPlay) && eraPlay.watching()) && performance.now() - lastActivity > IDLE_MS) void idlePause();
   for (const it of world.interactables) it.update?.(dt);
   // the tower climbs' "never leave her floating" safety (landmarks / play / usa) drops anyone high up to y = 0:
   // a ride (slide, roller coaster…) keeps the height it set this frame
@@ -2556,7 +2579,7 @@ function tick(time: number): void {
   camDistSmooth += (dist - camDistSmooth) * Math.min(1, dt * (dist < camDistSmooth ? 12 : 3));
   camera.position.copy(target).addScaledVector(dir, camDistSmooth);
   // inside the Egyptian pyramid: the camera stays in the corridor / chamber, under the ceiling (Telmo 2026-12-12)
-  const room = eraPlay instanceof EgyptPlay || eraPlay instanceof GreecePlay || eraPlay instanceof BaghdadPlay || eraPlay instanceof VikingPlay ? eraPlay.cameraBox() : null;
+  const room = eraPlay instanceof EgyptPlay || eraPlay instanceof GreecePlay || eraPlay instanceof BaghdadPlay || eraPlay instanceof VikingPlay || eraPlay instanceof MedievalPlay ? eraPlay.cameraBox() : null;
   if (room) {
     // a flatter look (the ceiling is low), and only as far back as the walls let it
     const lp = Math.min(pitch, 0.22);

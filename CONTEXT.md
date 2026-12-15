@@ -7,8 +7,8 @@
 
 Jogo 3D no browser para crianças de 7–8 anos (PT-PT). 27 personagens originais, moedas/joias, perguntas faladas, situações por
 movimento. **Season 1 = 16 níveis** (Porto → … → EUA → Lua → ecrã final). **Season 2 (história do mundo, 21 níveis planeados):
-níveis 1–9 feitos** (Dinossauros · Cavernas · Mesopotâmia · Antigo Egito · Grécia Antiga · Império Romano · China imperial ·
-Idade de Ouro árabe/Bagdade · Vikings), só em testes.
+níveis 1–10 feitos** (Dinossauros · Cavernas · Mesopotâmia · Antigo Egito · Grécia Antiga · Império Romano · China imperial ·
+Idade de Ouro árabe/Bagdade · Vikings · Idade Média — 2026-12-15, por validar), só em testes. Nível 11 (Mali) com tesouros escolhidos.
 
 ## Publicado
 
@@ -26,7 +26,7 @@ Idade de Ouro árabe/Bagdade · Vikings), só em testes.
   Cada época: objetivo dito à chegada, 2 tesouros à vista + 1 difícil, contador no canto (`Hud.setTreasures`).
 - **Máquina do tempo (todas as épocas, `eramachine.ts`):** escondida longe da chegada e do centro (`place()`, ~4 m livres à volta),
   enterrada — só a antena a piscar; só com **3 tesouros E 100 moedas** o vento destapa-a e ela sai da terra; vê-se a personagem
-  a andar até à porta e a entrar; salto tira só 100 moedas. Grécia → Roma → China → Bagdade → Vikings (o último diz "a ser preparada").
+  a andar até à porta e a entrar; salto tira só 100 moedas. Grécia → Roma → China → Bagdade → Vikings → Idade Média (a última diz "a ser preparada").
 - **Energia (`erasnack.ts`):** comida grátis a ~7,5 m da chegada em cada época (fruta, carne no espeto, tâmaras, peixe do Nilo,
   azeitonas, pão e uvas, pãezinhos ao vapor, chá de hortelã, peixe fumado) → energia cheia, 20 s de espera.
 - **Guias:** nunca fogem; ir ter com eles = pergunta logo (≥15 s desde a última); depois da pergunta saem da frente; calados em
@@ -48,16 +48,16 @@ Idade de Ouro árabe/Bagdade · Vikings), só em testes.
 
 ## Top pending
 
-1. **Telmo:** jogar Roma, China, Bagdade e Vikings (Definições → Season 2 → 6–9) e validar dificuldade, nomes (Lívia, Mei, Zahra, Sigrid), visual.
+1. **Telmo:** jogar a Idade Média (Season 2 → 10: a justa, espada, pergaminho; nome Leonor) e Roma, China, Bagdade e Vikings (6–9) e validar dificuldade, nomes (Lívia, Mei, Zahra, Sigrid), visual.
 2. Telmo: ver o Pai Natal (ouvir sinos e "Rou, rou, rou"; Moscovo incluído? saco cheio à saída?) e as casas/banhos da Grécia.
-3. Season 2 nível 10 (Idade Média/Templários) — tesouros já planeados em docs/season2.md (escudo com brasão · pergaminho · chave).
+3. Season 2 nível 11 (Reino do Mali) — tesouros escolhidos (manuscrito · placa de sal · pepita de ouro no garimpo); caravana em fila.
 4. Decidir se a Season 2 se abre a todos (`SEASON2_OPEN`).
 5. Medir fps num tablet; ouvir o som. Nome do jogo; rever registo de IPs antes de divulgar.
 
 ## Quick references
 
 - **Dev:** `npm run dev` → http://localhost:1234 · QA: `?debug`, `?hour=12`, `?weather=clear`
-- QA events (`?debug`): `rainbow-level` (16 Dino … 24 Vikings), `rainbow-era` {arts|reset}, `rainbow-coins`, `rainbow-teleport`,
+- QA events (`?debug`): `rainbow-level` (16 Dino … 24 Vikings, 25 Idade Média), `rainbow-era` {arts|reset}, `rainbow-coins`, `rainbow-teleport`,
   `rainbow-difficulty`, `rainbow-life`. Debug: `dataset.debug` → `dino` (estado da época, `at` da máquina, `snack`, `pipo`).
 - Browser QA: `node C:/Users/TelmoSilva/.claude/skills/browser-automation/browser.mjs "<url>" --script <file>`; scripts em `C:/tmp/rqa/`
   (tm1–4 máquina, gre*, rom*, chi*, bag*, vik*, snack*, dino9–10). O jogo pausa ao fim de 30 s sem input — nos scripts carregar numa

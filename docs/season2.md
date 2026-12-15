@@ -317,9 +317,21 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 | **Bichos maus** | **Cavaleiros negros trapalhões** (perseguem, tropeçam na armadura). |
 | **Ganha** | Ajudar o ferreiro (2) · letra iluminada (3) · acertar no alvo (2) · levar o trigo ao moinho (2). |
 | **Gasta** | Bilhete do torneio (5) · pão e maçãs (1) · escudo com brasão (3) · coroa de flores (2). |
-| **Moeda** | Moedas de prata. |
-| **Artefactos** | Escudo com brasão · pergaminho iluminado · chave do castelo. |
+| **Moeda** | Moedas normais. |
+| **Tesouros** | Confirmados pelo Telmo (2026-12-15): **escudo com brasão** = tarefa difícil: **a justa** (só a justa, sem treino) · **pergaminho iluminado** (à vista, no scriptorium) · **espada** (à vista: a espada na pedra, no pátio do castelo). A chave do castelo saiu. |
 | **Aprende** | Como se vivia num castelo; cavaleiros, monges e os livros copiados à mão. |
+
+**Construído (2026-12-15, por validar pelo Telmo).** Nível 26 do jogo (`CITIES[25]`, `name: 'Idade Média'`, `kind: 'medieval'`): `src/medieval.ts` (mundo) e `src/medievalplay.ts` (o que se faz). Chega-se pela máquina do tempo dos Vikings ou pelas Definições → Season 2 → 10. A máquina da Idade Média diz "A próxima época ainda está a ser preparada".
+- Chegada: "Estamos na Idade Média!" + objetivo (100 moedas + o escudo com brasão, o pergaminho iluminado e a espada). Contador: escudo com arco-íris · pergaminho · espada (SVG).
+- Guia **Leonor** (menina da aldeia, vestido verde, touca branca; nome provisório; 13 perguntas `city: 'Idade Média'`). Cala-se na justa, na letra e na espada.
+- **Castelo** (norte): muralhas com ameias, 4 torres redondas de telhado cónico, fosso com água, **ponte levadiça** (manivela do lado da aldeia: tocar/Enter = a ponte sobe ~3 s e desce sozinha; nunca com ela em cima; +2 da 1.ª vez), portão com grade levantada, pátio com torre de menagem, poço, barris, guarda e cozinheira. **Espada na pedra** no meio do pátio: chegar/tocar = ela puxa, a espada sai (~1,5 s) e voa para ela; "Conta a lenda que só quem tinha um coração bom conseguia tirar a espada da pedra!".
+- **Liça do torneio** (leste, mesmo à frente da chegada): areia, vedação com abertura do lado dela, barreira às riscas vermelhas e brancas, zona verde de partida, bancada com toldo e público, camarote com o rei e a rainha, arauto, tendas às riscas. **A justa:** pisar a zona verde / tocar no cavalo = monta o cavalo branco com manta de arco-íris, lança almofadada; o arauto "Preparar… Atenção… Já!" (trompetas); os dois cavalos galopam sozinhos (6 m/s), cada um do seu lado da barreira; quando estão perto (11 m → 1 m, ~0,85 s) o MEIO do escudo do **Cavaleiro Azul** (leão dourado em azul) brilha e soa um "tlim": tocar em qualquer sítio / Enter / Espaço = a lança desce e acerta no meio → ele cai sentado na areia, ri-se, levanta-se e faz vénia, o público aplaude, a rainha dá-lhe o **escudo com brasão** (arco-íris em branco), que fica às costas (`era-escudo`, slot `back`, gravado), +3 uma vez. Cedo (16–11 m) = na ponta do escudo ("Tem de ser mesmo no meio!"); sem toque = passam um pelo outro. Depois de cada passagem dão a volta e voltam a correr até ela ganhar ou largar (setas). Ela nunca cai nem perde nada. Depois de ganhar, as justas são só para brincar. Sem pausa por inatividade a cavalo (`watching()`).
+- **Mosteiro** (oeste): igreja com rosácea, torre sineira, claustro com fonte. **Scriptorium** (entra-se pela porta a leste; telhado escondido e câmara sob o teto, `cameraBox`): 4 monges a copiar, o **pergaminho iluminado** na estante (chegar = tesouro), a **letra iluminada** com o mestre (tocar/Enter = ela pinta o "A" a ouro e cores em ~6 s, +3 uma vez).
+- **Templários** (sudoeste): igreja redonda de 16 lados com cruzes vermelhas (inspirada na Charola de Tomar), 2 Templários de capa branca com cruz vermelha (tocar = "Protegíamos os peregrinos nos caminhos. Em Portugal, o nosso castelo ficava em Tomar.").
+- **Aldeia e moinho:** casas de enxaimel, poço com trovador de alaúde (canção de amigo), bobo a fazer malabarismo, falcoeiro (o falcão dá uma volta e volta à luva), crianças com espadas de madeira, galinhas, cavalos no cercado; banca: pão 1 · maçãs 1; carroça de sacos de trigo → porta do moinho = farinha, as velas rodam mais depressa (+2 cada, só os 3 primeiros). Comida grátis: macieira + cesto de pão (`apple-tree` em erasnack.ts).
+- **Roupa dela:** vestido comprido azul-céu, sobreveste vermelha com barra dourada, cinto dourado (`era-medieval`).
+- **Bichos maus:** cavaleiros negros trapalhões (`look: 'cavaleiro'`: armadura escura, elmo de balde com penacho caído, sem armas; tropeçam na armadura e caem sentados — "Clinc, clanc!"); nunca no castelo, na liça, no scriptorium nem na igreja redonda (`medievalBlocked`).
+- QA (`?debug`): `rainbow-level` 25, `rainbow-era` {arts|reset}; estado em `dino` no debug (joust {state, pass, gap, window, result}, letra, ponte, sacos). Scripts: `C:/tmp/medp/m1.mjs` … `m12.mjs` (jogo), `C:/tmp/med/g1.mjs` (mundo).
 
 ### 11 — Reino do Mali (África, séc. XIV)
 | | |
@@ -332,7 +344,10 @@ tempo dos Dinossauros (100 moedas + 3 tesouros → vórtice → Cavernas) ou pel
 | **Bichos maus** | **Hienas**. |
 | **Ganha** | Levar a caravana ao mercado (3) · ajudar nas bibliotecas (2). |
 | **Gasta** | Comida do mercado (1) · camelo (2) · pano colorido (3). |
-| **Moeda** | Pepitas de ouro. |
+| **Moeda** | Moedas normais (como em todas as épocas; ver memória da Season 2). |
+| **Tesouros** | Confirmados pelo Telmo (2026-12-15): **manuscrito de Tombuctu** (à vista, numa estante da biblioteca, ao lado de um sábio) · **placa de sal** (à vista, no mercado, ao pé do mercador de camelos — o sal valia tanto como o ouro) · **pepita de ouro** = tarefa difícil: **garimpar no rio Níger**. |
+| **Garimpo** | Uma mulher lava areia numa cabaça na margem e dá-lhe outra. A areia da margem tem pontinhos a brilhar — fracos longe, fortes mesmo em cima do ouro (quente/frio); o sítio certo muda a cada tentativa. Tocar/Enter na areia = enche a cabaça. Lavar = o gesto verdadeiro: **arrastar o dedo/rato às voltas** sobre a cabaça (ou ← → alternadas, ou manter Enter) = a cabaça roda, a areia sai pela borda aos poucos; ~4 s a abanar = a pepita aparece no fundo. Sem regra de tempo (parar = fica como está). A mulher mostra o gesto primeiro ("Assim, às voltas, devagarinho!"). Sítio errado = só pedrinhas, "Aqui não há ouro. Procura onde brilha mais!". As hienas andam perto do rio. (Telmo: "tocar 3 vezes não é senso comum" — por isso nada de toques ao ritmo.) |
+| **Caravana** | Atividade (não é tesouro): 5 camelos em fila presos por cordas seguem-na pelo caminho que ela fez (como a cobra: cada um anda sobre o rasto dela, nunca corta esquinas); perto de um tufo de erva um camelo pára a comer e ele e os de trás ficam (fila partida à vista) — ela volta e toca nele; uma hiena perto assusta o último, que foge uns metros. Levar o sal ao mercado de Tombuctu = 3 moedas. |
 
 ### 12 — Maias e Incas (Américas) — **dois lados separados**
 | | |

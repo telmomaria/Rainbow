@@ -17,7 +17,7 @@ import { SPAWN, type Interactable, type Obstacle } from './world';
  *  - No coins, no UI: the food in the world is the only sign.
  */
 
-export type SnackKind = 'fruit-tree' | 'spit' | 'dates' | 'fish-fire' | 'olives' | 'bread-grapes' | 'tea-buns' | 'mint-tea' | 'viking-fire';
+export type SnackKind = 'fruit-tree' | 'spit' | 'dates' | 'fish-fire' | 'olives' | 'bread-grapes' | 'tea-buns' | 'mint-tea' | 'viking-fire' | 'apple-tree';
 
 export interface EraSnackOpts {
   kind: SnackKind;
@@ -63,7 +63,7 @@ export class EraSnack {
     private readonly ctx: GameCtx,
     private readonly o: EraSnackOpts,
   ) {
-    const r = o.kind === 'fruit-tree' ? 1.0 : 0.9;
+    const r = o.kind === 'fruit-tree' || o.kind === 'apple-tree' ? 1.0 : 0.9;
     const p = pickSpot(o.toward, o.dist ?? 7.5, r + 0.9, obstacles, o.heightAt, o.avoid ?? []);
     const y = o.heightAt?.(p.x, p.z) ?? 0;
     this.at.set(p.x, y, p.z);
@@ -351,6 +351,40 @@ export class EraSnack {
         add(stone, 0.1, 0.12, 1.05);
         bread(0, 0.25, 1.0, 0x9c6b3c);
         bread(0.25, 0.25, 1.15, 0xa87642);
+        break;
+      }
+      case 'apple-tree': {
+        // an apple tree with red apples (Idade Média), and at its foot a basket of round loaves on a stool
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.9, 8), mat(0x6b4a2e, { roughness: 1 }));
+        trunk.castShadow = true;
+        add(trunk, 0, 0.95, 0);
+        const crown = new THREE.Group();
+        const leaves = mat(0x4c9a2a, { roughness: 0.85 });
+        for (const [x, y, z, sc] of [[0, 2.45, 0, 1.15], [0.65, 2.15, 0.25, 0.8], [-0.6, 2.2, -0.2, 0.85], [0.15, 2.1, -0.65, 0.75], [-0.25, 2.05, 0.6, 0.75]]) {
+          const l = new THREE.Mesh(new THREE.SphereGeometry(sc, 12, 9), leaves);
+          l.position.set(x, y, z);
+          l.castShadow = true;
+          crown.add(l);
+        }
+        g.add(crown);
+        this.swayer = crown;
+        const am = mat(0xd62f2f, { roughness: 0.4, emissive: 0x5a0000, emissiveIntensity: 0.12 });
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), am);
+          f.position.set(Math.cos(a) * 1.25, 1.6 + (i % 3) * 0.25, Math.sin(a) * 1.25);
+          crown.add(f);
+          this.bites.push(f);
+        }
+        for (const [x, z] of [[0.75, 0.5], [-0.55, 0.75]]) {
+          const f = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), am);
+          add(f, x, 0.12, z);
+        }
+        const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.4, 10), mat(0x8a5a2b, { roughness: 0.9 }));
+        add(stool, 0.2, 0.2, 1.15);
+        basket(0.2, 0.4, 1.15, 0.3);
+        bread(0.12, 0.5, 1.1, 0xb07a3c);
+        bread(0.3, 0.5, 1.22, 0xa06a30);
         break;
       }
     }

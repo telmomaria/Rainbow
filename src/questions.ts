@@ -398,6 +398,20 @@ export const QUESTIONS: Question[] = [
   { id: 'c-vik-11', city: 'Vikings', subject: 'matematica', text: 'A pescadora apanhou doze peixes e deu quatro. Com quantos ficou?', answers: ['8', '6', '16'] },
   { id: 'c-vik-12', city: 'Vikings', subject: 'matematica', text: 'Um escudo viking é redondo. Que forma tem?', answers: ['Um círculo', 'Um quadrado', 'Um triângulo'] },
   { id: 'c-vik-13', city: 'Vikings', subject: 'portugues', text: 'Qual é o contrário de frio?', answers: ['Quente', 'Gelado', 'Branco'] },
+  // Season 2, nível 10 — Idade Média (2026-12-15): só a Leonor, a menina da aldeia, as faz (src/medievalplay.ts LEONOR)
+  { id: 'c-med-1', city: 'Idade Média', subject: 'estudo-do-meio', text: 'O que havia à volta de um castelo, cheio de água?', answers: ['Um fosso', 'Uma piscina', 'Um lago de patos'] },
+  { id: 'c-med-2', city: 'Idade Média', subject: 'estudo-do-meio', text: 'Para que servia a ponte levadiça?', answers: ['Para fechar a entrada do castelo', 'Para pescar', 'Para secar a roupa'] },
+  { id: 'c-med-3', city: 'Idade Média', subject: 'estudo-do-meio', text: 'Quem copiava os livros à mão, letra a letra?', answers: ['Os monges', 'Os cavaleiros', 'Os padeiros'] },
+  { id: 'c-med-4', city: 'Idade Média', subject: 'estudo-do-meio', text: 'Como se chamava a luta a cavalo, com lanças, num torneio?', answers: ['A justa', 'A corrida de sacos', 'O jogo da macaca'] },
+  { id: 'c-med-5', city: 'Idade Média', subject: 'estudo-do-meio', text: 'Para que servia o brasão no escudo de um cavaleiro?', answers: ['Para se saber quem ele era', 'Para fazer sombra', 'Para guardar moedas'] },
+  { id: 'c-med-6', city: 'Idade Média', subject: 'estudo-do-meio', text: 'O que fazia o moinho de vento com o trigo?', answers: ['Farinha', 'Leite', 'Manteiga'] },
+  { id: 'c-med-7', city: 'Idade Média', subject: 'estudo-do-meio', text: 'Que cor tinha a cruz na capa branca dos Templários?', answers: ['Vermelha', 'Verde', 'Amarela'] },
+  { id: 'c-med-8', city: 'Idade Média', subject: 'estudo-do-meio', text: 'Em que cidade de Portugal fica o castelo dos Templários?', answers: ['Tomar', 'Faro', 'Braga'] },
+  { id: 'c-med-9', city: 'Idade Média', subject: 'estudo-do-meio', text: 'Quem fazia rir o rei, com malabarismos e piadas?', answers: ['O bobo da corte', 'O ferreiro', 'O monge'] },
+  { id: 'c-med-10', city: 'Idade Média', subject: 'estudo-do-meio', text: 'Que ave ajudava o falcoeiro a caçar?', answers: ['O falcão', 'A galinha', 'O pato'] },
+  { id: 'c-med-11', city: 'Idade Média', subject: 'matematica', text: 'Um castelo tem quatro torres. Dois castelos têm quantas torres?', answers: ['8', '6', '4'] },
+  { id: 'c-med-12', city: 'Idade Média', subject: 'matematica', text: 'O moleiro tinha nove sacos de trigo e moeu três. Quantos sacos faltam moer?', answers: ['6', '5', '12'] },
+  { id: 'c-med-13', city: 'Idade Média', subject: 'portugues', text: 'Que palavra rima com castelo?', answers: ['Martelo', 'Cavalo', 'Torre'] },
 ];
 
 /** Easy English questions (1.º ano) for the London police officer — spoken with the English voice. */

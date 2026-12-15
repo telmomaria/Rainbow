@@ -894,7 +894,9 @@ export type ShopOutfitId =
   /** Bagdade (Idade de Ouro árabe): a long turquoise tunic with a golden hem, a short plum waistcoat, an orange sash. */
   | 'era-arabe'
   /** Vikings: a long blue wool dress, a red apron dress held by two round golden brooches with beads between, a green cloak with a fur collar. */
-  | 'era-viking';
+  | 'era-viking'
+  /** Idade Média: a long sky-blue kirtle to the feet, a red sleeveless surcoat over it with a golden hem, a golden girdle worn low. */
+  | 'era-medieval';
 
 const SHOP_OUTFITS: Record<
   ShopOutfitId,
@@ -1151,6 +1153,25 @@ const SHOP_OUTFITS: Record<
       });
       b.kit.put(b.body, b.kit.box(0.5, 0.78, 0.04), 0x2f6b45, [0, 0.98, 0.27]);
       b.kit.put(b.body, b.kit.cyl(0.2, 0.24, 0.1, 14), 0xe9dcc0, [0, 1.38, 0.02]);
+    },
+  },
+  'era-medieval': {
+    top: 0x5b9bd5,
+    sleeve: 0x5b9bd5,
+    legs: 0x5b9bd5,
+    shoes: 0x5c3a1a,
+    hips: 0x5b9bd5,
+    decorate(b) {
+      // High-medieval dress (manuscript paintings of the 13th–14th c.): a long sky-blue kirtle with tight sleeves down to
+      // the feet; over it a red sideless surcoat from the shoulders to below the knee with a golden band at the hem and
+      // round the neck; a thin golden girdle worn low on the hips with its end hanging in front
+      b.kit.put(b.body, b.kit.cyl(0.26, 0.4, 0.92, 18), 0x5b9bd5, [0, 0.43, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.405, 0.41, 0.05, 18), 0x3f7fbf, [0, 0.02, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.225, 0.345, 0.86, 18), 0xb8322b, [0, 0.93, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.35, 0.352, 0.06, 18), 0xe0b13a, [0, 0.52, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.2, 0.22, 0.06, 14), 0xe0b13a, [0, 1.37, 0]);
+      b.kit.put(b.body, b.kit.cyl(0.285, 0.29, 0.04, 16), 0xf2c94c, [0, 0.82, 0]);
+      b.kit.put(b.body, b.kit.box(0.04, 0.32, 0.02), 0xf2c94c, [0.05, 0.64, -0.3], [0, 0, 0.05]);
     },
   },
   'srv-noite': {

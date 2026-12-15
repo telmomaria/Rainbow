@@ -28,6 +28,7 @@ vê e se ouve (ressonar / olhos abertos); o que é mau é ficar escondido.
 - Máquina do tempo (2026-12-13): enterrada e escondida longe da chegada, só a antena à vista; aparece com 3 tesouros E 100 moedas; vê-se a personagem a entrar. Não pôr nada "por cima" a tapar.
 - Guias: nunca fogem dela (ir ter com eles = pergunta), saem da frente depois, não entram em grutas/recintos onde ela tem de passar.
 - Tarefas de ritmo/tempo: janelas largas (≥0,7 s) e sinal visível/sonoro de "é agora" e de "começa aqui" (zona verde). Nada termina sozinho se ela tem de fazer (o barco não volta sozinho; tem de sair e ir a pé buscar a pedra).
+- Gestos com senso comum (Telmo 2026-12-15, garimpo do Mali): o controlo imita o gesto verdadeiro (abanar a cabaça = arrastar às voltas), nunca regras inventadas como "tocar 3 vezes no momento certo". A dificuldade vem de algo que se vê (ex.: o brilho quente/frio), não da sorte (escavar/levantar rochas ao acaso).
 - Visual "certo da época" mas sem fingir: a narradora não diz que a luta é a fingir (parece falso); gladiadores lutam com espada e escudo, sem sangue.
 
 Molde em [[project-rainbow-stack]]; ver também [[feedback-rainbow-workflow]].

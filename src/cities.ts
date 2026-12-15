@@ -23,8 +23,9 @@ export interface City {
    * 'china' = Season 2, level 7: China imperial (china.ts + chinaplay.ts).
    * 'baghdad' = Season 2, level 8: a Idade de Ouro árabe, Bagdade (baghdad.ts + baghdadplay.ts).
    * 'viking' = Season 2, level 9: os Vikings (vikings.ts + vikingplay.ts).
+   * 'medieval' = Season 2, level 10: a Idade Média, cavaleiros e castelos (medieval.ts + medievalplay.ts).
    */
-  kind?: 'usa' | 'moon' | 'dino' | 'caves' | 'meso' | 'egypt' | 'greece' | 'rome' | 'china' | 'baghdad' | 'viking';
+  kind?: 'usa' | 'moon' | 'dino' | 'caves' | 'meso' | 'egypt' | 'greece' | 'rome' | 'china' | 'baghdad' | 'viking' | 'medieval';
   /** How the narrator names it as a destination ("…para os Estados Unidos"). Default: the name. */
   dest?: string;
 }
@@ -64,10 +65,11 @@ export const CITIES: City[] = [
   { name: 'China Antiga', dest: 'a China imperial', kind: 'china', arrival: 'Estamos na China imperial!', seed: 101, sky: 0xbfdcf5, ground: 0x7ca85a, road: 0xc2a878, buildings: [0x9a9a94] },
   { name: 'Bagdade', dest: 'a Idade de Ouro árabe', kind: 'baghdad', arrival: 'Estamos em Bagdade!', seed: 103, sky: 0xf6dcae, ground: 0xdcb985, road: 0xcfa676, buildings: [0xe6cfa3] },
   { name: 'Vikings', dest: 'o tempo dos vikings', kind: 'viking', arrival: 'Estamos no tempo dos vikings!', seed: 107, sky: 0x16223d, ground: 0xdfe7f2, road: 0x8a6a4a, buildings: [0x7a5233] },
+  { name: 'Idade Média', dest: 'a Idade Média', kind: 'medieval', arrival: 'Estamos na Idade Média!', seed: 109, sky: 0x9fd0f5, ground: 0x7fae55, road: 0xb89a6e, buildings: [0xe9e0cc] },
 ];
 
 /** Season 2 ages (no city, no airport): each has its own world, time machine, guide and creatures. */
-export const isEraLevel = (c: City): boolean => c.kind === 'dino' || c.kind === 'caves' || c.kind === 'meso' || c.kind === 'egypt' || c.kind === 'greece' || c.kind === 'rome' || c.kind === 'china' || c.kind === 'baghdad' || c.kind === 'viking';
+export const isEraLevel = (c: City): boolean => c.kind === 'dino' || c.kind === 'caves' || c.kind === 'meso' || c.kind === 'egypt' || c.kind === 'greece' || c.kind === 'rome' || c.kind === 'china' || c.kind === 'baghdad' || c.kind === 'viking' || c.kind === 'medieval';
 
 /** Levels of the Season 1 (Porto … Lua); the Season 2 levels follow them in CITIES. */
 export const SEASON1_LEVELS = 16;
