@@ -56,7 +56,7 @@ Aplicar no Session End Protocol.
 - ⬜ Limites conhecidos, sem data: autocarro não usa as pontas das ruas; bilhete do concerto não fica preso à sessão; espectadores atravessam-se
 
 ### 🔮 Rainbow 2 e 3 — proposta (por decidir, 2026-12-08)
-- ✅ **Season 2 — revisão de consistência (#T, 2026-12-15):** tesouros com o mesmo id em duas épocas (`art-pedra`, `art-mascara`) mostravam o ícone/modelo errado → re-registo por época; objetos de tarefas deixados pela máquina do tempo (`ERA_TASK_ITEMS`). ⬜ Por decidir: acessórios de época gravados (coroa, louros, capacete, escudo) seguem para as épocas seguintes; Egito/Cavernas/Mesopotâmia/Dinossauros sem `avoid` para a guia nem `blocked` para os bichos maus.
+- ✅ **Season 2 — revisão de consistência (#T, 2026-12-15):** tesouros com o mesmo id em duas épocas (`art-pedra`, `art-mascara`) mostravam o ícone/modelo errado → re-registo por época; objetos de tarefas deixados pela máquina do tempo (`ERA_TASK_ITEMS`). ✅ Acessórios de época só na sua época (`be9359c`). ⬜ Por decidir: Egito/Cavernas/Mesopotâmia/Dinossauros sem `avoid` para a guia nem `blocked` para os bichos maus.
 
 > **Season 2 aprovada em linhas gerais (21 níveis, com a Idade Média e os Templários no nível 10): documento em [docs/season2.md](docs/season2.md).** A lista abaixo é a proposta anterior (15 níveis).
 Jogo para lançar **internacionalmente**: história do mundo, não só de Portugal (Telmo tirou "Nasce Portugal", "Primeiros voos", "25 de Abril").

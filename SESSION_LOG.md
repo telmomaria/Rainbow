@@ -315,3 +315,11 @@
 - **Por enviar:** revisão #T + piloto (sem commit — o Telmo ainda não pediu).
 - **Lição:** "tem-se que clicar 5 vezes" era um pedido, não uma queixa — confirmar no código o comportamento atual antes de decidir o sentido.
 - `.tmp/`: nada a promover. LINEAGE/bootstrap: N/A (uma janela).
+
+## 2026-12-15 (noite) — escudo nos Dinossauros, cascata, jogadores em paralelo (#SEP)
+
+- **Telmo a jogar o piloto:** o escudo da Idade Média aparecia nos Dinossauros e flutuava ao lado → acessórios de época só na sua época (`ERA_WEAR_HOME`/`shownWear`, gravados, voltam ao regressar) e slot `back` preso ao corpo (character.ts — também S1). "A cascata parece um edifício" → falésia com `rockFace` (rocha natural, cimo verde, pedregulhos, palmeiras). Testado no browser, 0 erros.
+- **Pergunta (#SUB, respondida sem subagente — um só facto):** vários jogadores na versão publicada não se afetam (progresso em `localStorage` por aparelho/browser); no mesmo browser partilham o jogo. Registado no CLAUDE.md.
+- **Commits:** `ce3bba3` (revisão #T + piloto + docs) · `be9359c` (acessórios, escudo, cascata). Push pedido pelo Telmo.
+- **Ainda por decidir:** alargar as outras 9 épocas (depois de o Telmo jogar os Dinossauros); sítios proibidos nas épocas 1–4.
+- `.tmp/`: nada a promover. LINEAGE/bootstrap: N/A (uma janela).
