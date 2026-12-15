@@ -705,7 +705,8 @@ export function saqueador(): { group: THREE.Group; body: THREE.Mesh; legs: THREE
 /**
  * A clumsy black knight (Season 2 level 10, Idade Média): dark steel armour too big for him, a black surcoat with a
  * little silver moon, a round "bucket" great helm with an eye slit and a droopy black plume, big gauntlets, iron boots
- * — no sword, no lance (tom infantil). Now and then he trips over his own armour and sits down with a clank.
+ * and a sword held up in his right hand (Telmo 2026-12-15: "os cavaleiros negros não têm espada!?" — he only waves it,
+ * the touch is the usual push). Now and then he trips over his own armour and sits down with a clank.
  * Same skeleton as saqueador() (body at y 1.0, hips at 0.66) so the trip animation fits. Faces −Z. `helm` = his head.
  */
 export function cavaleiroNegro(): { group: THREE.Group; body: THREE.Mesh; legs: THREE.Object3D[]; helm: THREE.Object3D } {
@@ -742,6 +743,24 @@ export function cavaleiroNegro(): { group: THREE.Group; body: THREE.Mesh; legs: 
     glove.position.set(sx * 0.48, -0.27, -0.05);
     body.add(glove);
   }
+  // his sword, in the right glove, blade up and a little forward
+  const sword = new THREE.Group();
+  sword.position.set(0.48, -0.27, -0.05);
+  sword.rotation.x = -0.45;
+  body.add(sword);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.8, 0.02), silver);
+  blade.position.y = 0.5;
+  sword.add(blade);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.043, 0.12, 4), silver);
+  tip.scale.z = 0.3;
+  tip.position.y = 0.96;
+  sword.add(tip);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.05), dark);
+  guard.position.y = 0.09;
+  sword.add(guard);
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), silver);
+  pommel.position.y = -0.1;
+  sword.add(pommel);
   // the great helm: a flat-topped steel bucket with an eye slit, breathing holes and a droopy plume
   const helm = new THREE.Group();
   helm.position.y = 0.5;

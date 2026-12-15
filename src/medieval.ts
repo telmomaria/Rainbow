@@ -47,8 +47,8 @@ export const CASTLE_WELL = { x: -11, z: -40 } as const;
 /** The field (fenced, opening at the west end, beside her start zone). The tilt barrier runs along X at z = LISTS.z. */
 export const LISTS = { x0: 22, x1: 62, z0: -9, z1: 7, z: -1, tilt0: 28, tilt1: 56 } as const;
 /** Her lane (south of the tilt, riding +X) and the opponent's (north of the tilt, riding −X). */
-export const HER_LANE = LISTS.z + 1.8;
-export const FOE_LANE = LISTS.z - 1.8;
+export const HER_LANE = LISTS.z + 1.15;
+export const FOE_LANE = LISTS.z - 1.15;
 /** The green start zone at the west end of her lane: walk in = she mounts her horse (white with a rainbow caparison). */
 export const START_ZONE = { x0: 23.5, x1: 27, z0: HER_LANE - 1.6, z1: HER_LANE + 1.6 } as const;
 /** Where her horse waits (facing +X) and where the opponent's waits at the far end (facing −X). */
@@ -67,6 +67,17 @@ export const TENTS: { x: number; z: number; c: number }[] = [
 // ---------------------------------------------------------------- the monastery (west)
 /** The monastery: church (east–west), cloister south of it. The scriptorium is an enclosed hall entered from the east. */
 export const CHURCH = { x0: -64, x1: -42, z0: -22, z1: -12, h: 8 } as const;
+/** The church is enterable (Telmo 2026-12-15: "pode-se entrar na igreja? eu quero"): walls of thickness CHURCH_T, the door
+ *  in the middle of the east front (z0..z1, 3 m high), the altar at the west end, the candle stand, the singing monks. */
+export const CHURCH_T = 0.5;
+export const CHURCH_DOOR = { z0: (CHURCH.z0 + CHURCH.z1) / 2 - 1.1, z1: (CHURCH.z0 + CHURCH.z1) / 2 + 1.1 } as const;
+export const ALTAR = { x: CHURCH.x0 + 2.2, z: (CHURCH.z0 + CHURCH.z1) / 2 } as const;
+export const CANDLES = { x: CHURCH.x1 - 2.4, z: CHURCH.z1 - 1.1 } as const; // (inside, by the door, north side)
+export const CHOIR: { x: number; z: number }[] = [
+  { x: CHURCH.x0 + 4.2, z: (CHURCH.z0 + CHURCH.z1) / 2 - 2.0 },
+  { x: CHURCH.x0 + 4.2, z: (CHURCH.z0 + CHURCH.z1) / 2 + 2.0 },
+  { x: CHURCH.x0 + 5.6, z: (CHURCH.z0 + CHURCH.z1) / 2 + 2.0 },
+];
 export const BELL_TOWER = { x: -39.5, z: -24.5, w: 4, h: 15 } as const;
 /** The scriptorium (walls x0..x1, z0..z1, wall thickness t, ceiling height h); its door in the middle of the east wall. */
 export const SCRIPTORIUM = { x0: -62, x1: -46, z0: -6, z1: 6, h: 4, t: 0.4 } as const;
@@ -129,6 +140,7 @@ export function medievalBlocked(x: number, z: number): boolean {
   if (x > MOAT_OUT.x0 - 1 && x < MOAT_OUT.x1 + 1 && z > MOAT_OUT.z0 - 1 && z < MOAT_OUT.z1 + 1.5) return true;
   if (x > LISTS.x0 - 1 && x < LISTS.x1 + 1 && z > LISTS.z0 - 1 && z < LISTS.z1 + 1) return true;
   if (x > SCRIPTORIUM.x0 - 1 && x < SCRIPTORIUM.x1 + 1.5 && z > SCRIPTORIUM.z0 - 1 && z < SCRIPTORIUM.z1 + 1) return true;
+  if (x > CHURCH.x0 - 1 && x < CHURCH.x1 + 1.5 && z > CHURCH.z0 - 1 && z < CHURCH.z1 + 1) return true;
   if (Math.hypot(x - ROUND_CHURCH.x, z - ROUND_CHURCH.z) < ROUND_CHURCH.r + 1.5) return true;
   return false;
 }
@@ -154,6 +166,10 @@ export interface MedievalWorld extends World {
   flags: THREE.Object3D[];
   /** The scriptorium's roof (hidden while she is inside, like the Vikings' longhouse). */
   scriptRoof: THREE.Object3D[];
+  /** The church's roof and ceiling (hidden while she is inside). */
+  churchRoof: THREE.Object3D[];
+  /** The candle stand's flames (hidden until she lights them, one per tap). */
+  candleFlames: THREE.Mesh[];
   /** Spectators in the stands (instanced or groups) — medievalplay makes them cheer (jump a little). */
   crowd: THREE.Object3D[];
   /** A soft glow sprite texture (treasures, the shield's centre). */
@@ -173,7 +189,9 @@ const TIMBER = 0x4a3220;
 const WOOD = 0x8a6038;
 const WOOD_D = 0x6b4a2e;
 const PLASTER = 0xf1ead8;
-const TILE = 0xb5532f;
+/** Roofs (Telmo 2026-12-15: nada de telhas cor de laranja): colmo nas casas, tabuinhas de madeira, lousa nos edifícios de pedra. */
+const SHINGLE = 0x6f5a46;
+const SLATE = 0x59626d;
 const THATCH = 0xc9a24f;
 const GOLD = 0xe0b13a;
 const IRON = 0x3a3d42;
@@ -509,10 +527,10 @@ function house(P: Painter, x: number, z: number, w: number, d: number, ry: numbe
   }
   for (const sx of [-1, 1]) put(sx * (w / 2 + 0.06), h * 0.62, 0, 0.06, 0.65, 0.6, 0x3a4a5a);
   // roof: gable, ridge along local X
-  const thatch = r() < 0.4;
+  const thatch = r() < 0.7;
   const rh = 1.9 + d * 0.15;
   const [rx, rz] = rot(x, z, 0, 0, ry);
-  P.gable(thatch ? THATCH : TILE, w + 0.7, d + 0.9, rh, rx, h, rz, ry);
+  P.gable(thatch ? THATCH : SHINGLE, w + 0.7, d + 0.9, rh, rx, h, rz, ry);
   // the gable ends (plaster triangles with a beam)
   for (const sx of [-1, 1]) {
     const [gx, gz] = rot(x, z, sx * (w / 2 - 0.01), 0, ry);
@@ -663,7 +681,7 @@ function buildCastle(scene: THREE.Scene, obstacles: Obstacle[], flags: THREE.Obj
   P.cyl(STONE_L, 0.95, 1.0, 0.85, w.x, 0.42, w.z, 14);
   P.cyl(0x24343a, 0.75, 0.75, 0.05, w.x, 0.8, w.z, 14);
   for (const s of [-1, 1]) P.box(WOOD_D, 0.15, 2.2, 0.15, w.x + s * 0.9, 1.1, w.z);
-  P.gable(TILE, 2.4, 1.6, 0.7, w.x, 2.2, w.z);
+  P.gable(SHINGLE, 2.4, 1.6, 0.7, w.x, 2.2, w.z);
   P.cyl(WOOD, 0.06, 0.06, 1.9, w.x, 1.8, w.z, 6, 0, 0, Math.PI / 2);
   P.cyl(WOOD, 0.2, 0.17, 0.3, w.x, 1.3, w.z, 8);
   obstacles.push({ minX: w.x - 1.1, maxX: w.x + 1.1, minZ: w.z - 1.1, maxZ: w.z + 1.1 });
@@ -1021,28 +1039,129 @@ function buildMonastery(scene: THREE.Scene, obstacles: Obstacle[]) {
   const C = CHURCH;
   const cz = (C.z0 + C.z1) / 2;
   const cd = C.z1 - C.z0;
-  P.box(STONE_L, C.x1 - C.x0, C.h, cd, (C.x0 + C.x1) / 2, C.h / 2, cz);
-  P.gable(TILE, C.x1 - C.x0 + 0.6, cd + 1.2, 3.6, (C.x0 + C.x1) / 2, C.h, cz);
+  const T = CHURCH_T;
+  const D = CHURCH_DOOR;
+  // the walls, with the door in the east front (the church is entered — Telmo 2026-12-15)
+  for (const [ax, bx, az, bz] of [
+    [C.x0, C.x1, C.z0, C.z0 + T],
+    [C.x0, C.x1, C.z1 - T, C.z1],
+    [C.x0, C.x0 + T, C.z0, C.z1],
+    [C.x1 - T, C.x1, C.z0, D.z0],
+    [C.x1 - T, C.x1, D.z1, C.z1],
+  ] as const) {
+    P.box(STONE_L, bx - ax, C.h, bz - az, (ax + bx) / 2, C.h / 2, (az + bz) / 2);
+    obstacles.push({ minX: ax, maxX: bx, minZ: az, maxZ: bz });
+  }
+  P.box(STONE_L, T, C.h - 3.2, D.z1 - D.z0, C.x1 - T / 2, 3.2 + (C.h - 3.2) / 2, cz);
   for (const s of [-1, 1]) P.add(profileGeo([[-cd / 2, 0], [cd / 2, 0], [0, 3.5]], 0.3), STONE_L, s < 0 ? C.x0 + 0.15 : C.x1 - 0.15, C.h, cz);
-  // buttresses and tall windows on the long sides
+  // the doorway: an arch, and the two wooden door leaves open against the front
+  P.add(new THREE.CylinderGeometry(1.1, 1.1, T + 0.1, 14, 1, false, 0, Math.PI), DARK, C.x1 - T / 2, 3.2, cz, 0, 0, Math.PI / 2);
+  for (const s of [-1, 1]) P.box(WOOD_D, 1.05, 3.1, 0.1, C.x1 + 0.55, 1.55, s < 0 ? D.z0 - 0.08 : D.z1 + 0.08);
+  // buttresses outside the long walls
   for (let x = C.x0 + 2.5; x < C.x1 - 1; x += 4) {
+    for (const s of [-1, 1]) P.box(STONE, 0.7, C.h * 0.8, 0.9, x, C.h * 0.4, s < 0 ? C.z0 - 0.4 : C.z1 + 0.4);
+  }
+  obstacles.push({ minX: C.x0, maxX: C.x1, minZ: C.z0 - 0.9, maxZ: C.z0 });
+  obstacles.push({ minX: C.x0, maxX: C.x1, minZ: C.z1, maxZ: C.z1 + 0.9 });
+  // stained-glass windows in the long walls (seen inside and out, glowing a little)
+  const vit = new THREE.MeshStandardMaterial({ map: stainedTex(), emissive: 0xffffff, emissiveMap: stainedTex(), emissiveIntensity: 0.55, roughness: 0.6 });
+  const vitGeo = new THREE.BoxGeometry(1.0, 3.0, T + 0.1);
+  for (let x = C.x0 + 4.5; x < C.x1 - 1.5; x += 4) {
     for (const s of [-1, 1]) {
-      P.box(STONE, 0.7, C.h * 0.8, 0.9, x, C.h * 0.4, s < 0 ? C.z0 - 0.4 : C.z1 + 0.4);
-      P.box(0x6a8fb8, 0.9, 2.8, 0.06, x + 2, 4.4, s < 0 ? C.z0 - 0.02 : C.z1 + 0.02);
+      const w = new THREE.Mesh(vitGeo, vit);
+      w.position.set(x, 4.4, s < 0 ? C.z0 + T / 2 : C.z1 - T / 2);
+      scene.add(w);
     }
   }
-  // the east front: the door (arched) and the rose window
-  P.box(WOOD_D, 0.08, 3.0, 2.0, C.x1 + 0.04, 1.5, cz);
-  P.add(new THREE.CylinderGeometry(1, 1, 0.08, 14, 1, false, 0, Math.PI), WOOD_D, C.x1 + 0.04, 3.0, cz, 0, 0, Math.PI / 2);
-  P.add(new THREE.CylinderGeometry(1.7, 1.7, 0.1, 20), STONE, C.x1 + 0.06, 6.0, cz, 0, 0, Math.PI / 2);
-  const rose = [0xb8372b, 0x2f5fb3, 0xe0b13a, 0x2b8a3e];
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    P.add(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 10), rose[i % 4], C.x1 + 0.12, 6.0 + Math.sin(a) * 1.05, cz + Math.cos(a) * 1.05, 0, 0, Math.PI / 2);
+  // the rose window over the door, outside and inside
+  for (const rx of [C.x1 + 0.06, C.x1 - T - 0.06]) {
+    const k = rx > C.x1 ? 1 : -1;
+    P.add(new THREE.CylinderGeometry(1.7, 1.7, 0.1, 20), STONE, rx, 6.0, cz, 0, 0, Math.PI / 2);
+    const rose = [0xb8372b, 0x2f5fb3, 0xe0b13a, 0x2b8a3e];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      P.add(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 10), rose[i % 4], rx + k * 0.06, 6.0 + Math.sin(a) * 1.05, cz + Math.cos(a) * 1.05, 0, 0, Math.PI / 2);
+    }
+    P.add(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 12), GOLD, rx + k * 0.07, 6.0, cz, 0, 0, Math.PI / 2);
   }
-  P.add(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 12), GOLD, C.x1 + 0.13, 6.0, cz, 0, 0, Math.PI / 2);
-  obstacles.push({ minX: C.x0, maxX: C.x1, minZ: C.z0 - 0.9, maxZ: C.z1 + 0.9 });
+  // a big stone cross on the top of each gable, so it reads as a church from afar (Telmo 2026-12-15: "não há uma igreja?")
+  for (const gx of [C.x0 + 0.15, C.x1 - 0.15]) {
+    P.box(STONE_L, 0.3, 2.0, 0.3, gx, C.h + 3.5 + 1.0, cz);
+    P.box(STONE_L, 0.3, 0.3, 1.3, gx, C.h + 3.5 + 1.45, cz);
+  }
+  // --- inside: a floor of stone tiles, two rows of columns, benches, the altar, the candle stand
+  const churchFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(C.x1 - C.x0 - 2 * T, cd - 2 * T),
+    new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g) => {
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        g.fillStyle = (i + j) % 2 ? '#d8d0bf' : '#a9a08f';
+        g.fillRect(i * 32, j * 32, 32, 32);
+      }
+    }, [(C.x1 - C.x0) / 2, cd / 2]), roughness: 0.85 }),
+  );
+  churchFloor.rotation.x = -Math.PI / 2;
+  churchFloor.position.set((C.x0 + C.x1) / 2, 0.02, cz);
+  churchFloor.receiveShadow = true;
+  scene.add(churchFloor);
+  for (let x = C.x0 + 6.5; x < C.x1 - 2; x += 4) {
+    for (const s of [-1, 1]) {
+      const z = cz + s * 2.6;
+      P.cyl(STONE_L, 0.3, 0.34, C.h - 0.6, x, (C.h - 0.6) / 2, z, 10);
+      P.box(STONE, 0.8, 0.3, 0.8, x, C.h - 0.45, z);
+      P.box(STONE, 0.8, 0.2, 0.8, x, 0.1, z);
+      obstacles.push({ minX: x - 0.4, maxX: x + 0.4, minZ: z - 0.4, maxZ: z + 0.4 });
+    }
+  }
+  // benches in the nave, a middle aisle between them
+  for (let x = C.x0 + 8; x < C.x1 - 3; x += 2.2) {
+    for (const s of [-1, 1]) {
+      const z = cz + s * 1.35;
+      P.box(WOOD, 0.45, 0.08, 1.5, x, 0.48, z);
+      P.box(WOOD, 0.08, 0.5, 1.5, x + 0.2, 0.75, z);
+      for (const e of [-1, 1]) P.box(WOOD_D, 0.4, 0.45, 0.08, x, 0.22, z + e * 0.68);
+      obstacles.push({ minX: x - 0.25, maxX: x + 0.25, minZ: z - 0.75, maxZ: z + 0.75, height: 1.0 });
+    }
+  }
+  // the altar at the west end: a stone table with a white cloth, two candlesticks, a big golden cross on the wall
+  const A = ALTAR;
+  P.box(STONE_L, 3.6, 0.15, 3.0, A.x + 0.2, 0.08, A.z);
+  P.box(STONE_L, 1.0, 1.0, 2.4, A.x, 0.58, A.z);
+  P.box(0xfbfbf7, 1.1, 0.04, 2.5, A.x, 1.1, A.z);
+  P.box(0xb8372b, 0.02, 0.35, 2.5, A.x + 0.56, 0.93, A.z);
+  for (const s of [-1, 1]) {
+    P.cyl(GOLD, 0.05, 0.1, 0.5, A.x, 1.37, A.z + s * 0.9, 8);
+    P.cyl(0xfbf6e4, 0.035, 0.035, 0.28, A.x, 1.76, A.z + s * 0.9, 8);
+    P.ball(0xffc94d, 0.05, A.x, 1.95, A.z + s * 0.9, 1.6);
+  }
+  P.box(GOLD, 0.12, 2.6, 0.3, C.x0 + T + 0.08, 4.0, A.z);
+  P.box(GOLD, 0.12, 0.3, 1.6, C.x0 + T + 0.08, 4.6, A.z);
+  obstacles.push({ minX: A.x - 0.55, maxX: A.x + 0.55, minZ: A.z - 1.25, maxZ: A.z + 1.25, height: 1.2 });
+  // the candle stand (iron rack with seven candles; she lights them)
+  const K0 = CANDLES;
+  P.box(IRON, 1.6, 0.06, 0.45, K0.x, 1.0, K0.z);
+  P.box(IRON, 0.08, 1.0, 0.08, K0.x - 0.7, 0.5, K0.z);
+  P.box(IRON, 0.08, 1.0, 0.08, K0.x + 0.7, 0.5, K0.z);
+  const flameM = new THREE.MeshStandardMaterial({ color: 0xffc94d, emissive: 0xffa31a, emissiveIntensity: 1.6 });
+  const flameGeo = new THREE.ConeGeometry(0.045, 0.14, 8);
+  const candleFlames: THREE.Mesh[] = [];
+  for (let i = 0; i < 7; i++) {
+    const x = K0.x - 0.66 + i * 0.22;
+    const h = 0.16 + (i % 3) * 0.05;
+    P.cyl(0xfbf6e4, 0.035, 0.035, h, x, 1.03 + h / 2, K0.z, 8);
+    const f = new THREE.Mesh(flameGeo, flameM);
+    f.position.set(x, 1.03 + h + 0.08, K0.z);
+    f.visible = false;
+    scene.add(f);
+    candleFlames.push(f);
+  }
+  obstacles.push({ minX: K0.x - 0.85, maxX: K0.x + 0.85, minZ: K0.z - 0.3, maxZ: K0.z + 0.3, height: 1.1 });
   addNoSpawnZone({ minX: C.x0 - 1, maxX: C.x1 + 1, minZ: C.z0 - 2, maxZ: C.z1 + 2 });
+  // the roof: a wooden ceiling + the slate gable roof (hidden together while she's inside)
+  const churchRoofP = new Painter();
+  churchRoofP.box(WOOD_D, C.x1 - C.x0, 0.15, cd, (C.x0 + C.x1) / 2, C.h + 0.07, cz);
+  churchRoofP.gable(SLATE, C.x1 - C.x0 + 0.6, cd + 1.2, 3.6, (C.x0 + C.x1) / 2, C.h, cz);
+  const churchRoof = churchRoofP.mesh();
+  scene.add(churchRoof);
   // the bell tower
   const B = BELL_TOWER;
   P.box(STONE, B.w, B.h, B.w, B.x, B.h / 2, B.z);
@@ -1050,9 +1169,10 @@ function buildMonastery(scene: THREE.Scene, obstacles: Obstacle[]) {
     P.box(DARK, dz ? 1.4 : 0.06, 2.0, dz ? 0.06 : 1.4, B.x + dx * (B.w / 2 + 0.02), B.h - 2, B.z + dz * (B.w / 2 + 0.02));
   }
   P.cone(GOLD, 0.6, 0.9, B.x, B.h - 2.2, B.z, 10);
-  P.frustum(TILE, B.w / 2 + 0.3, 0.05, B.h, B.h + 4, B.x, B.z);
-  P.add(new THREE.BoxGeometry(0.12, 1.2, 0.12), IRON, B.x, B.h + 4.4, B.z);
-  P.add(new THREE.BoxGeometry(0.7, 0.12, 0.12), IRON, B.x, B.h + 4.6, B.z);
+  P.frustum(SLATE, B.w / 2 + 0.3, 0.05, B.h, B.h + 4, B.x, B.z);
+  P.add(new THREE.BoxGeometry(0.22, 2.2, 0.22), GOLD, B.x, B.h + 5.0, B.z);
+  P.add(new THREE.BoxGeometry(1.3, 0.22, 0.22), GOLD, B.x, B.h + 5.45, B.z);
+  P.add(new THREE.BoxGeometry(0.22, 0.22, 1.3), GOLD, B.x, B.h + 5.45, B.z);
   obstacles.push({ minX: B.x - B.w / 2, maxX: B.x + B.w / 2, minZ: B.z - B.w / 2, maxZ: B.z + B.w / 2 });
   addNoSpawnZone({ minX: B.x - B.w / 2 - 1, maxX: B.x + B.w / 2 + 1, minZ: B.z - B.w / 2 - 1, maxZ: B.z + B.w / 2 + 1 });
 
@@ -1076,10 +1196,10 @@ function buildMonastery(scene: THREE.Scene, obstacles: Obstacle[]) {
   P.box(STONE_L, kw, 0.8, openZ1 - openZ0, K.x1 - kw / 2, 2.8, kz);
   const g = 3; // gallery depth
   // lean-to roofs (inner ring)
-  P.box(TILE, K.x1 - K.x0, 0.15, g + 0.4, kx, 3.4, K.z0 + g / 2, 0, -0.18);
-  P.box(TILE, K.x1 - K.x0, 0.15, g + 0.4, kx, 3.4, K.z1 - g / 2, 0, 0.18);
-  P.box(TILE, g + 0.4, 0.15, K.z1 - K.z0 - 2 * g, K.x0 + g / 2, 3.4, kz, 0, 0, 0.18);
-  P.box(TILE, g + 0.4, 0.15, K.z1 - K.z0 - 2 * g, K.x1 - g / 2, 3.4, kz, 0, 0, -0.18);
+  P.box(SLATE, K.x1 - K.x0, 0.15, g + 0.4, kx, 3.4, K.z0 + g / 2, 0, -0.18);
+  P.box(SLATE, K.x1 - K.x0, 0.15, g + 0.4, kx, 3.4, K.z1 - g / 2, 0, 0.18);
+  P.box(SLATE, g + 0.4, 0.15, K.z1 - K.z0 - 2 * g, K.x0 + g / 2, 3.4, kz, 0, 0, 0.18);
+  P.box(SLATE, g + 0.4, 0.15, K.z1 - K.z0 - 2 * g, K.x1 - g / 2, 3.4, kz, 0, 0, -0.18);
   // columns round the lawn
   const ix0 = K.x0 + g;
   const ix1 = K.x1 - g;
@@ -1223,13 +1343,30 @@ function buildMonastery(scene: THREE.Scene, obstacles: Obstacle[]) {
   // the roof: a ceiling slab + a gable roof (hidden together while she's inside)
   const roofP = new Painter();
   roofP.box(WOOD_D, S.x1 - S.x0, 0.15, S.z1 - S.z0, sx, wallH + 0.07, szc);
-  roofP.gable(TILE, S.x1 - S.x0 + 0.6, S.z1 - S.z0 + 0.9, 2.6, sx, wallH + 0.1, szc);
+  roofP.gable(SLATE, S.x1 - S.x0 + 0.6, S.z1 - S.z0 + 0.9, 2.6, sx, wallH + 0.1, szc);
   for (const s of [-1, 1]) roofP.add(profileGeo([[-(S.z1 - S.z0) / 2, 0], [(S.z1 - S.z0) / 2, 0], [0, 2.5]], 0.3), STONE_L, s < 0 ? S.x0 + 0.15 : S.x1 - 0.15, wallH + 0.1, szc);
   const roof = roofP.mesh();
   scene.add(roof);
-  return { scriptRoof: [roof], parchment, letterCanvas, letterTex };
+  return { scriptRoof: [roof], parchment, letterCanvas, letterTex, churchRoof: [churchRoof], candleFlames };
 }
 
+/** A stained-glass window: a lead grid of coloured pieces with a round top (Idade Média church). */
+function stainedTex(): THREE.CanvasTexture {
+  return canvasTex(64, 192, (g) => {
+    const cols = ['#c0392b', '#2f5fb3', '#e0b13a', '#2b8a3e', '#7b3fa0', '#d9822b'];
+    g.fillStyle = '#2a2420';
+    g.fillRect(0, 0, 64, 192);
+    let k = 0;
+    for (let y = 4; y < 188; y += 23) for (let x = 4; x < 60; x += 19) {
+      g.fillStyle = cols[(k++ * 7 + Math.floor(y / 23)) % cols.length];
+      g.fillRect(x, y, 16, 20);
+    }
+    g.fillStyle = '#f2c94c';
+    g.beginPath();
+    g.arc(32, 40, 12, 0, Math.PI * 2);
+    g.fill();
+  });
+}
 function planksTex(): THREE.CanvasTexture {
   return canvasTex(
     128,
@@ -1265,8 +1402,8 @@ function buildRoundChurch(scene: THREE.Scene, obstacles: Obstacle[]): void {
   P.cyl(0xd8c8a8, R.r + 0.5, R.r + 0.5, 0.4, R.x, R.h + 0.2, R.z, 16);
   // the upper drum and the roof
   P.cyl(WALL, R.r * 0.62, R.r * 0.62, 3, R.x, R.h + 1.9, R.z, 16);
-  P.cone(TILE, R.r + 0.6, 2.2, R.x, R.h + 1.4, R.z, 16);
-  P.cone(TILE, R.r * 0.62 + 0.4, 3.2, R.x, R.h + 5.0, R.z, 16);
+  P.cone(SLATE, R.r + 0.6, 2.2, R.x, R.h + 1.4, R.z, 16);
+  P.cone(SLATE, R.r * 0.62 + 0.4, 3.2, R.x, R.h + 5.0, R.z, 16);
   P.ball(GOLD, 0.3, R.x, R.h + 6.8, R.z);
   // the door (east) with its arch
   const dx = R.x + R.r + 0.05;
@@ -1603,6 +1740,8 @@ export function createMedievalWorld(scene: THREE.Scene, city: City): MedievalWor
     letterTex: mon.letterTex,
     flags,
     scriptRoof: mon.scriptRoof,
+    churchRoof: mon.churchRoof,
+    candleFlames: mon.candleFlames,
     crowd,
     glow,
     bridgeBlock,

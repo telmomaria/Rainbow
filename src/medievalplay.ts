@@ -25,6 +25,11 @@ import {
   PATHS,
   ROYAL_BOX,
   SCRIPTORIUM,
+  CHURCH,
+  CHURCH_T,
+  CANDLES,
+  CHOIR,
+  ALTAR,
   START_ZONE,
   STALL,
   SWORD_STONE,
@@ -103,6 +108,8 @@ const SACKS_PAID = 3;
 const LETTER_REWARD = 3;
 const BRIDGE_REWARD = 2;
 const JOUST_REWARD = 3;
+/** Pulls to get the sword out of the stone (Telmo 2026-12-15). */
+const SWORD_PULLS = 5;
 
 // the joust
 /** Horses: top speed, start acceleration, braking at the ends (m/s, m/s²). */
@@ -110,10 +117,12 @@ const GALLOP = 6;
 const ACC = 4;
 const DEC = 5;
 /** The glowing window (gap between the horses along X): her tap here = the middle of his shield. */
-const WIN_FAR = 11;
+const WIN_FAR = 12;
 const WIN_NEAR = 1;
+/** How far the lowered lance reaches from her hand (grip → round tip): the hit happens when his shield is this close. */
+const REACH = 2.95;
 /** A bit early: the edge of his shield. */
-const EDGE_FAR = 16;
+const EDGE_FAR = 17;
 const SEAT_Y = 1.62;
 /** The two ends of the run. */
 const RUN_X0 = HER_HORSE.x;
@@ -445,10 +454,15 @@ registerItem('art-escudo', { name: 'escudo com brasão', icon: SHIELD_ICON, buil
 }, edible: false });
 registerItem('art-pergaminho', { name: 'pergaminho iluminado', icon: PARCH_ICON, build: parchmentModel, edible: false });
 registerItem('art-espada', { name: 'espada', icon: SWORD_ICON, build: () => {
+  // main.ts puts the held item at her right hand (and overwrites its position): a wrapper, so the GRIP sits in her hand
+  // and the blade points forward and up — it looked as if it floated beside her head (Telmo 2026-12-15)
+  const g = new THREE.Group();
   const s = swordModel();
-  s.rotation.x = Math.PI;
-  s.position.y = 0.1;
-  return s;
+  s.rotation.x = 2.21; // blade (−Y in the model) → forward (−Z) and up
+  s.position.set(-0.08, -0.16, 0.06);
+  s.scale.setScalar(0.85);
+  g.add(s);
+  return g;
 }, edible: false });
 
 /** A medieval person (faces −Z): tunic or long dress, a belt, optional hood/coif/hat. */
@@ -470,9 +484,15 @@ function medFolk(o: { skin: number; hair: number; tunic: number; dress?: boolean
   belt.position.y = 1.12;
   f.body.add(belt);
   if (o.coif !== undefined) {
-    const c = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), mat(o.coif));
+    // a white coif: a cap on the crown, and down the sides and the back of the head — open in front, so the face shows
+    // (it was a whole sphere and covered her face — Telmo 2026-12-15)
+    const cm = mat(o.coif, { side: THREE.DoubleSide });
+    const c = new THREE.Group();
+    c.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.3), cm));
+    const open = Math.PI * 0.85; // the opening round the face (−Z)
+    c.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 8, Math.PI * 1.5 + open / 2, Math.PI * 2 - open, Math.PI * 0.3, Math.PI * 0.35), cm));
     c.position.y = 0.02;
-    c.rotation.x = 0.25;
+    c.rotation.x = 0.15;
     f.head.add(c);
   }
   if (o.hat !== undefined) {
@@ -675,6 +695,12 @@ export class MedievalPlay {
   private missToldAt = -99;
   private hoofT = 0;
   private herLower = 0;
+  /** Her hand on the lance and the middle of his shield / of hers (world), updated every frame: the lances aim at them. */
+  private readonly lanceHand = new THREE.Vector3();
+  private readonly foeShieldAt = new THREE.Vector3();
+  private readonly herShieldAt = new THREE.Vector3();
+  /** QA: distance from her lance's tip to the middle of his shield at the hit (m). */
+  private tipGap = -1;
   private readonly herHorse: Horse;
   private readonly foeHorse: Horse;
   private readonly foe: Folk;
@@ -699,7 +725,10 @@ export class MedievalPlay {
   private letterP = -1;
   private parchGlint: THREE.Group | null = null;
   // the sword
+  /** The sword in the stone comes out with 5 pulls (Telmo 2026-12-15): pulls done, and the current heave (s, −1 = none). */
+  private swordPulls = 0;
   private swordPull = -1;
+  private swordPullAt = -99;
   private swordY0 = 0;
   private swordGlint: THREE.Group | null = null;
   // the drawbridge
@@ -774,6 +803,7 @@ export class MedievalPlay {
     // --- the scriptorium
     this.master = medFolk({ skin: 0xe8c2a4, hair: 0xdee2e6, tunic: 0x4a3626, dress: true, belt: 0xe9dcc0 });
     this.buildScriptorium();
+    this.buildChurch();
     // --- the castle: the sword in the stone, the drawbridge, the guard, the cook
     this.buildCastle(obstacles);
     // --- the windmill
@@ -1163,6 +1193,7 @@ export class MedievalPlay {
     this.pass++;
     this.lanced = 'none';
     this.met = false;
+    this.tipGap = -1;
     this.winOpen = false;
     this.herLower = 0;
     fanfare(true);
@@ -1219,7 +1250,8 @@ export class MedievalPlay {
           const open = !this.met && g <= WIN_FAR && g >= WIN_NEAR && this.lanced !== 'edge';
           if (open && !this.winOpen) tlim();
           this.winOpen = open;
-          if (!this.met && g <= 0.4) this.meet();
+          const reached = this.lanced !== 'none' && g >= -0.5 && this.lanceHand.distanceTo(this.foeShieldAt) <= REACH;
+          if (!this.met && (reached || g <= 0.4)) this.meet();
           if (a.left < 0.05 && b.left < 0.05) {
             this.joust = 'turn';
             this.jT = 0;
@@ -1318,7 +1350,7 @@ export class MedievalPlay {
     // her lance: up while riding, down (couched, across towards him) when she taps
     this.rock = Math.max(0, this.rock - dt * 2.2);
     if (seated) {
-      const down = this.lanced !== 'none' && !this.met ? 1 : this.met && this.t - this.lanceAt < 0.6 ? 1 : this.herLower;
+      const down = this.lanced !== 'none' && !this.met ? 1 : this.met && this.result !== 'pass' && this.t - this.lanceAt < 1.2 ? 1 : this.herLower;
       this.herLower = Math.max(0, this.herLower - dt * 1.6);
       const p = this.joustPose();
       const h = p.heading;
@@ -1330,11 +1362,23 @@ export class MedievalPlay {
       const pitch = lerp(0.75, 0.02, down);
       const aim = lerp(0.05, 0.13, down);
       const hand = new THREE.Vector3(this.hx + rx * 0.3 + fx * 0.1, p.pos.y + 0.12, HER_LANE + rz * 0.3 + fz * 0.1);
-      // forward, a little across to her left (where he comes), and up by `pitch`
+      this.lanceHand.copy(hand);
+      this.foeShield.getWorldPosition(this.foeShieldAt);
+      // up: forward, a little across to her left (where he comes), raised by `pitch`
       const d = new THREE.Vector3(fx - rx * Math.tan(aim), 0, fz - rz * Math.tan(aim)).normalize();
       d.multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
+      // down: across the tilt, straight at the middle of his shield (the edge: a bit above it), never backwards
+      if (down > 0 && this.foeFall < 0.8) { // (also the first moments of his fall: the lance stays on his shield)
+        const aimAt = this.foeShieldAt.clone();
+        if (this.lanced === 'edge') aimAt.y += 0.3;
+        const at = aimAt.sub(hand);
+        const ahead = at.x * fx + at.z * fz;
+        if (ahead < 0.6) at.addScaledVector(new THREE.Vector3(fx, 0, fz), 0.6 - ahead);
+        d.lerp(at.normalize(), down);
+      }
       this.herLance.position.copy(hand);
       this.herLance.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize());
+      if (this.met && this.tipGap < 0 && down >= 1) this.tipGap = hand.clone().addScaledVector(d, 3.0).distanceTo(this.foeShieldAt);
       this.poseArms(0.6, lerp(0.9, 1.45, down));
     }
     // his lance (in his horse's frame: he faces −Z; right hand = +X, across to his left = −X)
@@ -1346,6 +1390,12 @@ export class MedievalPlay {
       this.foeLance.position.set(0.3, 1.92 + this.foeHorse.body.position.y, -0.1);
       const d = new THREE.Vector3(-Math.tan(aim), 0, -1).normalize();
       d.multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
+      if (down > 0 && this.herShield) {
+        this.herShield.getWorldPosition(this.herShieldAt);
+        const at = this.foeHorse.group.worldToLocal(this.herShieldAt.clone()).sub(this.foeLance.position);
+        if (at.z > -0.6) at.z = -0.6; // (never backwards: he faces −Z in his horse's frame)
+        d.lerp(at.normalize(), down);
+      }
       this.foeLance.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize());
       this.foe.body.rotation.z = Math.sin(Math.min(1, this.foeWobble) * Math.PI * 3) * 0.25 * this.foeWobble;
       this.foeWobble = Math.max(0, this.foeWobble - dt * 0.9);
@@ -1473,6 +1523,88 @@ export class MedievalPlay {
     this.award('escudo', s, ['Derrubaste o Cavaleiro Azul!', 'A rainha dá-te um escudo com o teu brasão: um arco-íris!'], () => this.ctx.wear('back', 'era-escudo'));
   }
 
+  // ------------------------------------------------------------------ the church (Telmo 2026-12-15: "eu quero" entrar)
+  private readonly choir: Folk[] = [];
+  private candlesLit = 0;
+  private candleAt = -99;
+  private chantAt = -99;
+  private inChurch(): boolean {
+    const p = this.ctx.player;
+    return p.x > CHURCH.x0 && p.x < CHURCH.x1 && p.z > CHURCH.z0 && p.z < CHURCH.z1;
+  }
+  private buildChurch(): void {
+    // three monks singing in the choir, in front of the altar, facing each other across the nave
+    const cz = (CHURCH.z0 + CHURCH.z1) / 2;
+    for (const [i, c] of CHOIR.entries()) {
+      const m = medFolk({ skin: [0xf0c8a8, 0xe0b08a, 0xf2d3b8][i], hair: [0x8a6a4a, 0x5c3a1a, 0xdee2e6][i], tunic: 0x2a2420, dress: true, belt: 0xe9dcc0 });
+      monkHood(m);
+      this.place(m, c.x, c.z, MedievalPlay.face(c.x, c.z, c.x, cz), this.world.obstacles, 0.4);
+      // a little open book of chant in their hands
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.24), mat(0xf3e6c4));
+      book.position.set(0, 1.2, -0.32);
+      book.rotation.x = -0.6;
+      m.group.add(book);
+      m.armL.rotation.x = m.armR.rotation.x = 1.0;
+      this.choir.push(m);
+      this.things.push(this.personTap(m, () => (i === 2 ? ['Cantamos todos os dias, de manhã à noite!'] : ['Isto é canto gregoriano.', 'Cantamos todos juntos, a mesma melodia, devagarinho.']), 1.8));
+    }
+    // the candle stand: tap / Enter beside it = she lights one more candle
+    this.things.push(
+      this.tapAt(CANDLES.x, CANDLES.z, 1.1, [1.8, 0.8, 0.6], [CANDLES.x, CANDLES.z - 1.1], 1.4, () => {
+        if (this.t - this.candleAt < 0.4) return;
+        this.candleAt = this.t;
+        const fl = this.world.candleFlames;
+        if (this.candlesLit >= fl.length) {
+          this.onceNow('med:candles-all', ['As velas já estão todas acesas!']);
+          return;
+        }
+        fl[this.candlesLit++].visible = true;
+        tone(880 + this.candlesLit * 40, 0, 0.3, 'sine', 0.04);
+        if (this.candlesLit === 1) this.tell(['Acendeste uma vela!']);
+        if (this.candlesLit === fl.length) this.tell(['Acendeste as sete velas! Que bonito!']);
+      }),
+    );
+    // the altar: a word about it
+    this.things.push(this.tapAt(ALTAR.x, ALTAR.z, 0.8, [1.2, 1.6, 2.6], [ALTAR.x + 1.6, ALTAR.z], 1.6, () => {
+      this.tell(['Este é o altar da igreja.', 'Nas igrejas da Idade Média, as janelas coloridas contavam histórias com luz.']);
+    }));
+  }
+  /** Gregorian chant: one slow line, all together (unison), low voices — a short phrase in the D mode. */
+  private chant(): void {
+    const ac = audioContext();
+    if (!ac) return;
+    const D = 146.83;
+    const steps = [0, 2, 3, 5, 3, 2, 3, 2, 0, -2, 0, 0];
+    const lens = [0.9, 0.6, 0.6, 1.2, 0.6, 0.6, 0.9, 0.6, 1.2, 0.6, 0.9, 1.8];
+    const ratio = (n: number) => Math.pow(2, n / 12);
+    const scale = [0, 2, 3, 5, 7, 9, 10]; // dorian
+    let t = 0;
+    steps.forEach((st, i) => {
+      const deg = ((st % 7) + 7) % 7;
+      const oct = Math.floor(st / 7);
+      const f = D * ratio(scale[deg] + oct * 12);
+      tone(f, t, lens[i] * 1.05, 'triangle', 0.035);
+      tone(f / 2, t, lens[i] * 1.05, 'sine', 0.03);
+      t += lens[i];
+    });
+  }
+  private updateChurch(_dt: number, paused: boolean): void {
+    const inside = this.inChurch();
+    for (const r of this.world.churchRoof) r.visible = !inside;
+    // the monks sway a little as they sing; the chant only inside (and loud enough just by the door)
+    const near = this.near((CHURCH.x0 + CHURCH.x1) / 2, (CHURCH.z0 + CHURCH.z1) / 2, 14);
+    this.choir.forEach((m, i) => {
+      m.group.rotation.z = near ? Math.sin(this.t * 1.1 + i) * 0.03 : 0;
+      m.head.rotation.x = near ? -0.12 + Math.sin(this.t * 0.9 + i * 2) * 0.05 : 0;
+    });
+    if (!paused && inside && this.t - this.chantAt > 13) {
+      this.chantAt = this.t;
+      this.chant();
+    }
+    for (const [i, f] of this.world.candleFlames.entries()) if (f.visible) f.scale.set(1, 0.85 + Math.sin(this.t * 13 + i * 2.1) * 0.15, 1);
+    if (inside) this.once('med:church', ['Que igreja tão bonita!', 'As janelas coloridas chamam-se vitrais.', 'Os monges estão a cantar. Chama-se canto gregoriano.']);
+  }
+
   // ------------------------------------------------------------------ the scriptorium
   private inScriptorium(): boolean {
     const p = this.ctx.player;
@@ -1588,13 +1720,15 @@ export class MedievalPlay {
       object: sword,
       position: new THREE.Vector3(SWORD_STONE.x, 0, SWORD_STONE.z + 1.7),
       radius: 1.5,
-      interact: () => {
-        if (this.hasArt('espada') || this.swordPull >= 0) return false;
-        this.swordPull = 0;
-        this.setHold(true);
-        [392, 494, 587, 784].forEach((f, i) => tone(f, i * 0.28, 0.5, 'triangle', 0.05));
-        return false;
-      },
+      interact: () => this.pullSword(),
+    });
+    // the click twin: tap the sword / Enter beside the stone = one more pull (walking up only gives the first)
+    this.things.push({
+      object: sword,
+      position: new THREE.Vector3(SWORD_STONE.x, 0, SWORD_STONE.z + 1.7),
+      radius: 2.2,
+      requiresClick: true,
+      interact: () => this.pullSword(),
     });
     // the guard at the gate (outside, west of the bridge)
     const guard = medFolk({ skin: 0xe8b894, hair: 0x5c3a1a, tunic: 0xc0392b, legs: 0x9aa3ad, belt: 0x3b2716, hat: 0x9aa3ad });
@@ -1651,21 +1785,44 @@ export class MedievalPlay {
     const p = this.ctx.player;
     return p.x > BRIDGE.x0 - 0.6 && p.x < BRIDGE.x1 + 0.6 && p.z > BRIDGE.z0 - 1.5 && p.z < BRIDGE.z1 + 0.6;
   }
+  /** One pull on the sword in the stone (walk up / tap / Enter): the narrator counts; the fifth pull frees it. */
+  private pullSword(): boolean {
+    if (this.hasArt('espada') || this.swordPull >= 0 || this.t - this.swordPullAt < 0.6) return false;
+    this.swordPullAt = this.t;
+    this.swordPulls = Math.min(SWORD_PULLS, this.swordPulls + 1);
+    this.swordPull = 0;
+    this.setHold(true);
+    const n = this.swordPulls;
+    noise(0.25, 300, 0.12);
+    if (n < SWORD_PULLS) {
+      tone(330 + n * 60, 0, 0.25, 'triangle', 0.05);
+      const count = ['Um!', 'Dois!', 'Três!', 'Quatro!'][n - 1];
+      this.ctx.say(n === 1 ? [count, 'Está muito presa! Puxa outra vez!'] : n === 4 ? [count, 'Só mais uma!'] : [count]);
+    } else {
+      [392, 494, 587, 784].forEach((f, i) => tone(f, i * 0.2, 0.5, 'triangle', 0.05));
+      this.ctx.say(['Cinco!']);
+    }
+    return false;
+  }
   private updateCastle(dt: number, paused: boolean): void {
     if (this.swordGlint) spinGlints(this.swordGlint, this.t);
     if (this.inCastle() && !this.hasArt('espada')) this.once('med:swordsee', ['Olha! Uma espada presa numa pedra!']);
-    // pulling the sword out
+    // pulling the sword out: each pull = a heave of HEAVE s that lifts it a fifth of the way; the fifth pull frees it
     if (this.swordPull >= 0 && !paused) {
       this.swordPull += dt;
       const s = this.world.sword;
       this.poseArms(2.6, 2.6);
-      if (this.swordPull > 0.5) {
-        const u = Math.min(1, (this.swordPull - 0.5) / 1.4);
-        s.position.y = this.swordY0 + u * 1.1;
-        s.position.x += (Math.random() - 0.5) * 0.004 * (1 - u);
-        if (Math.random() < dt * 10) this.burst(new THREE.Vector3(SWORD_STONE.x, 1.3, SWORD_STONE.z), 1, 0xffe066, 1, 0.2, 0.5, 0.5);
-      }
-      if (this.swordPull >= 2.0) {
+      const HEAVE = 0.55;
+      const k = Math.min(1, this.swordPull / HEAVE);
+      const u = (this.swordPulls - 1 + k * k * (3 - 2 * k)) / SWORD_PULLS;
+      s.position.y = this.swordY0 + u * (this.swordPulls >= SWORD_PULLS ? 1.1 : 0.45);
+      s.position.x = SWORD_STONE.x + (Math.random() - 0.5) * 0.02 * (1 - k);
+      if (Math.random() < dt * 10) this.burst(new THREE.Vector3(SWORD_STONE.x, 1.3, SWORD_STONE.z), 1, 0xffe066, 1, 0.2, 0.5, 0.5);
+      if (this.swordPull >= HEAVE && this.swordPulls < SWORD_PULLS) {
+        this.swordPull = -1;
+        this.restoreArms();
+        this.setHold(false);
+      } else if (this.swordPull >= HEAVE + 0.9) {
         this.swordPull = -1;
         this.restoreArms();
         this.setHold(false);
@@ -2087,14 +2244,24 @@ export class MedievalPlay {
 
   /** The guide keeps quiet (no questions, no hints) while she jousts, paints the letter or pulls out the sword. */
   busy(): boolean {
-    return this.joustSeat.active || this.letterP >= 0 || this.swordPull >= 0;
+    return this.joustSeat.active || this.letterP >= 0 || this.swordPull >= 0 || (this.swordPulls > 0 && !this.hasArt('espada') && this.near(SWORD_STONE.x, SWORD_STONE.z, 6));
   }
   /** On her horse between passes she may sit still a while: main.ts holds off the idle pause. */
   watching(): boolean {
-    return this.joustSeat.active;
+    return this.joustSeat.active || this.inChurch(); // (standing still to listen to the monks is the point there)
   }
   /** Inside the scriptorium the camera stays under its ceiling (main.ts). */
   cameraBox(): { minX: number; maxX: number; minZ: number; maxZ: number; maxY: number } | null {
+    // in the castle courtyard: the camera stays inside the walls (it got stuck in the gatehouse after the sword —
+    // Telmo 2026-12-15)
+    const C = CASTLE;
+    if (this.inCastle() && this.ctx.player.z < C.z1 - C.t - 0.3) {
+      return { minX: C.x0 + C.t + 0.5, maxX: C.x1 - C.t - 0.5, minZ: C.z0 + C.t + 0.5, maxZ: C.z1 - C.t - 0.5, maxY: C.h - 0.5 };
+    }
+    if (this.inChurch()) {
+      const H = CHURCH;
+      return { minX: H.x0 + CHURCH_T + 0.4, maxX: H.x1 - CHURCH_T - 0.4, minZ: H.z0 + CHURCH_T + 0.4, maxZ: H.z1 - CHURCH_T - 0.4, maxY: H.h - 0.4 };
+    }
     if (!this.inScriptorium()) return null;
     const S = SCRIPTORIUM;
     return { minX: S.x0 + S.t + 0.4, maxX: S.x1 - S.t - 0.4, minZ: S.z0 + S.t + 0.4, maxZ: S.z1 - S.t - 0.4, maxY: S.h - 0.3 };
@@ -2133,6 +2300,7 @@ export class MedievalPlay {
     const frozen = paused && !this.holding;
     this.updateJoust(dt, frozen);
     this.updateScriptorium(dt, frozen);
+    this.updateChurch(dt, frozen);
     this.updateCastle(dt, frozen);
     this.updateMill(dt);
     this.updatePeople(dt, frozen);
@@ -2192,7 +2360,9 @@ export class MedievalPlay {
         won: this.won,
       },
       letter: { p: +this.letterP.toFixed(2), done: this.flag('med:letra') },
+      tipGap: +this.tipGap.toFixed(2),
       sword: +this.swordPull.toFixed(2),
+      swordPulls: this.swordPulls,
       holding: this.holding,
       t: +this.t.toFixed(1),
       bridge: { phase: this.bridgePhase, lift: +this.bridgeLift.toFixed(2) },
@@ -2200,6 +2370,8 @@ export class MedievalPlay {
       sackInBag: this.ctx.bagCount(SACK_ITEM),
       falcon: +this.falconT.toFixed(1),
       inScriptorium: this.inScriptorium(),
+      inChurch: this.inChurch(),
+      candles: this.candlesLit,
       inCastle: this.inCastle(),
       busy: this.busy(),
       gate: GATE.x1,

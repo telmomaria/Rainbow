@@ -291,3 +291,18 @@
 - **Escolhas minhas por validar:** Moscovo incluído; saco cheio à chegada e à partida; repete a cada ~4 min se ela estiver perto.
 - **Lição:** um pátio fechado precisa de ≥8 m para a câmara de 3.ª pessoa caber lá dentro sem colar à cabeça dela.
 - `.tmp/`: nada a promover. LINEAGE/bootstrap: N/A (uma janela).
+
+## 2026-12-15 — Season 2 nível 10 Idade Média + tesouros do nível 11 (#SS → #SEP)
+
+- **Tesouros escolhidos com o Telmo:** nível 10 = escudo com brasão · pergaminho iluminado · espada (a chave do castelo saiu). Propus
+  quintana como treino; o Telmo: "não, só a justa". Nível 11 (Mali) = manuscrito · placa de sal · pepita de ouro no garimpo do rio;
+  o Telmo rejeitou "tocar 3 vezes" ("não é senso comum") → abanar a cabaça às voltas; caravana em fila fica como atividade.
+- **Construção (#SUB, 2 forks em paralelo):** o master escreveu primeiro o contrato (`src/medieval.ts`: constantes, `medievalBlocked`,
+  interface `MedievalWorld`); fork 1 = mundo (`medieval.ts`), fork 2 = jogo (`medievalplay.ts`); master = ligações (cities, main,
+  roupa `era-medieval`, monstro `cavaleiro`, 13 perguntas, `apple-tree` em erasnack) e documentação. Zero conflitos.
+- **Ajustes dos forks ao contrato:** cercado dos cavalos e torre sineira mudados de sítio, portão 5,6 m (a câmara ficava presa no lintel),
+  `drawLetter`/`glowTex` exportados; `ctx.hold(true)` congelava animações (corrigido no jogo); escudo às costas precisa de um grupo filho.
+- **Commit:** `ebd80b3` com push (conta telmomaria), pedido pelo Telmo.
+- **Não verificado:** som, 2.ª justa, largar o cavalo a meio, viagem Vikings → Idade Média, fps; correntes da ponte paradas.
+- **Lição:** com o contrato escrito antes, dois forks no mesmo nível (mundo + jogo) trabalham em paralelo sem se pisar.
+- `.tmp/`: nada a promover. LINEAGE/bootstrap: N/A (uma janela).
