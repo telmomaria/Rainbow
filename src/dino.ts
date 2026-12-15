@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { City } from './cities';
 import { brachio, fern, mat, palm, rng, sky } from './dino-models';
+import { rockFace } from './rockface';
 import { addNoSpawnZone, setNoSpawnZones, setPlayArea } from './spawn';
 import { SPAWN, type Obstacle, type World } from './world';
 
@@ -227,32 +228,64 @@ export function createDinoWorld(scene: THREE.Scene, city: City): DinoWorld {
   brachios[1].root.scale.setScalar(0.85);
 
   // --- the cliff and the waterfall (SW corner) + its pool and a little rainbow in the spray
-  const cliffM = mat(0x9c7b5c);
-  const cliffDark = mat(0x85674b);
+  // a natural rock face (rockface.ts, as the Cavernas' cliff) instead of stacked boxes — Telmo 2026-12-15: "a cascata
+  // parece um edifício, é muito retangular". Its height rolls along the face (lower at the ends, a high shoulder where
+  // the water falls), the top is green and slopes back into the hills.
+  const fallTop = 14.6;
+  const cliffH = (z: number) => {
+    const u = (z - CLIFF.minZ) / (CLIFF.maxZ - CLIFF.minZ);
+    const shoulder = Math.exp(-Math.pow((z - FALLS.z) / 7, 2)) * 3.5;
+    return 10.5 + 2.2 * Math.sin(u * 5.1 + 0.6) + 1.4 * Math.sin(u * 11.7 + 2) + shoulder;
+  };
+  const cliff = rockFace({
+    x: CLIFF.maxX,
+    facing: 1,
+    z0: CLIFF.minZ - 6,
+    z1: CLIFF.maxZ + 6,
+    height: cliffH,
+    capDepth: 16,
+    niches: [],
+    seed: 23,
+    rock: 0xa07d5c,
+    dark: 0x7d5f44,
+    top: 0x5e8f3a,
+  });
+  cliff.mesh.traverse((o) => {
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+  scene.add(cliff.mesh);
+  obstacles.push(...cliff.obstacles);
+  // big fallen boulders at its foot (not in front of the pool)
   const cr = rng(21);
-  for (let i = 0; i < 9; i++) {
-    const w = 6 + cr() * 5;
-    const h = 11 + cr() * 7;
-    const block = new THREE.Mesh(new THREE.BoxGeometry(14, h, w), i % 2 ? cliffM : cliffDark);
-    const back = cr() * 1.5; // some stand a little further back: an uneven rock face
-    block.position.set(CLIFF.maxX - 7.4 - back, h / 2 - 0.5, CLIFF.minZ - 4 + i * 3.6);
-    block.rotation.y = (cr() - 0.5) * 0.06;
-    block.castShadow = true;
-    block.receiveShadow = true;
-    scene.add(block);
+  for (let i = 0; i < 7; i++) {
+    const z = CLIFF.minZ - 3 + cr() * (CLIFF.maxZ - CLIFF.minZ + 6);
+    if (Math.abs(z - FALLS.z) < FALLS.r + 3) continue;
+    const sz = 0.9 + cr() * 1.4;
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), mat(cr() < 0.5 ? 0x9a7a5a : 0x86694d));
+    const bx = CLIFF.maxX + 0.6 + cr() * 1.6;
+    b.position.set(bx, sz * 0.45, z);
+    b.rotation.set(cr() * 3, cr() * 3, cr() * 3);
+    b.scale.y = 0.75;
+    b.castShadow = true;
+    scene.add(b);
+    obstacles.push({ minX: bx - sz * 0.8, maxX: bx + sz * 0.8, minZ: z - sz * 0.8, maxZ: z + sz * 0.8, height: sz });
   }
-  for (let i = 0; i < 5; i++) {
+  // palms on the top, a little back from the edge
+  for (let i = 0; i < 6; i++) {
+    const z = CLIFF.minZ + 1 + i * ((CLIFF.maxZ - CLIFF.minZ - 2) / 5) + (cr() - 0.5) * 2;
+    const back = 2.5 + cr() * 4;
     const p = palm(5 + cr() * 3, cr);
-    p.position.set(CLIFF.maxX - 5 - cr() * 6, 10.3, CLIFF.minZ + 2 + i * 4.5); // on top of the lowest block
+    p.position.set(CLIFF.maxX - back, cliffH(z) * Math.cos(((back / 16) * Math.PI) / 2) - 0.4, z);
     scene.add(p);
   }
   obstacles.push({ ...CLIFF });
   const fallTex = waterfallTexture();
   const fall = new THREE.Mesh(
-    new THREE.PlaneGeometry(4, 15),
+    new THREE.PlaneGeometry(4, fallTop),
     new THREE.MeshStandardMaterial({ map: fallTex, transparent: true, opacity: 0.88, roughness: 0.2, emissive: 0x3aa6d8, emissiveIntensity: 0.25 }),
   );
-  fall.position.set(CLIFF.maxX + 0.25, 7, FALLS.z);
+  fall.position.set(CLIFF.maxX + 0.7, fallTop / 2 - 0.3, FALLS.z);
   fall.rotation.y = Math.PI / 2;
   scene.add(fall);
   const pool = new THREE.Mesh(

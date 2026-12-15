@@ -197,7 +197,7 @@ if (DEBUG) {
     if (d.kind) save.wear[d.slot] = d.kind;
     else delete save.wear[d.slot];
     if (save.wear.face === SUNGLASSES_KIND) save.bag[SUNGLASSES_KIND] = 1;
-    player.setWear(save.wear);
+    player.setWear(shownWear());
     writeSave(save);
     refreshBag?.();
   });
@@ -279,7 +279,7 @@ if (save.wear.neck === 'srv-colar-sapato') {
   writeSave(save);
 }
 if (save.wear.face === SUNGLASSES_KIND) save.bag[SUNGLASSES_KIND] = 1;
-player.setWear(save.wear);
+player.setWear(shownWear());
 player.setSpacesuit(city.kind === 'moon'); // the spacesuit is worn the whole time on the Moon (also after a reload)
 scene.add(player.root);
 const input = new Input(canvas);
@@ -394,7 +394,7 @@ const gameCtx: GameCtx = {
     if (kind) save.wear[slot] = kind;
     else delete save.wear[slot];
     if (kind === SUNGLASSES_KIND) save.bag[SUNGLASSES_KIND] = 1;
-    player.setWear(save.wear);
+    player.setWear(shownWear());
     writeSave(save);
     refreshBag?.();
   },
@@ -631,7 +631,29 @@ function wolfHowl(): void {
  * Season 2: the age's look — the currency (shells with the cave people: counter icon, the pieces on the ground, the
  * spoken word) and her clothes (furs). Called at the start of spawnActors (before the coins are laid).
  */
+/**
+ * The things she won or bought in an age (Season 2) are only worn THERE: the olive crown in Greece, the shield in the
+ * Idade Média… (Telmo 2026-12-15: the shield showed up among the dinosaurs). They stay saved in save.wear, so going
+ * back to that age puts them on again.
+ */
+const ERA_WEAR_HOME: Record<string, string> = {
+  'era-colar': 'caves',
+  'era-amuleto': 'egypt',
+  'era-coroa': 'greece',
+  'era-louros': 'rome',
+  'era-capacete': 'viking',
+  'era-escudo': 'medieval',
+};
+function shownWear(): Record<string, string> {
+  const w = { ...save.wear };
+  for (const [slot, kind] of Object.entries(w)) {
+    const home = ERA_WEAR_HOME[kind];
+    if (home && home !== city.kind) delete w[slot];
+  }
+  return w;
+}
 function applyEraLook(): void {
+  player.setWear(shownWear());
   const caves = city.kind === 'caves';
   // the currency stays the normal coins in every age (Telmo 2026-12-08); the shell look is kept, unused, for later
   hud.setCoinIcon(null);

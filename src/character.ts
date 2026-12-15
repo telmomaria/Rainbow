@@ -207,8 +207,17 @@ export class Character {
         o.position.set(0, def.replacesHair ? r * 0.15 : r * 0.92, def.replacesHair ? 0.02 : 0);
       } else if (slot === 'face') o.position.set(0, 0, -r * 0.97);
       else if (slot === 'neck') o.position.set(0, -r - 0.02, 0);
-      else o.position.set(0, -r - 0.35, r * 0.6); // back
-      head.add(o);
+      else if (slot !== 'back') o.position.set(0, -r - 0.35, r * 0.6);
+      if (slot === 'back') {
+        // on her BACK, not on her head: hung on the body at the same spot, so it doesn't swing out to the side when
+        // she turns her head (Telmo 2026-12-15: the shield floated beside her)
+        model.updateMatrixWorld(true);
+        const at = this.model.body.worldToLocal(head.localToWorld(new THREE.Vector3(0, -r - 0.35, r * 0.6)));
+        o.position.copy(at);
+        // (keep the size it had on the head)
+        o.scale.multiplyScalar(head.getWorldScale(new THREE.Vector3()).x / this.model.body.getWorldScale(new THREE.Vector3()).x);
+        this.model.body.add(o);
+      } else head.add(o);
       this.wornObjs.push(o);
     }
   }
