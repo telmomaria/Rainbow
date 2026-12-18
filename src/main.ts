@@ -112,6 +112,21 @@ const DEBUG = new URLSearchParams(location.search).has('debug');
 const CLAIMS = !new URLSearchParams(location.search).has('noclaims');
 /** Soft aerial camera (tower lookouts + debug). null = normal third-person.
  *  Optional `fromX`/`fromZ`/`lookY` = put the camera at (fromX,h,fromZ) looking at (x,lookY,z). */
+/**
+ * The things she won or bought in an age (Season 2) are only worn THERE: the olive crown in Greece, the shield in the
+ * Idade Média… (Telmo 2026-12-15: the shield showed up among the dinosaurs). They stay saved in save.wear, so going
+ * back to that age puts them on again.
+ * Declared up here (2026-12-18): shownWear() runs while the module still starts up — lower down it was a
+ * "Cannot access before initialization" for every save with something worn (blue screen, also published).
+ */
+const ERA_WEAR_HOME: Record<string, string> = {
+  'era-colar': 'caves',
+  'era-amuleto': 'egypt',
+  'era-coroa': 'greece',
+  'era-louros': 'rome',
+  'era-capacete': 'viking',
+  'era-escudo': 'medieval',
+};
 type AerialCam = { x: number; z: number; h: number; fromX?: number; fromZ?: number; lookY?: number; turn?: boolean };
 let aerial: AerialCam | null = null;
 /** `turn` lookouts (tower tops): drag / ←→ turn the shot. camYaw when the shot started (NaN = not started yet). */
@@ -631,19 +646,6 @@ function wolfHowl(): void {
  * Season 2: the age's look — the currency (shells with the cave people: counter icon, the pieces on the ground, the
  * spoken word) and her clothes (furs). Called at the start of spawnActors (before the coins are laid).
  */
-/**
- * The things she won or bought in an age (Season 2) are only worn THERE: the olive crown in Greece, the shield in the
- * Idade Média… (Telmo 2026-12-15: the shield showed up among the dinosaurs). They stay saved in save.wear, so going
- * back to that age puts them on again.
- */
-const ERA_WEAR_HOME: Record<string, string> = {
-  'era-colar': 'caves',
-  'era-amuleto': 'egypt',
-  'era-coroa': 'greece',
-  'era-louros': 'rome',
-  'era-capacete': 'viking',
-  'era-escudo': 'medieval',
-};
 function shownWear(): Record<string, string> {
   const w = { ...save.wear };
   for (const [slot, kind] of Object.entries(w)) {
