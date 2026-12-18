@@ -53,6 +53,8 @@ const PRONOUNCE: [RegExp, string | ((m: string, ...g: string[]) => string)][] = 
   [/\b(e)x[\s-]?l[ií]bris\b/gi, (_m, e) => `${e === 'E' ? 'É' : 'é'}ks líbris`],
   // o Pai Natal (santa.ts): "Ho, ho, ho!" lê-se [ROU ROU ROU] (Telmo 2026-12-13); a voz pt-PT calava o "h" e dizia "ó"
   [/\b(h)o\b/gi, (_m, h) => (h === 'H' ? 'Rou' : 'rou')],
+  // "Hello" (nome do jogo, "Hello Mundo") diz-se em inglês [Rélou] (Telmo 2026-12-17); a voz pt-PT calava o "h" e dizia "élo".
+  [/\b(h)ello\b/gi, (_m, h) => (h === 'H' ? 'Rélou' : 'rélou')],
   // "Madrid" diz-se [mɐˈdɾi]: "Madrí" — o acento põe a tónica no fim; o "a" antes da tónica já é fechado [ɐ] em pt-PT
   // ("Mâdri" com circunflexo puxaria a tónica para o "Mâ"); e cai o "d" final, que a voz pt-PT diria [dɨ].
   [/\b(m)adrid\b/gi, '$1adrí'],

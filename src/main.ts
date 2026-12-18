@@ -2868,7 +2868,7 @@ async function openMainPage(): Promise<void> {
 
 let endingOpen = false;
 /**
- * The end of the game (Moon's time machine done, `save.finished`): "Parabéns! Chegaste ao fim!" + "Brevemente: Rainbow 2".
+ * The end of the game (Moon's time machine done, `save.finished`): "Parabéns! Chegaste ao fim!" + "Brevemente: Hello Mundo 2".
  * "Voltar ao início" opens the main page: "Novo jogo" starts again in Porto; "Continuar" (or only a new character)
  * shows the end screen again — there is nothing left to do on the Moon.
  */

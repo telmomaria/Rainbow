@@ -14,7 +14,7 @@ Aplicar no Session End Protocol.
 |---|---|---|---|
 | 1 | Telmo joga a versão publicada (Pai Natal no ar até 25 dez.) e **ouve o som** (sinos, "Rou, rou, rou") (vozes, pronúncias, inglês dos astronautas, Casa da Música, violinista, corrida); lista o que afinar | Telmo | none |
 | 2 | Medir fps num tablet médio (Casa da Música 15–19 fps no teste; Nuuk nevada; 27 personagens) | Telmo + agent | tablet |
-| 3 | Escolher o nome do jogo (Hello Mundo · Rainbow Atlas · Rainbow Voyage) + marcas (EUIPO/INPI/USPTO) e domínios (.app/.games livres) | Telmo | none |
+| 3 | Nome escolhido: **Hello Mundo** (2026-12-17; já no jogo). Registar hellomundo.app (principal) + hellomundo.games (redireciona) e ligar na Vercel. Sem registo de marca por agora. Patrocínios/Creative Europe: [docs/patrocinios.md](docs/patrocinios.md) | Telmo | none |
 | 4 | Season 2 — níveis 1–10 feitos, só em testes; o Telmo joga os Dinossauros maiores (piloto 180 m) e decide alargar as outras épocas; joga 6–10 e valida; depois o nível 11 (Reino do Mali, tesouros já escolhidos); decidir se publica | Telmo | none |
 | 5 | Rever o registo de IPs antes de divulgar o jogo | Telmo | divulgação |
 

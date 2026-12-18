@@ -1,4 +1,4 @@
-# Rainbow — Project Rules
+# Rainbow (Hello Mundo) — Project Rules
 
 Jogo 3D de exploração no browser para crianças de 7–8 anos. A criança escolhe uma personagem, caminha
 por cidades reais (estilizadas), apanha moedas e joias, responde a perguntas faladas e sobe de nível
@@ -45,7 +45,7 @@ Tag definitions live ONCE in `-SKILLS_GLOBAL/tags/` (short defs) + the skills in
   poder ser apanhada. Nunca "morte" violenta — tom infantil. Ficam parados durante perguntas e viagens.
 - **Viagem:** 100 moedas → aviso falado + bússola ✈️ → ir ao aeroporto → tocar nas escadas do avião → cena animada
   (sobe, porta fecha, descola, nuvens, aterra na cidade seguinte, sai). Gastam-se 100 moedas, o resto passa. Sem
-  moedas, o avião diz quantas faltam. Troca de cidade sem recarregar a página. Depois de Nuuk: EUA (foguetão em Cabo Canaveral) → Lua → máquina do tempo → ecrã final "Rainbow 2".
+  moedas, o avião diz quantas faltam. Troca de cidade sem recarregar a página. Depois de Nuuk: EUA (foguetão em Cabo Canaveral) → Lua → máquina do tempo → ecrã final "Hello Mundo 2".
 - **Personagens (src/characters.ts):** Emma (princesa) · Estrela (unicórnio) · Bia, Valentina, Inês (cantoras K-pop) ·
   Zuca (extraterrestre) · Íris (guerreira) · Maria (voleibolista) · Clara (bailarina) · Tomás (karateca) ·
   Vega (astronauta, sem logótipos de agências) · Alice (País das Maravilhas — livro de 1865 / cores de Tenniel 1890,
@@ -176,7 +176,7 @@ Tag definitions live ONCE in `-SKILLS_GLOBAL/tags/` (short defs) + the skills in
 - **Tempo real + hora local:** Open-Meteo (sem chave), por cidade, cache 15 min; luz segue a hora local real (nascer/pôr do sol); candeeiros de rua (src/streetlights.ts) acendem um a um quando escurece. Testes: `?weather=rain`, `?hour=21.5`.
 - **Compras:** só com clique/toque na loja (ou Enter junto ao balcão); itens vão para o inventário (lateral esquerda); tocar num doce = comer; tocar no pão = segurá-lo para os pombos.
 - **Pausa:** 30 s sem tocar em nada → pausa (ecrã com ▶). O mesmo monstro só tira moedas 2 vezes seguidas.
-- **Vozes:** pronúncias corrigidas numa só tabela, `PRONOUNCE` em src/audio.ts (só o que vai para a voz; o texto fica igual) — ex.: "ex-líbris" → "eiks líbris", "Juntaste" → "Juntáste" (regra geral para todo o "-aste": pintáste, apanháste…, 2026-12-12), "ressona" → "ressóna", "Vilnius" → "Vílnius", "da Vinci" → "Dá Vínci" (Telmo, 2026-12-08), "crocodilos" → "crucudílos" (2026-12-12), "Ho, ho, ho" → "Rou, rou, rou" (Pai Natal e vikings, 2026-12-13). Narradora = voz feminina pt-PT, de preferência neural ("Raquel Online (Natural)" no Edge; senão Helia no Windows); monstros = voz masculina pt-PT se existir (Duarte
+- **Vozes:** pronúncias corrigidas numa só tabela, `PRONOUNCE` em src/audio.ts (só o que vai para a voz; o texto fica igual) — ex.: "ex-líbris" → "eiks líbris", "Juntaste" → "Juntáste" (regra geral para todo o "-aste": pintáste, apanháste…, 2026-12-12), "ressona" → "ressóna", "Vilnius" → "Vílnius", "da Vinci" → "Dá Vínci" (Telmo, 2026-12-08), "crocodilos" → "crucudílos" (2026-12-12), "Ho, ho, ho" → "Rou, rou, rou" (Pai Natal e vikings, 2026-12-13), "Hello" → "Rélou" (nome do jogo, 2026-12-17). Narradora = voz feminina pt-PT, de preferência neural ("Raquel Online (Natural)" no Edge; senão Helia no Windows); monstros = voz masculina pt-PT se existir (Duarte
   no Edge), senão a mesma voz com tom muito grave. O Windows não instala vozes masculinas pt-PT.
 - **Ordem das cidades:** Porto → Roma → Madrid → Londres →
   Paris → Varsóvia → Vilnius → Moscovo → Pequim → Tóquio → Rio de Janeiro → Cidade do México → Reiquiavique → Nuuk.
@@ -193,7 +193,7 @@ Tag definitions live ONCE in `-SKILLS_GLOBAL/tags/` (short defs) + the skills in
 - **Lua — fato e saltos (Telmo 2026-11-21):** ao fechar a porta do foguetão (src/launch.ts) ela veste o fato espacial (src/characters.ts: branco, mochila, capacete de vidro com a cabeça dela lá dentro, sem logótipos; a Vega fica com o fato dela, o unicórnio leva capacete-bolha); na Lua usa-o sempre (também depois de recarregar), noutra cidade volta à roupa. Lua de ±60 m (`MOON_HALF`, src/moon.ts). Na Lua anda a 3,5 m/s aos saltos lentos (~1 s, ~1 m de altura, pó ao pousar; a câmara só sobe 1/4 do salto).
 - **Lua (src/moonplay.ts, Telmo 2026-11-19):** o fim é uma **máquina do tempo** enterrada na areia (primeiro só um monte de areia; a antena sobe quando ela tem as joias; NUNCA a máquina sobe — o vento leva a areia e ela fica à vista no sítio; ela entra pela porta antes de partir; MOON_NEED = 10 publicado / 2 em dev, conta só as joias apanhadas na Lua (`moon:got`); só se vê a antena a
   piscar); a < 14 m o vento levanta a areia e ela aparece. Com as joias todas: as joias voam para ela, a personagem entra,
-  gira e desaparece → ecrã final (src/ui.ts `showGameEnd`, 2026-12-08): "Parabéns! Chegaste ao fim!" + "Brevemente: Rainbow 2", só com "Voltar ao início" — o jogo termina, nunca volta à Lua; recarregar/Continuar com `finished` = ecrã final; Novo jogo recomeça. QA `?debug` + `rainbow-finish`. Energia na Lua = tocar na nave (cápsula de
+  gira e desaparece → ecrã final (src/ui.ts `showGameEnd`, 2026-12-08): "Parabéns! Chegaste ao fim!" + "Brevemente: Hello Mundo 2", só com "Voltar ao início" — o jogo termina, nunca volta à Lua; recarregar/Continuar com `finished` = ecrã final; Novo jogo recomeça. QA `?debug` + `rainbow-finish`. Energia na Lua = tocar na nave (cápsula de
   comida espacial, energia cheia). **Cometa a cada 5 min** de jogo, apontado perto dela, com círculo vermelho de aviso
   (4 s); se acertar fica deitada e tonta 1 min sem se mexer (persiste no reload; monstros parados). Montanhas do horizonte
   sempre fora da zona onde se anda. QA: `?debug` + evento `rainbow-comet`.

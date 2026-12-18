@@ -557,7 +557,7 @@ document.head.appendChild(endStyle);
 
 /**
  * The end of the game (after the Moon's time machine): rainbow, confetti, her portrait,
- * "Parabéns! Chegaste ao fim!" and "Brevemente: Rainbow 2". There is no way back to the Moon:
+ * "Parabéns! Chegaste ao fim!" and "Brevemente: Hello Mundo 2". There is no way back to the Moon:
  * one button, "Voltar ao início" (resolves → the caller opens the main page). Enter/Space also press it.
  */
 /** Resolves 'home' ("Voltar ao início") or 'season2' (the time machine's vortex was played: on to the dinosaurs). */
@@ -578,13 +578,13 @@ export function showGameEnd(portrait: string, characterId?: string): Promise<'ho
   }
   const inner = document.createElement('div');
   inner.className = 'end-in';
-  inner.innerHTML = '<div class="rainbow"></div><img class="portrait" alt=""><h1>Parabéns! Chegaste ao fim!</h1><p>Brevemente: <b>Rainbow 2</b></p><button>🏠 Voltar ao início</button>';
+  inner.innerHTML = '<div class="rainbow"></div><img class="portrait" alt=""><h1>Parabéns! Chegaste ao fim!</h1><p>Brevemente: <b>Hello Mundo 2</b></p><button>🏠 Voltar ao início</button>';
   (inner.querySelector('img') as HTMLImageElement).src = portrait;
   box.appendChild(inner);
   document.body.appendChild(box);
   const btn = inner.querySelector('button')!;
   [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.14, 0.32, 'triangle', 0.07));
-  void speak(['Parabéns! Chegaste ao fim!', 'Brevemente: Rainbow 2!']);
+  void speak(['Parabéns! Chegaste ao fim!', 'Brevemente: Hello Mundo 2!']);
 
   // Season 2 (not published yet — SEASON2_OPEN: the dev server on localhost, or `?debug`): the time machine's vortex,
   // then on into the Season 2 level 1 (the dinosaur valley). The timewarp chunk is only loaded when pressed.

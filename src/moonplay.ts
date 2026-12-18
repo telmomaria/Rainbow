@@ -15,7 +15,7 @@ import type { Interactable, Obstacle } from './world';
  *    has picked up MOON_NEED jewels on the Moon (flag `moon:got`; Telmo 2026-12-08). Each jewel picked up on the
  *    Moon before that: the narrator says how many are still missing. With all of them the antenna pops out of the sand
  *    blinking (+ a hint); only then, when she comes near, the wind blows the sand away and the machine rises; then it
- *    takes her away… to "Rainbow 2".
+ *    takes her away… to "Hello Mundo 2".
  *  - LanderFood — touching her spaceship gives a space-food capsule = full energy (the only food on the Moon).
  *  - Comets — one every 5 minutes, aimed near her with a glowing warning ring; if it hits she lies dizzy for 1 minute.
  */
